@@ -3,6 +3,7 @@ import { App } from '@capacitor/app'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Network } from '@capacitor/network'
 import { StatusBar, Style } from '@capacitor/status-bar'
+import type { Workout } from './types'
 
 export async function initializeNativePlatform() {
   if (!Capacitor.isNativePlatform()) return
@@ -29,4 +30,30 @@ export async function nativeSuccessFeedback() {
 
 export function isNativeApp() {
   return Capacitor.isNativePlatform()
+}
+
+const WEEKDAY_NUMBER: Record<string, number> = { Sunday: 1, Monday: 2, Tuesday: 3, Wednesday: 4, Thursday: 5, Friday: 6, Saturday: 7 }
+
+/**
+ * Schedule weekly local notifications on each planned training day.
+ * Returns false when notifications are not permitted.
+ */
+export async function scheduleReminders(enabled: boolean, workouts: Workout[], time: string) {
+  if (!Capacitor.isNativePlatform()) return false
+  const { LocalNotifications } = await import('@capacitor/local-notifications')
+  const pending = await LocalNotifications.getPending().catch(() => ({ notifications: [] }))
+  if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) }).catch(() => undefined)
+  if (!enabled) return true
+  const perm = await LocalNotifications.requestPermissions().catch(() => ({ display: 'denied' as const }))
+  if (perm.display !== 'granted') return false
+  const [hour, minute] = time.split(':').map(Number)
+  await LocalNotifications.schedule({
+    notifications: workouts.map((w, i) => ({
+      id: 1000 + i,
+      title: `Time for ${w.title}`,
+      body: `${w.duration} min · ${w.exercises.length} exercises. Your plan is ready.`,
+      schedule: { on: { weekday: WEEKDAY_NUMBER[w.day] ?? 2, hour, minute }, allowWhileIdle: true },
+    })),
+  })
+  return true
 }

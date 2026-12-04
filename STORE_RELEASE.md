@@ -11,8 +11,10 @@ npm run build
 
 ## Generate or refresh native projects
 
+Native apps talk to the deployed server, so set its URL at build time:
+
 ```bash
-npm run native:sync
+VITE_API_BASE=https://your-fitflow-domain npm run native:sync
 ```
 
 For a new checkout where native folders are not present yet:
@@ -52,8 +54,19 @@ Public store publication requires credentials that cannot be stored in source co
 
 ## Store privacy declaration
 
-The delivered local-first edition does not send personal fitness information to a server. It uses local device storage, network-state detection, status-bar controls, and haptic feedback. Review `PRIVACY.md` and replace its contact placeholder before submission.
+Data is stored on the device by default. With an optional account, fitness and nutrition data is synced to your server; AI features send a profile summary, messages and optional meal photos to the configured AI provider (see `PRIVACY.md`). Declare in App Store Connect / Google Play Data safety:
+
+- Health & fitness data, and email address: collected, linked to the user, used for app functionality, not used for tracking
+- Photos: processed only when the user analyses a meal, not stored
+- In-app account deletion is available (Profile → Delete account), as both stores require
+
+Add to the native projects before submission:
+
+- iOS `Info.plist`: `NSCameraUsageDescription` ("Used to photograph meals and scan food barcodes") and `NSPhotoLibraryUsageDescription`
+- Android: camera permission is requested by the WebView file picker; local notifications need `POST_NOTIFICATIONS` on Android 13+ (added by the plugin)
+
+Replace the contact placeholder in `PRIVACY.md` before submission.
 
 ## Web / Coolify
 
-Use the included Dockerfile, expose port `80`, and use `/healthz` as the health endpoint. No GitHub Actions or automated CI workflow is included.
+Use the included Dockerfile, expose port `3000`, use `/healthz` as the health endpoint, and mount a persistent volume at `/data`. Configure AI with `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL` (see `.env.example`).

@@ -1,95 +1,90 @@
 # FitFlow
 
-FitFlow is a single-codebase fitness application for Web, iOS, and Android. The React/TypeScript application runs on the web and is packaged for native mobile platforms with Capacitor.
+FitFlow is an all-in-one fitness app for Web, iOS and Android: a personalised training plan, set-by-set workout logging with progressive overload, nutrition tracking with AI meal recognition, weight trends, and an AI coach that closes the loop every week. One React/TypeScript codebase, packaged for mobile with Capacitor, served by a small Node API.
 
-## Delivered product scope
+## Features
 
-- Guided first-run onboarding
-- Personalized goals, experience level, height, weight, and weekly target
-- Responsive desktop, mobile web, iPhone, iPad, and Android layouts
-- Dashboard with weekly completion, calories, minutes, and next-workout recommendation
-- Searchable workout library
-- Structured exercise-by-exercise workout flow
-- Live session timer, exercise completion, notes, calories, and duration logging
-- Workout history with delete support
-- Body-weight logging and trend summary
-- Correct BMI calculation from saved height and weight
-- Versioned local persistence with safe fallback
-- JSON backup export and import
-- Reset controls and reduced-motion preference
-- Empty states, confirmation feedback, and runtime error recovery
-- Web PWA installation and offline service worker
-- Capacitor iOS and Android runtime configuration
-- Native status bar, Android back-button behavior, network-state integration, and haptic support
-- iOS safe-area and Android full-screen viewport handling
-- Apple privacy manifest and Android secure-network configuration
-- Production Docker image with Nginx SPA fallback, health check, caching, and security headers
+**Training**
+- Personalised weekly plan generated from goal, experience, equipment, sessions per week and session length (1–7 days, gym / dumbbells / bodyweight)
+- AI-built plans on request ("sore knee, avoid deep squats"), validated before use
+- Edit any workout: sets, reps, rest, day, add or remove exercises from a 45-exercise library
+- Live sessions: weight / reps / RPE per set, rest timer with haptics and sound, pause/resume, survives app backgrounding and reloads
+- Progressive overload (double progression): suggests the next load or reps from your last session
+- Strength records with estimated 1RM, weekly volume
 
-## Install and run the Web application
+**Nutrition**
+- Daily calorie and macro targets (Mifflin–St Jeor × activity, goal-based surplus/deficit, dated targets), with safety floors and pace caps
+- Food log by meal: built-in food library, recents, custom foods, barcode lookup (Open Food Facts, camera scan where supported), AI estimate from a description, AI estimate from a meal photo, manual entry with macro sanity check
+- Water tracking
+
+**Progress & coaching**
+- Body-weight log with 7-day average, trend (kg/week) and projected goal date
+- Weekly check-in: sessions vs target, intake vs target, protein adherence, logging consistency
+- Adaptive calorie adjustment suggested when the weight trend and logged intake disagree with the plan (one tap to apply)
+- AI coach chat that sees your goal, targets, plan and this week's numbers, with built-in safety rules
+
+**Platform**
+- Local-first: works fully offline without an account
+- Optional account: cloud backup and multi-device sync with conflict-safe merging; account deletion in-app
+- Metric and imperial units, reduced motion, workout reminders (native), JSON export/import (merge or replace)
+- PWA with offline app shell; Capacitor iOS/Android with safe areas, back button, haptics, local notifications
+
+## Architecture
+
+```
+src/            React app (Vite)
+  lib/          Pure logic: training, nutrition, progress, storage/merge, API client
+  pages/        Today, Train, Workout session, Food, Progress, Coach, Profile, Onboarding
+server/         Node 22+ HTTP server, no runtime npm dependencies
+  index.mjs     Auth, sync, AI proxy, barcode lookup, static hosting with gzip and security headers
+  ai.mjs        OpenAI-compatible chat client and prompts
+  db.mjs        Built-in SQLite (node:sqlite)
+```
+
+The server stores users, hashed sessions and one JSON state document per user (optimistic versioning; the client merges on conflict). AI keys stay on the server; the app never sees them.
+
+## Run locally
 
 Requires Node.js 22 or newer.
 
 ```bash
 npm install
-npm run dev
+npm run dev:api   # API on :3000 (accounts, sync, AI) — optional
+npm run dev       # web app on :5173, proxies /api to :3000
 ```
 
-Open `http://localhost:5173`.
+Checks: `npm run check` (lint, unit + server integration tests, production build).
 
-## Production Web build
+## Configuration
 
-```bash
-npm run build
-```
+See `.env.example`. All variables are optional.
 
-The output directory is `dist`.
-
-## iOS and Android
-
-Create the native project folders once after installing dependencies:
-
-```bash
-npm run native:add:ios
-npm run native:add:android
-npm run native:sync
-```
-
-Open the projects:
-
-```bash
-npm run native:open:ios
-npm run native:open:android
-```
-
-After any Web code change, refresh both native applications with:
-
-```bash
-npm run native:sync
-```
-
-Application identity:
-
-- Product name: `FitFlow`
-- iOS bundle ID: `com.fitflow.app`
-- Android application ID: `com.fitflow.app`
-
-See `STORE_RELEASE.md` for signing and submission instructions.
+| Variable | Purpose |
+| --- | --- |
+| `AI_BASE_URL` | OpenAI-compatible endpoint, e.g. `https://api.openai.com/v1`, a LiteLLM proxy, DeepSeek, DashScope (Qwen), OpenRouter |
+| `AI_API_KEY` | Key for that endpoint. Without it the AI features are hidden and everything else works |
+| `AI_MODEL` | Chat model, e.g. `gpt-4o-mini` |
+| `AI_VISION_MODEL` | Model for meal photos (defaults to `AI_MODEL`; `none` disables photos) |
+| `AI_HOURLY_LIMIT` | AI requests per user per hour (default 40) |
+| `DATA_DIR` | Where the SQLite database lives (`/data` in Docker — mount a volume) |
+| `CORS_ORIGINS` | Extra web origins allowed to call the API |
+| `VITE_API_BASE` | Build-time, native apps only: the deployed server URL |
 
 ## Docker / Coolify
 
-- Build pack: Dockerfile
-- Container port: `80`
-- Health endpoint: `/healthz`
-- Environment variables: none required for the local-first edition
+- Build pack: Dockerfile · container port `3000` · health check `/healthz`
+- **Mount a persistent volume at `/data`**, otherwise accounts and synced data are lost on redeploy
+- Set the AI variables in the environment (never commit keys)
 
-No GitHub Actions or automatic CI workflow is included.
+## iOS and Android
 
-## Data and privacy
+```bash
+VITE_API_BASE=https://your-domain npm run native:sync
+npm run native:open:ios       # or native:open:android
+```
 
-Profile details, workout history, settings, notes, and weight entries remain on the user's device. The application does not require a cloud account and does not transmit fitness data in the delivered local-first edition. Review `PRIVACY.md` before public distribution and replace the business contact placeholder.
+`native:add:ios` / `native:add:android` create the native folders the first time. App ID: `com.fitflow.app`. See `STORE_RELEASE.md`.
 
-FitFlow is not a medical device. Calories and BMI are informational estimates and are not medical diagnosis or treatment guidance.
+## Health disclaimer
 
-## Store publication boundary
-
-The source code and native platform configuration are included. Producing signed App Store and Google Play binaries requires the owner's Apple Developer and Google Play credentials, signing certificates/keys, final legal contact details, screenshots, pricing, and store-account approvals. These secrets must not be committed to GitHub.
+FitFlow is not a medical device. Calorie targets, BMI, AI estimates and coaching are general information, not medical advice. Targets include safety floors (1,200 kcal women / 1,500 kcal men, no faster than ~1% body weight per week).

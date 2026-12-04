@@ -1,5 +1,6 @@
-const CACHE_NAME = 'fitflow-v2'
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest']
+// FitFlow service worker: offline app shell. API calls always go to the network.
+const CACHE_NAME = 'fitflow-v4'
+const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))
@@ -14,20 +15,33 @@ self.addEventListener('activate', (event) => {
 })
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return
+  const request = event.request
+  if (request.method !== 'GET') return
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return
+
+  // Hashed build assets never change: cache first.
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith(
+      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
+        if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)) }
+        return response
+      })),
+    )
+    return
+  }
+
+  // Everything else: network first, fall back to cache, then to the app shell for navigations.
   event.respondWith(
-    fetch(event.request)
+    fetch(request)
       .then((response) => {
-        if (response.ok && new URL(event.request.url).origin === self.location.origin) {
-          const copy = response.clone()
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy))
-        }
+        if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)) }
         return response
       })
       .catch(async () => {
-        const cached = await caches.match(event.request)
+        const cached = await caches.match(request)
         if (cached) return cached
-        if (event.request.mode === 'navigate') return caches.match('/index.html')
+        if (request.mode === 'navigate') return caches.match('/index.html')
         return Response.error()
       }),
   )

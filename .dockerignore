@@ -9,3 +9,8 @@ coverage
 .vscode
 .idea
 .DS_Store
+data
+*.db
+*.tsbuildinfo
+ios
+android

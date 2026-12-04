@@ -4,7 +4,6 @@ const config: CapacitorConfig = {
   appId: 'com.fitflow.app',
   appName: 'FitFlow',
   webDir: 'dist',
-  bundledWebRuntime: false,
   backgroundColor: '#0f172a',
   ios: {
     contentInset: 'automatic',

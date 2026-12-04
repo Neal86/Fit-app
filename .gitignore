@@ -7,3 +7,7 @@ dist
 *.log
 coverage
 .vscode
+/data
+*.db
+*.db-*
+*.tsbuildinfo
