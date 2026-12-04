@@ -1,4 +1,5 @@
-import type { AppState, Workout } from '../types'
+import type { Workout } from '../types'
+import type { PullResult, buildPush } from './sync'
 
 /**
  * API origin. The web build uses the same origin. Native (Capacitor) builds set
@@ -46,18 +47,36 @@ async function request<T>(path: string, init: RequestInit & { token?: string; ti
 }
 
 export const api = {
-  register: (email: string, password: string) => request<{ token: string; email: string }>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  login: (email: string, password: string) => request<{ token: string; email: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  register: (email: string, password: string, lang?: string) => request<AuthResult>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, lang: lang ?? navigator.language }) }),
+  login: (email: string, password: string) => request<AuthResult>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  me: (token: string) => request<{ email: string; verified: boolean; admin: boolean; mail: boolean }>('/api/me', { token, timeoutMs: 8000 }),
+  forgot: (email: string, lang: string) => request<{ ok: true; mail: boolean }>('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email, lang }) }),
+  reset: (token: string, password: string) => request<AuthResult>('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
+  verify: (token: string) => request<{ ok: true }>('/api/auth/verify', { method: 'POST', body: JSON.stringify({ token }) }),
+  resendVerification: (token: string, lang: string) => request<{ ok: true; mail?: boolean; verified?: boolean }>('/api/auth/resend-verification', { method: 'POST', token, body: JSON.stringify({ lang }) }),
   logout: (token: string) => request<{ ok: true }>('/api/auth/logout', { method: 'POST', token }),
   deleteAccount: (token: string, password: string) => request<{ ok: true }>('/api/account', { method: 'DELETE', token, body: JSON.stringify({ password }) }),
-  getState: (token: string) => request<{ state: AppState | null; version: number }>('/api/state', { token }),
-  putState: (token: string, state: AppState, baseVersion: number) => request<{ version: number }>('/api/state', { method: 'PUT', token, body: JSON.stringify({ state, baseVersion }), timeoutMs: 30000 }),
+  pull: (token: string, since: number) => request<PullResult>(`/api/sync?since=${since}`, { token, timeoutMs: 30000 }),
+  push: (token: string, body: ReturnType<typeof buildPush>) => request<{ rev: number }>('/api/sync', { method: 'POST', token, body: JSON.stringify(body), timeoutMs: 30000 }),
+  adminStats: (token: string) => request<AdminStats>('/api/admin/stats', { token }),
   aiStatus: () => request<{ enabled: boolean; vision: boolean }>('/api/ai/status', { timeoutMs: 8000 }),
-  aiPlan: (token: string, context: unknown, request_: string) => request<{ workouts: Workout[]; summary?: string }>('/api/ai/plan', { method: 'POST', token, body: JSON.stringify({ context, request: request_ }), timeoutMs: 90000 }),
-  aiFood: (token: string, input: { text?: string; image?: string }) => request<{ items: AiFoodItem[] }>('/api/ai/food', { method: 'POST', token, body: JSON.stringify(input), timeoutMs: 90000 }),
+  aiPlan: (token: string, context: unknown, request_: string, lang: string) => request<{ workouts: Workout[]; summary?: string }>('/api/ai/plan', { method: 'POST', token, body: JSON.stringify({ context, request: request_, lang }), timeoutMs: 90000 }),
+  aiFood: (token: string, input: { text?: string; image?: string; lang: string }) => request<{ items: AiFoodItem[] }>('/api/ai/food', { method: 'POST', token, body: JSON.stringify(input), timeoutMs: 90000 }),
   aiCoach: (token: string, context: unknown, messages: { role: string; content: string }[]) => request<{ reply: string }>('/api/ai/coach', { method: 'POST', token, body: JSON.stringify({ context, messages }), timeoutMs: 90000 }),
   barcode: (code: string) => request<{ product: BarcodeProduct }>(`/api/food/barcode/${encodeURIComponent(code)}`, { timeoutMs: 15000 }),
 }
 
 export type AiFoodItem = { name: string; grams?: number; kcal: number; protein: number; carbs: number; fat: number }
 export type BarcodeProduct = { code: string; name: string; brand?: string; servingGrams?: number; per100: { kcal: number; protein: number; carbs: number; fat: number } }
+
+export type AuthResult = { token: string; email: string; verified: boolean; admin: boolean }
+export type AdminStats = {
+  version: string
+  users: { total: number; verified: number; new7d: number; active1d: number; active7d: number; active30d: number }
+  records: number
+  events: { day: string; name: string; count: number }[]
+  errors: { ts: number; message: string; stack?: string; url?: string; ua?: string; version?: string }[]
+  backups: { name: string; size: number }[]
+  ai: boolean
+  mail: boolean
+}

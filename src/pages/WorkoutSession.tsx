@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, CheckCircle2, Flame, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, Flame, Info, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
+import { useI18n } from '../i18n'
+import { ExerciseGuide } from '../components/ExerciseGuide'
+import { track } from '../lib/telemetry'
 import { PageHeader } from '../components/ui'
 import { estimateCalories, overloadSuggestion, parseRepRange } from '../lib/training'
 import { formatTime } from '../lib/dates'
@@ -48,6 +51,8 @@ export default function WorkoutSession() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { state, update } = useStore()
+  const { t, tm, tc, exName } = useI18n()
+  const [guide, setGuide] = useState<Exercise>()
   const workout = state.workouts.find((w) => w.id === id)
   const [now, setNow] = useState(Date.now())
   const session = state.activeSession?.workoutId === id ? state.activeSession : undefined
@@ -77,7 +82,7 @@ export default function WorkoutSession() {
   const setSession = (fn: (s: ActiveSession) => ActiveSession) => update((s) => (s.activeSession ? { ...s, activeSession: fn(s.activeSession) } : s))
 
   const start = () => {
-    if (other && !confirm(`Discard the unfinished "${other.title}" session and start this one?`)) return
+    if (other && !confirm(t('Discard the unfinished "{title}" session and start this one?', { title: tc(other.title) }))) return
     update((s) => ({ ...s, activeSession: { workoutId: workout.id, startedAt: Date.now(), pausedMs: 0, sets: initialSets(workout.exercises, suggestions), notes: '' } }))
   }
 
@@ -118,13 +123,14 @@ export default function WorkoutSession() {
         duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, s.profile.weightKg),
         completedExerciseIds, sets: done, notes: session.notes.trim() || undefined,
       }, ...s.logs],
-    }), `Workout saved — ${done.length} sets in ${minutes} min`)
+    }), t('Workout saved — {sets} sets in {min} min', { sets: done.length, min: minutes }))
+    track('workout_complete')
     navigate('/progress')
   }
 
   const discard = () => {
-    if (!confirm('Discard this session? Logged sets will be lost.')) return
-    update((s) => ({ ...s, activeSession: undefined }), 'Session discarded')
+    if (!confirm(t('Discard this session? Logged sets will be lost.'))) return
+    update((s) => ({ ...s, activeSession: undefined }), t('Session discarded'))
   }
 
   const doneCount = session?.sets.filter((x) => x.done).length ?? 0
@@ -132,30 +138,30 @@ export default function WorkoutSession() {
 
   return (
     <section className="session-page">
-      <Link className="back-link" to="/train"><ArrowLeft />Training plan</Link>
-      <PageHeader eyebrow={`${workout.day} · ${workout.duration} min`} title={workout.title} subtitle={workout.description} />
+      <Link className="back-link" to="/train"><ArrowLeft />{t('Training plan')}</Link>
+      <PageHeader eyebrow={`${t(workout.day)} · ${t('{n} min', { n: workout.duration })}`} title={tc(workout.title)} subtitle={tc(workout.description)} />
 
       {session ? (
         <div className="session-bar sticky">
-          <div><span>Time</span><strong>{formatTime(elapsedSeconds(session, now))}</strong></div>
-          <button className="secondary-button" onClick={togglePause}>{session.pausedAt ? <><Play />Resume</> : <><Pause />Pause</>}</button>
-          <div><span>Sets</span><strong>{doneCount}/{totalSets}</strong></div>
+          <div><span>{t('Time')}</span><strong>{formatTime(elapsedSeconds(session, now))}</strong></div>
+          <button className="secondary-button" onClick={togglePause}>{session.pausedAt ? <><Play />{t('Resume')}</> : <><Pause />{t('Pause')}</>}</button>
+          <div><span>{t('Sets')}</span><strong>{doneCount}/{totalSets}</strong></div>
         </div>
       ) : (
         <div className="session-start panel">
-          <div><Timer /><span>{workout.duration} min</span></div>
+          <div><Timer /><span>{t('{n} min', { n: workout.duration })}</span></div>
           <div><Flame /><span>~{estimateCalories(workout.kind ?? 'strength', workout.duration, state.profile.weightKg)} kcal</span></div>
-          <div><CheckCircle2 /><span>{totalSets} sets</span></div>
-          <button className="primary-button" onClick={start}><Play size={17} fill="currentColor" />Start workout</button>
-          {other && <p className="form-note warn">You have an unfinished "{other.title}" session. Starting this one will discard it.</p>}
+          <div><CheckCircle2 /><span>{t('{n} sets', { n: totalSets })}</span></div>
+          <button className="primary-button" onClick={start}><Play size={17} fill="currentColor" />{t('Start workout')}</button>
+          {other && <p className="form-note warn">{t('You have an unfinished "{title}" session. Starting this one will discard it.', { title: tc(other.title) })}</p>}
         </div>
       )}
 
       {session && restLeft > 0 && (
         <div className="rest-banner" role="timer" aria-live="polite">
-          <span>Rest</span><strong>{formatTime(restLeft)}</strong>
-          <button className="secondary-button small" onClick={() => setSession((s) => ({ ...s, restEndsAt: (s.restEndsAt ?? Date.now()) + 15000 }))}>+15 s</button>
-          <button className="secondary-button small" onClick={() => setSession((s) => ({ ...s, restEndsAt: undefined }))}>Skip</button>
+          <span>{t('Rest')}</span><strong>{formatTime(restLeft)}</strong>
+          <button className="secondary-button small" onClick={() => setSession((s) => ({ ...s, restEndsAt: (s.restEndsAt ?? Date.now()) + 15000 }))}>{t('+15 s')}</button>
+          <button className="secondary-button small" onClick={() => setSession((s) => ({ ...s, restEndsAt: undefined }))}>{t('Skip')}</button>
         </div>
       )}
 
@@ -167,29 +173,29 @@ export default function WorkoutSession() {
             <div className="panel exercise-block" key={ex.id}>
               <div className="exercise-head">
                 <span className="exercise-number">{sets.length && sets.every((x) => x.done) ? <Check /> : i + 1}</span>
-                <div><strong>{ex.name}</strong><small>{ex.category} · {ex.sets} × {ex.reps} · {ex.restSeconds}s rest</small>{ex.notes && <small className="muted">{ex.notes}</small>}</div>
+                <div><button className="ex-link title" onClick={() => setGuide(ex)}>{exName(ex.id, ex.name)}<Info size={15} /></button><small>{tc(ex.category)} · {ex.sets} × {tc(ex.reps)} · {t('{n}s rest', { n: ex.restSeconds })}</small></div>
               </div>
               {sug && (
-                <p className="overload-tip"><TrendingUp size={15} />
-                  {sug.last && <span>Last: {sug.last.map((s) => (s.weightKg ? `${toDisplayWeight(s.weightKg, unit)}×${s.reps ?? '?'}` : `${s.reps ?? '?'}`)).join(', ')}. </span>}
-                  {sug.message.replace(/(\d+(\.\d+)?) kg/g, (_, n) => fmtWeight(Number(n), unit))}
-                </p>
+                <p className="overload-tip"><TrendingUp size={15} /><span>
+                  {sug.last && <span>{t('Last:')} {sug.last.map((s) => (s.weightKg ? `${toDisplayWeight(s.weightKg, unit)}×${s.reps ?? '?'}` : `${s.reps ?? '?'}`)).join(', ')}. </span>}
+                  {tm({ text: sug.message.text, params: { ...sug.message.params, w: sug.message.wKg !== undefined ? fmtWeight(sug.message.wKg, unit) : '', inc: sug.message.incKg !== undefined ? fmtWeight(sug.message.incKg, unit) : '' } })}
+                </span></p>
               )}
               {session && (
-                <div className={`set-table${ex.weighted ? ' weighted' : ''}`} role="table" aria-label={`${ex.name} sets`}>
-                  <div className="set-row head" role="row"><span>Set</span>{ex.weighted && <span>{wUnit(unit)}</span>}<span>Reps</span><span>RPE</span><span /></div>
+                <div className={`set-table${ex.weighted ? ' weighted' : ''}`} role="table" aria-label={t('{name} sets', { name: exName(ex.id, ex.name) })}>
+                  <div className="set-row head" role="row"><span>{t('Set')}</span>{ex.weighted && <span>{wUnit(unit)}</span>}<span>{t('Reps')}</span><span>RPE</span><span /></div>
                   {sets.map((s) => (
                     <div className={`set-row${s.done ? ' done' : ''}`} role="row" key={s.setIndex}>
                       <span>{s.setIndex + 1}</span>
-                      {ex.weighted && <input aria-label={`Set ${s.setIndex + 1} weight`} type="number" inputMode="decimal" step={unit === 'imperial' ? 5 : 2.5} min={0} value={s.weightKg !== undefined ? toDisplayWeight(s.weightKg, unit) : ''} onChange={(e) => editSet(ex.id, s.setIndex, { weightKg: e.target.value === '' ? undefined : Math.round(fromDisplayWeight(Number(e.target.value), unit) * 100) / 100 })} />}
-                      <input aria-label={`Set ${s.setIndex + 1} reps`} type="number" inputMode="numeric" min={0} max={200} value={s.reps ?? ''} onChange={(e) => editSet(ex.id, s.setIndex, { reps: e.target.value === '' ? undefined : Number(e.target.value) })} />
-                      <select aria-label={`Set ${s.setIndex + 1} effort (RPE)`} value={s.rpe ?? ''} onChange={(e) => editSet(ex.id, s.setIndex, { rpe: e.target.value ? Number(e.target.value) : undefined })}>
+                      {ex.weighted && <input aria-label={t('Set {n} weight', { n: s.setIndex + 1 })} type="number" inputMode="decimal" step={unit === 'imperial' ? 5 : 2.5} min={0} value={s.weightKg !== undefined ? toDisplayWeight(s.weightKg, unit) : ''} onChange={(e) => editSet(ex.id, s.setIndex, { weightKg: e.target.value === '' ? undefined : Math.round(fromDisplayWeight(Number(e.target.value), unit) * 100) / 100 })} />}
+                      <input aria-label={t('Set {n} reps', { n: s.setIndex + 1 })} type="number" inputMode="numeric" min={0} max={200} value={s.reps ?? ''} onChange={(e) => editSet(ex.id, s.setIndex, { reps: e.target.value === '' ? undefined : Number(e.target.value) })} />
+                      <select aria-label={t('Set {n} effort (RPE)', { n: s.setIndex + 1 })} value={s.rpe ?? ''} onChange={(e) => editSet(ex.id, s.setIndex, { rpe: e.target.value ? Number(e.target.value) : undefined })}>
                         <option value="">–</option>{[6, 7, 8, 9, 10].map((r) => <option key={r} value={r}>{r}</option>)}
                       </select>
-                      <button className={`set-check${s.done ? ' on' : ''}`} aria-pressed={s.done} aria-label={`Mark set ${s.setIndex + 1} ${s.done ? 'not done' : 'done'}`} onClick={() => toggleSet(ex, s)}><Check /></button>
+                      <button className={`set-check${s.done ? ' on' : ''}`} aria-pressed={s.done} aria-label={t(s.done ? 'Mark set {n} not done' : 'Mark set {n} done', { n: s.setIndex + 1 })} onClick={() => toggleSet(ex, s)}><Check /></button>
                     </div>
                   ))}
-                  <button className="link-button" onClick={() => addSet(ex)}><Plus size={14} />Add set</button>
+                  <button className="link-button" onClick={() => addSet(ex)}><Plus size={14} />{t('Add set')}</button>
                 </div>
               )}
             </div>
@@ -198,12 +204,13 @@ export default function WorkoutSession() {
       </div>
 
       {session && <>
-        <label className="notes-field">Session notes<textarea placeholder="How did it feel? Any pain or form cues?" value={session.notes} onChange={(e) => setSession((s) => ({ ...s, notes: e.target.value.slice(0, 500) }))} maxLength={500} /></label>
+        <label className="notes-field">{t('Session notes')}<textarea placeholder={t('How did it feel? Any pain or form cues?')} value={session.notes} onChange={(e) => setSession((s) => ({ ...s, notes: e.target.value.slice(0, 500) }))} maxLength={500} /></label>
         <div className="session-actions">
-          <button className="secondary-button danger" onClick={discard}><X size={17} />Discard</button>
-          <button className="primary-button finish-button" disabled={!doneCount} onClick={finish}><CheckCircle2 />Finish and save</button>
+          <button className="secondary-button danger" onClick={discard}><X size={17} />{t('Discard')}</button>
+          <button className="primary-button finish-button" disabled={!doneCount} onClick={finish}><CheckCircle2 />{t('Finish and save')}</button>
         </div>
       </>}
+      {guide && <ExerciseGuide exercise={guide} onClose={() => setGuide(undefined)} />}
     </section>
   )
 }

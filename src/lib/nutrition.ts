@@ -1,4 +1,5 @@
 import type { ActivityLevel, FoodEntry, Goal, Profile } from '../types'
+import type { Msg } from '../i18n'
 
 export const ACTIVITY_FACTOR: Record<ActivityLevel, number> = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725 }
 export const ACTIVITY_LABEL: Record<ActivityLevel, string> = {
@@ -35,7 +36,7 @@ export type Targets = {
   bmr: number
   floorApplied: boolean
   weeklyChangeKg: number
-  warnings: string[]
+  warnings: Msg[]
 }
 
 /** Reference weight for protein: avoid inflated targets at high BMI. */
@@ -45,7 +46,7 @@ export function referenceWeight(p: Pick<Profile, 'weightKg' | 'heightCm'>) {
 }
 
 export function dailyTargets(p: Profile, now = new Date()): Targets {
-  const warnings: string[] = []
+  const warnings: Msg[] = []
   const restRate = bmr(p, now)
   const maintenance = tdee(p, now)
   let kcal = maintenance * (1 + GOAL_ADJUST[p.goal])
@@ -58,8 +59,8 @@ export function dailyTargets(p: Profile, now = new Date()): Targets {
       const maxLoss = p.weightKg * 0.01
       const maxGain = p.weightKg * 0.005
       let weekly = delta / weeks
-      if (weekly < -maxLoss) { warnings.push(`Losing ${Math.abs(delta).toFixed(1)} kg by your date needs more than 1% of body weight per week. The plan uses a safer pace, so expect it to take longer.`); weekly = -maxLoss }
-      if (weekly > maxGain) { warnings.push('Gaining that fast mostly adds fat. The plan uses a lean-gain pace of about 0.5% of body weight per week.'); weekly = maxGain }
+      if (weekly < -maxLoss) { warnings.push({ text: 'Losing {kg} kg by your date needs more than 1% of body weight per week. The plan uses a safer pace, so expect it to take longer.', params: { kg: Math.abs(delta).toFixed(1) } }); weekly = -maxLoss }
+      if (weekly > maxGain) { warnings.push({ text: 'Gaining that fast mostly adds fat. The plan uses a lean-gain pace of about 0.5% of body weight per week.' }); weekly = maxGain }
       kcal = maintenance + (weekly * 7700) / 7
     }
   }
@@ -67,7 +68,7 @@ export function dailyTargets(p: Profile, now = new Date()): Targets {
   kcal += p.calorieAdjustment
   const floor = Math.max(CALORIE_FLOOR[p.sex], restRate)
   let floorApplied = false
-  if (kcal < floor) { kcal = floor; floorApplied = true; warnings.push('Your calorie target is set to a safe minimum. Eating less than this is not recommended without medical supervision.') }
+  if (kcal < floor) { kcal = floor; floorApplied = true; warnings.push({ text: 'Your calorie target is set to a safe minimum. Eating less than this is not recommended without medical supervision.' }) }
   kcal = Math.round(kcal / 10) * 10
 
   const ref = referenceWeight(p)

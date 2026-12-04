@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
 import type { AppState } from './types'
 import { api, ApiError, loadSession, saveSession, type Session } from './lib/api'
+import { isPristine, loadState, saveState } from './lib/storage'
+import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
+import { initTelemetry, track } from './lib/telemetry'
 import { StoreContext, type Store, type SyncStatus } from './storeContext'
-import { isPristine, loadState, mergeStates, saveState } from './lib/storage'
-
-const VERSION_KEY = 'fitflow-sync-version'
 
 export function StoreProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AppState>(loadState)
@@ -14,76 +14,97 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(session ? 'syncing' : 'local')
   const [syncError, setSyncError] = useState<string>()
   const [ai, setAi] = useState({ enabled: false, vision: false })
+  const [account, setAccount] = useState<Store['account']>()
+  const pending = useRef<Pending>(loadPending())
+  const counter = useRef(0)
   const pushTimer = useRef<number>(undefined)
   const syncing = useRef(false)
-  const dirty = useRef(false)
-  const changeCount = useRef(0)
-
   const syncRef = useRef<() => Promise<void>>(async () => undefined)
+
   const schedulePush = useCallback(() => {
     if (!loadSession()) return
     window.clearTimeout(pushTimer.current)
-    pushTimer.current = window.setTimeout(() => void syncRef.current(), 1500)
+    pushTimer.current = window.setTimeout(() => void syncRef.current(), 2000)
   }, [])
 
-  const commit = useCallback((next: AppState, message?: string, touch = true) => {
-    const stamped = touch ? { ...next, updatedAt: Date.now() } : next
+  /** Write state locally; record what changed so only that is uploaded. */
+  const commit = useCallback((next: AppState, message?: string, fromSync = false) => {
+    const prev = stateRef.current
+    let stamped = next
+    if (!fromSync) {
+      stamped = { ...next, updatedAt: Date.now() }
+      const keys = diffRecords(prev, stamped)
+      const settings = settingsChanged(prev, stamped)
+      if (settings) stamped = { ...stamped, settingsUpdatedAt: Date.now() }
+      if (keys.length || settings) {
+        const p = pending.current
+        for (const k of keys) p.records[k] = ++counter.current
+        if (settings) p.settings = ++counter.current
+        savePending(p)
+      }
+    }
     stateRef.current = stamped
     setState(stamped)
     if (!saveState(stamped)) setToast('Storage is full — export a backup and clear old data.')
     else if (message) setToast(message)
-    if (touch) { dirty.current = true; changeCount.current++; schedulePush() }
+    // No network chatter during a workout; the session's end triggers a sync.
+    if (!fromSync && !stamped.activeSession) schedulePush()
   }, [schedulePush])
 
   const update = useCallback((fn: (s: AppState) => AppState, message?: string) => commit(fn(stateRef.current), message), [commit])
   const replace = useCallback((next: AppState, message?: string) => commit(next, message), [commit])
 
-  const getVersion = () => Number(localStorage.getItem(VERSION_KEY) || 0)
-  const setVersion = (v: number) => { try { localStorage.setItem(VERSION_KEY, String(v)) } catch { /* ignore */ } }
-
-  const sync = useCallback(async (active?: Session) => {
-    const s = active ?? loadSession()
+  const sync = useCallback(async () => {
+    const s = loadSession()
     if (!s || syncing.current) return
+    if (stateRef.current.activeSession) return
     syncing.current = true
-    const startCount = changeCount.current
     setSyncStatus('syncing')
     try {
-      const remote = await api.getState(s.token)
-      let local = stateRef.current
-      const base = getVersion()
-      if (remote.state && remote.version !== base) {
-        // Server has changes this device has not seen.
-        const merged = isPristine(local) ? { ...remote.state, activeSession: local.activeSession } : mergeStates(local, remote.state)
-        commit(merged, undefined, false)
-        local = merged
-        // Only push back if this device had unsynced changes of its own.
+      // 1. Upload local changes.
+      const p = pending.current
+      if (hasPending(p)) {
+        const snapshot: Pending = { settings: p.settings, records: { ...p.records } }
+        await api.push(s.token, buildPush(stateRef.current, snapshot))
+        for (const [k, v] of Object.entries(snapshot.records)) if (p.records[k] === v) delete p.records[k]
+        if (p.settings === snapshot.settings) p.settings = 0
+        savePending(p)
       }
-      if (dirty.current || !remote.state) {
-        try {
-          const res = await api.putState(s.token, local, remote.version)
-          setVersion(res.version)
-        } catch (err) {
-          if (err instanceof ApiError && err.status === 409) { syncing.current = false; dirty.current = true; return void (await sync(s)) }
-          throw err
-        }
-      } else setVersion(remote.version)
-      // Keep the dirty flag if the user changed something while we were syncing.
-      if (changeCount.current === startCount) dirty.current = false
-      else schedulePush()
+      // 2. Download what other devices changed.
+      const result = await api.pull(s.token, loadRev())
+      if (result.records.length || result.settings) {
+        const merged = applyPull(stateRef.current, result, pending.current)
+        if (merged !== stateRef.current) commit(merged, undefined, true)
+      }
+      saveRev(result.rev)
+      if (hasPending(pending.current)) schedulePush()
       setSyncStatus('synced')
       setSyncError(undefined)
     } catch (err) {
       const e = err as ApiError
-      if (e.status === 401) { saveSession(undefined); setSession(undefined); setSyncStatus('local'); setToast('Signed out — please sign in again.') }
+      if (e.status === 401) { saveSession(undefined); setSession(undefined); setAccount(undefined); setSyncStatus('local'); setToast('Signed out — please sign in again.') }
       else { setSyncStatus(e.status === 0 ? 'offline' : 'error'); setSyncError(e.message) }
     } finally {
       syncing.current = false
     }
   }, [commit, schedulePush])
 
-  useEffect(() => { syncRef.current = () => sync() }, [sync])
+  useEffect(() => { syncRef.current = sync }, [sync])
 
-  useEffect(() => { if (session) void sync(session) }, [session, sync])
+  const refreshAccount = useCallback(async () => {
+    const s = loadSession()
+    if (!s) { setAccount(undefined); return }
+    try { const me = await api.me(s.token); setAccount({ verified: me.verified, admin: me.admin, mail: me.mail }) } catch { /* offline: keep last */ }
+  }, [])
+
+  useEffect(() => { if (session) { void sync(); void refreshAccount() } }, [session, sync, refreshAccount])
+
+  // Sync again when a workout ends (activeSession cleared).
+  const hadSession = useRef(!!state.activeSession)
+  useEffect(() => {
+    if (hadSession.current && !state.activeSession) schedulePush()
+    hadSession.current = !!state.activeSession
+  }, [state.activeSession, schedulePush])
 
   useEffect(() => {
     const onFocus = () => { if (document.visibilityState === 'visible') void sync() }
@@ -94,45 +115,65 @@ export function StoreProvider({ children }: PropsWithChildren) {
   }, [sync])
 
   useEffect(() => { api.aiStatus().then(setAi).catch(() => setAi({ enabled: false, vision: false })) }, [])
+  useEffect(() => { initTelemetry(); track('app_open') }, [])
 
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), 2600); return () => clearTimeout(t) }, [toast])
   useEffect(() => { document.documentElement.dataset.motion = state.preferences.reducedMotion ? 'reduced' : 'full' }, [state.preferences.reducedMotion])
 
-  const signIn = useCallback(async (mode: 'login' | 'register', email: string, password: string) => {
-    const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password)
-    const s = { token: res.token, email: res.email }
+  /** First sign-in on a device: upload everything it already holds, then download the rest. */
+  const startSession = useCallback((s: Session) => {
     saveSession(s)
-    setVersion(0)
-    dirty.current = true
+    saveRev(0)
+    const local = stateRef.current
+    const p: Pending = { settings: 0, records: {} }
+    if (!isPristine(local)) {
+      for (const k of allRecordKeys(local)) p.records[k] = ++counter.current
+      if (local.profile.onboardingComplete) p.settings = ++counter.current
+    }
+    pending.current = p
+    savePending(p)
     setSession(s)
+  }, [])
+
+  const signIn = useCallback(async (mode: 'login' | 'register', email: string, password: string) => {
+    const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password, stateRef.current.preferences.language)
+    startSession({ token: res.token, email: res.email })
+    setAccount({ verified: res.verified, admin: res.admin, mail: !res.verified })
     setToast(mode === 'login' ? 'Signed in — syncing your data' : 'Account created — your data is backed up')
+  }, [startSession])
+
+  const adoptSession = useCallback((s: Session) => startSession(s), [startSession])
+
+  const endSession = useCallback(() => {
+    saveSession(undefined)
+    saveRev(0)
+    pending.current = { settings: 0, records: {} }
+    savePending(pending.current)
+    setSession(undefined)
+    setAccount(undefined)
+    setSyncStatus('local')
   }, [])
 
   const signOut = useCallback(async () => {
     const s = loadSession()
     if (s) await api.logout(s.token).catch(() => undefined)
-    saveSession(undefined)
-    setVersion(0)
-    setSession(undefined)
-    setSyncStatus('local')
+    endSession()
     setToast('Signed out. Data stays on this device.')
-  }, [])
+  }, [endSession])
 
   const deleteAccount = useCallback(async (password: string) => {
     const s = loadSession()
     if (!s) return
     await api.deleteAccount(s.token, password)
-    saveSession(undefined)
-    setVersion(0)
-    setSession(undefined)
-    setSyncStatus('local')
+    endSession()
     setToast('Account and cloud data deleted')
-  }, [])
+  }, [endSession])
 
   const value = useMemo<Store>(() => ({
     state, update, replace, toast, notify: setToast, session, signIn, signOut, deleteAccount,
-    syncStatus, syncError, syncNow: () => sync(), ai,
-  }), [state, update, replace, toast, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai])
+    syncStatus, syncError, syncNow: () => sync(), ai, account, refreshAccount, adoptSession,
+  }), [state, update, replace, toast, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai, account, refreshAccount, adoptSession])
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
 }
+

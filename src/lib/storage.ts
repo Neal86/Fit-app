@@ -23,6 +23,7 @@ export function migrate(value: unknown): AppState | undefined {
     ...base,
     version: 3,
     updatedAt: Number(value.updatedAt) || Date.now(),
+    settingsUpdatedAt: Number(value.settingsUpdatedAt) || Number(value.updatedAt) || 0,
     profile,
     preferences: { ...base.preferences, ...rawPrefs },
     workouts: value.workouts.length ? (value.workouts as AppState['workouts']) : base.workouts,
@@ -35,6 +36,7 @@ export function migrate(value: unknown): AppState | undefined {
     coachChat: arr(value.coachChat),
     activeSession: isObj(value.activeSession) ? (value.activeSession as AppState['activeSession']) : undefined,
     deleted: arr<string>(value.deleted),
+    healthSteps: arr(value.healthSteps),
   }
 }
 

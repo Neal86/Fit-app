@@ -1,12 +1,15 @@
-// FitFlow API + static web server. Zero runtime dependencies (Node 22+, built-in SQLite).
+// FitFlow API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
 import http from 'node:http'
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
 import { gzipSync } from 'node:zlib'
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { openDatabase } from './db.mjs'
+import { openDatabase, transaction } from './db.mjs'
+import { pull, push } from './sync.mjs'
+import { mailConfigured, sendMail } from './mail.mjs'
+import { listBackups, startBackups } from './backup.mjs'
 import { aiConfig, estimateFood, coachReply, buildPlan } from './ai.mjs'
 
 const scrypt = promisify(scryptCb)
@@ -21,6 +24,9 @@ const NATIVE_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://lo
 
 mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
+startBackups(db, DATA_DIR)
+const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
+const APP_VERSION = '4.1.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -60,6 +66,8 @@ function limiter(max, windowMs) {
 const authLimit = limiter(10, 15 * 60 * 1000)
 const aiLimit = limiter(Number(process.env.AI_HOURLY_LIMIT || 40), 60 * 60 * 1000)
 const barcodeLimit = limiter(60, 60 * 60 * 1000)
+const mailLimit = limiter(5, 60 * 60 * 1000)
+const telemetryLimit = limiter(240, 60 * 60 * 1000)
 
 const clientIp = (req) => (String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.socket.remoteAddress || 'unknown')
 
@@ -80,9 +88,9 @@ function requireUser(req) {
   const header = String(req.headers.authorization || '')
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
   if (!token) throw new HttpError(401, 'Sign in required.')
-  const row = db.prepare('SELECT s.user_id AS id, s.expires_at, u.email FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha256(token))
+  const row = db.prepare('SELECT s.user_id AS id, s.expires_at, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha256(token))
   if (!row || row.expires_at < now()) throw new HttpError(401, 'Your session expired. Please sign in again.')
-  return { id: row.id, email: row.email, tokenHash: sha256(token) }
+  return { id: row.id, email: row.email, verified: !!row.verified, admin: ADMIN_EMAILS.has(row.email), tokenHash: sha256(token) }
 }
 
 async function verifyPassword(user, password) {
@@ -92,23 +100,59 @@ async function verifyPassword(user, password) {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+function createToken(userId, kind, hours) {
+  const token = randomBytes(32).toString('base64url')
+  db.prepare('DELETE FROM tokens WHERE user_id = ? AND kind = ?').run(userId, kind)
+  db.prepare('INSERT INTO tokens (token_hash, user_id, kind, expires_at) VALUES (?, ?, ?, ?)').run(sha256(token), userId, kind, now() + hours * 3600_000)
+  return token
+}
+
+function consumeToken(token, kind) {
+  const row = db.prepare('SELECT user_id, expires_at FROM tokens WHERE token_hash = ? AND kind = ?').get(sha256(String(token || '')), kind)
+  if (!row || row.expires_at < now()) throw new HttpError(400, kind === 'reset' ? 'This reset link has expired or was already used. Request a new one.' : 'This verification link has expired. Send a new one from your profile.')
+  db.prepare('DELETE FROM tokens WHERE token_hash = ?').run(sha256(String(token)))
+  return row.user_id
+}
+
+/** Public origin for links in emails: APP_URL, else the request's forwarded host. */
+function appUrl(req) {
+  if (process.env.APP_URL) return process.env.APP_URL.replace(/\/+$/, '')
+  const proto = String(req.headers['x-forwarded-proto'] || 'http').split(',')[0].trim()
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim()
+  return `${proto}://${host}`
+}
+const langOf = (v) => (String(v || '').startsWith('zh') ? 'zh' : 'en')
+
+async function sendVerification(req, userId, email, lang) {
+  if (!mailConfigured()) return
+  const link = `${appUrl(req)}/verify-email?token=${createToken(userId, 'verify', 72)}`
+  await sendMail('verify', email, link, lang).catch((err) => console.error('[mail] verify failed:', err?.message))
+}
+
+function countEvent(name, n = 1) {
+  db.prepare('INSERT INTO daily_events (day, name, count) VALUES (?, ?, ?) ON CONFLICT(day, name) DO UPDATE SET count = count + excluded.count').run(new Date().toISOString().slice(0, 10), name, n)
+}
+
 // ---------- routes ----------
 const routes = []
 const route = (method, pattern, handler) => routes.push({ method, pattern, handler })
 
-route('GET', /^\/healthz$/, (_req, res) => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok') })
+route('GET', /^\/healthz$/, (_req, res) => { db.prepare('SELECT 1').get(); res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ok') })
 
 route('POST', /^\/api\/auth\/register$/, async (req, res) => {
   if (!authLimit(`reg:${clientIp(req)}`)) throw new HttpError(429, 'Too many attempts. Try again later.')
-  const { email, password } = await readJson(req, 10_000)
+  const { email, password, lang } = await readJson(req, 10_000)
   const normalized = String(email || '').trim().toLowerCase()
   if (!EMAIL_RE.test(normalized) || normalized.length > 200) throw new HttpError(400, 'Enter a valid email address.')
   if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new HttpError(400, 'Password must be at least 8 characters.')
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(normalized)) throw new HttpError(409, 'An account with this email already exists. Sign in instead.')
   const { salt, hash } = await hashPassword(password)
   const id = randomUUID()
-  db.prepare('INSERT INTO users (id, email, pass_hash, salt, created_at) VALUES (?, ?, ?, ?, ?)').run(id, normalized, hash, salt, now())
-  json(res, 201, { token: createSession(id), email: normalized })
+  const verified = mailConfigured() ? 0 : 1
+  db.prepare('INSERT INTO users (id, email, pass_hash, salt, created_at, verified, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, normalized, hash, salt, now(), verified, now())
+  countEvent('signup')
+  await sendVerification(req, id, normalized, langOf(lang))
+  json(res, 201, { token: createSession(id), email: normalized, verified: !!verified, admin: ADMIN_EMAILS.has(normalized) })
 })
 
 route('POST', /^\/api\/auth\/login$/, async (req, res) => {
@@ -119,7 +163,50 @@ route('POST', /^\/api\/auth\/login$/, async (req, res) => {
   // Always run the hash so response time does not reveal whether the email exists.
   const ok = user ? await verifyPassword(user, password) : (await hashPassword(String(password || '')), false)
   if (!ok) throw new HttpError(401, 'Email or password is incorrect.')
-  json(res, 200, { token: createSession(user.id), email: user.email })
+  db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id)
+  json(res, 200, { token: createSession(user.id), email: user.email, verified: !!user.verified, admin: ADMIN_EMAILS.has(user.email) })
+})
+
+route('POST', /^\/api\/auth\/forgot$/, async (req, res) => {
+  const { email, lang } = await readJson(req, 10_000)
+  const normalized = String(email || '').trim().toLowerCase()
+  if (!mailLimit(`forgot:${clientIp(req)}`) || !mailLimit(`forgot:${normalized}`)) throw new HttpError(429, 'Too many requests. Try again later.')
+  const user = EMAIL_RE.test(normalized) ? db.prepare('SELECT id, email FROM users WHERE email = ?').get(normalized) : undefined
+  if (user) {
+    const link = `${appUrl(req)}/reset-password?token=${createToken(user.id, 'reset', 1)}`
+    await sendMail('reset', user.email, link, langOf(lang)).catch((err) => console.error('[mail] reset failed:', err?.message))
+  }
+  // Same answer whether or not the account exists.
+  json(res, 200, { ok: true, mail: mailConfigured() })
+})
+
+route('POST', /^\/api\/auth\/reset$/, async (req, res) => {
+  const { token, password } = await readJson(req, 10_000)
+  if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new HttpError(400, 'Password must be at least 8 characters.')
+  const userId = consumeToken(token, 'reset')
+  const { salt, hash } = await hashPassword(password)
+  transaction(db, () => {
+    db.prepare('UPDATE users SET pass_hash = ?, salt = ?, verified = 1 WHERE id = ?').run(hash, salt, userId)
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId)
+  })
+  const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId)
+  json(res, 200, { token: createSession(userId), email: user.email, verified: true, admin: ADMIN_EMAILS.has(user.email) })
+})
+
+route('POST', /^\/api\/auth\/verify$/, async (req, res) => {
+  const { token } = await readJson(req, 10_000)
+  const userId = consumeToken(token, 'verify')
+  db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(userId)
+  json(res, 200, { ok: true })
+})
+
+route('POST', /^\/api\/auth\/resend-verification$/, async (req, res) => {
+  const user = requireUser(req)
+  const { lang } = await readJson(req, 10_000)
+  if (user.verified) return json(res, 200, { ok: true, verified: true })
+  if (!mailLimit(`verify:${user.id}`)) throw new HttpError(429, 'Too many emails. Try again later.')
+  await sendVerification(req, user.id, user.email, langOf(lang))
+  json(res, 200, { ok: true, mail: mailConfigured() })
 })
 
 route('POST', /^\/api\/auth\/logout$/, async (req, res) => {
@@ -130,7 +217,7 @@ route('POST', /^\/api\/auth\/logout$/, async (req, res) => {
 
 route('GET', /^\/api\/me$/, async (req, res) => {
   const user = requireUser(req)
-  json(res, 200, { email: user.email })
+  json(res, 200, { email: user.email, verified: user.verified, admin: user.admin, mail: mailConfigured() })
 })
 
 route('DELETE', /^\/api\/account$/, async (req, res) => {
@@ -140,32 +227,23 @@ route('DELETE', /^\/api\/account$/, async (req, res) => {
   if (!row || !(await verifyPassword(row, password))) throw new HttpError(403, 'Password is incorrect.')
   db.exec('BEGIN')
   try {
-    db.prepare('DELETE FROM states WHERE user_id = ?').run(user.id)
-    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id)
+    for (const table of ['states', 'records', 'tokens', 'sessions']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(user.id)
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
     db.exec('COMMIT')
   } catch (err) { db.exec('ROLLBACK'); throw err }
   json(res, 200, { ok: true })
 })
 
-route('GET', /^\/api\/state$/, async (req, res) => {
+route('GET', /^\/api\/sync$/, async (req, res, _m, url) => {
   const user = requireUser(req)
-  const row = db.prepare('SELECT data, version FROM states WHERE user_id = ?').get(user.id)
-  json(res, 200, row ? { state: JSON.parse(row.data), version: row.version } : { state: null, version: 0 })
+  const since = Math.max(0, Number(url.searchParams.get('since')) || 0)
+  db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id)
+  json(res, 200, pull(db, user.id, since))
 })
 
-route('PUT', /^\/api\/state$/, async (req, res) => {
+route('POST', /^\/api\/sync$/, async (req, res) => {
   const user = requireUser(req)
-  const { state, baseVersion } = await readJson(req, 15 * 1024 * 1024)
-  if (!state || typeof state !== 'object' || state.version !== 3 || typeof state.profile !== 'object' || !Array.isArray(state.workouts)) throw new HttpError(400, 'Invalid app state.')
-  const row = db.prepare('SELECT version FROM states WHERE user_id = ?').get(user.id)
-  const current = row?.version ?? 0
-  if (Number(baseVersion) !== current) return json(res, 409, { error: 'The server has newer data.', version: current })
-  const next = current + 1
-  const data = JSON.stringify(state)
-  if (row) db.prepare('UPDATE states SET data = ?, version = ?, updated_at = ? WHERE user_id = ? AND version = ?').run(data, next, now(), user.id, current)
-  else db.prepare('INSERT INTO states (user_id, data, version, updated_at) VALUES (?, ?, ?, ?)').run(user.id, data, next, now())
-  json(res, 200, { version: next })
+  json(res, 200, push(db, user.id, await readJson(req, 20 * 1024 * 1024)))
 })
 
 route('GET', /^\/api\/ai\/status$/, (_req, res) => {
@@ -176,23 +254,26 @@ route('GET', /^\/api\/ai\/status$/, (_req, res) => {
 function aiGuard(req) {
   const user = requireUser(req)
   if (!aiConfig().enabled) throw new HttpError(503, 'The AI coach is not configured on this server.')
+  if (mailConfigured() && !user.verified) throw new HttpError(403, 'Verify your email to use the AI coach. Check your inbox or resend the email from your profile.')
   if (!aiLimit(user.id)) throw new HttpError(429, 'AI limit reached for this hour. Try again later.')
   return user
 }
 
 route('POST', /^\/api\/ai\/plan$/, async (req, res) => {
   aiGuard(req)
-  const { context, request } = await readJson(req, 200_000)
-  json(res, 200, await buildPlan(context, String(request || '').slice(0, 600)))
+  const { context, request, lang } = await readJson(req, 200_000)
+  countEvent('ai_plan')
+  json(res, 200, await buildPlan(context, String(request || '').slice(0, 600), langOf(lang)))
 })
 
 route('POST', /^\/api\/ai\/food$/, async (req, res) => {
   aiGuard(req)
-  const { text, image } = await readJson(req, 8 * 1024 * 1024)
+  const { text, image, lang } = await readJson(req, 8 * 1024 * 1024)
   if (image && (typeof image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(image))) throw new HttpError(400, 'Unsupported image.')
   if (image && !aiConfig().vision) throw new HttpError(503, 'Photo recognition is not enabled on this server.')
   if (!image && (!text || String(text).trim().length < 2)) throw new HttpError(400, 'Describe what you ate.')
-  json(res, 200, { items: await estimateFood({ text: text ? String(text).slice(0, 500) : undefined, image }) })
+  countEvent(image ? 'ai_photo' : 'ai_food')
+  json(res, 200, { items: await estimateFood({ text: text ? String(text).slice(0, 500) : undefined, image, lang: langOf(lang) }) })
 })
 
 route('POST', /^\/api\/ai\/coach$/, async (req, res) => {
@@ -200,7 +281,64 @@ route('POST', /^\/api\/ai\/coach$/, async (req, res) => {
   const { context, messages } = await readJson(req, 300_000)
   if (!Array.isArray(messages) || !messages.length) throw new HttpError(400, 'No message.')
   const clean = messages.slice(-12).map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content || '').slice(0, 2000) })).filter((m) => m.content)
+  countEvent('ai_coach')
   json(res, 200, { reply: await coachReply(context, clean) })
+})
+
+const EVENT_NAMES = new Set(['app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
+route('POST', /^\/api\/telemetry$/, async (req, res) => {
+  if (!telemetryLimit(clientIp(req))) return json(res, 202, { ok: false })
+  const body = await readJson(req, 50_000)
+  const events = Array.isArray(body.events) ? body.events.slice(0, 50) : []
+  const counts = new Map()
+  for (const e of events) if (EVENT_NAMES.has(e)) counts.set(e, (counts.get(e) || 0) + 1)
+  for (const [name, n] of counts) countEvent(name, n)
+  const err = body.error
+  if (err && typeof err.message === 'string') {
+    countEvent('client_error')
+    db.prepare('INSERT INTO client_errors (ts, message, stack, url, ua, version) VALUES (?, ?, ?, ?, ?, ?)').run(
+      now(), err.message.slice(0, 500), String(err.stack || '').slice(0, 4000) || null,
+      String(err.url || '').replace(/[?#].*$/, '').slice(0, 300) || null, String(req.headers['user-agent'] || '').slice(0, 300), String(err.version || '').slice(0, 20) || null)
+    db.prepare('DELETE FROM client_errors WHERE id <= (SELECT MAX(id) - 5000 FROM client_errors)').run()
+  }
+  json(res, 202, { ok: true })
+})
+
+function requireAdmin(req) {
+  const user = requireUser(req)
+  if (!user.admin) throw new HttpError(403, 'Admins only.')
+  return user
+}
+
+route('GET', /^\/api\/admin\/stats$/, async (req, res) => {
+  requireAdmin(req)
+  const day = 86400000
+  const count = (sql, ...args) => db.prepare(sql).get(...args).n
+  const since30 = new Date(now() - 30 * day).toISOString().slice(0, 10)
+  json(res, 200, {
+    version: APP_VERSION,
+    users: {
+      total: count('SELECT COUNT(*) AS n FROM users'),
+      verified: count('SELECT COUNT(*) AS n FROM users WHERE verified = 1'),
+      new7d: count('SELECT COUNT(*) AS n FROM users WHERE created_at > ?', now() - 7 * day),
+      active1d: count('SELECT COUNT(*) AS n FROM users WHERE last_seen > ?', now() - day),
+      active7d: count('SELECT COUNT(*) AS n FROM users WHERE last_seen > ?', now() - 7 * day),
+      active30d: count('SELECT COUNT(*) AS n FROM users WHERE last_seen > ?', now() - 30 * day),
+    },
+    records: count('SELECT COUNT(*) AS n FROM records WHERE deleted = 0'),
+    events: db.prepare('SELECT day, name, count FROM daily_events WHERE day >= ? ORDER BY day DESC, name').all(since30),
+    errors: db.prepare('SELECT ts, message, stack, url, ua, version FROM client_errors ORDER BY id DESC LIMIT 50').all(),
+    backups: listBackups(DATA_DIR),
+    ai: aiConfig().enabled, mail: mailConfigured(),
+  })
+})
+
+route('GET', /^\/api\/admin\/backup\/(fitflow-\d{4}-\d{2}-\d{2}\.db)$/, async (req, res, match) => {
+  requireAdmin(req)
+  const file = listBackups(DATA_DIR).find((b) => b.name === match[1])
+  if (!file) throw new HttpError(404, 'Backup not found.')
+  res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${file.name}"`, 'Content-Length': file.size, 'Cache-Control': 'no-store' })
+  createReadStream(join(DATA_DIR, 'backups', file.name)).pipe(res)
 })
 
 const barcodeCache = new Map()
@@ -293,13 +431,14 @@ const server = http.createServer(async (req, res) => {
   try {
     for (const r of routes) {
       const match = r.method === req.method && url.pathname.match(r.pattern)
-      if (match) return await r.handler(req, res, match)
+      if (match) return await r.handler(req, res, match, url)
     }
     if (isApi) throw new HttpError(404, 'Not found.')
     if (req.method !== 'GET' && req.method !== 'HEAD') throw new HttpError(405, 'Method not allowed.')
     serveStatic(req, res, url.pathname)
   } catch (err) {
     const status = err instanceof HttpError ? err.status : err?.status && err.status >= 400 && err.status < 600 ? err.status : 500
+    if (status >= 500 && !(err?.expose)) { try { countEvent('server_error') } catch { /* db unavailable */ } }
     if (status >= 500) console.error(`[${new Date().toISOString()}] ${req.method} ${url.pathname}`, err?.message || err)
     if (!res.headersSent) json(res, status, { error: status >= 500 && !(err instanceof HttpError) && !err?.expose ? 'Something went wrong. Please try again.' : err.message })
     else res.end()
@@ -312,7 +451,7 @@ setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(no
 server.requestTimeout = 120_000
 server.listen(PORT, () => {
   const cfg = aiConfig()
-  console.log(`FitFlow listening on :${PORT} · data ${DATA_DIR} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'}`)
+  console.log(`FitFlow ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · admins ${ADMIN_EMAILS.size}`)
 })
 
 const shutdown = () => { server.close(() => { db.close(); process.exit(0) }); setTimeout(() => process.exit(0), 5000).unref() }

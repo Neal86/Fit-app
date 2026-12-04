@@ -1,10 +1,12 @@
 import { useState } from 'react'
-import { Activity, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Activity, ChevronLeft, ChevronRight, Languages } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
+import { useI18n } from '../i18n'
 import { defaultProfile } from '../data'
 import { generatePlan } from '../lib/training'
 import { ACTIVITY_LABEL, dailyTargets } from '../lib/nutrition'
 import { today } from '../lib/dates'
+import { track } from '../lib/telemetry'
 import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import type { ActivityLevel, Equipment, Goal, Level, Profile } from '../types'
 import { Modal, Segmented } from '../components/ui'
@@ -19,12 +21,15 @@ const GOALS: { value: Goal; text: string }[] = [
 
 export default function Onboarding() {
   const { state, update } = useStore()
+  const { t, tc, lang } = useI18n()
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<Profile>({ ...defaultProfile, ...state.profile })
   const [showAuth, setShowAuth] = useState(false)
   const set = <K extends keyof Profile>(key: K, value: Profile[K]) => setForm((f) => ({ ...f, [key]: value }))
   const thisYear = new Date().getFullYear()
   const unit = form.unit
+
+  const switchLang = () => update((s) => ({ ...s, preferences: { ...s.preferences, language: lang === 'zh' ? 'en' : 'zh' } }))
 
   const finish = () => {
     const profile = { ...form, name: form.name.trim(), onboardingComplete: true }
@@ -34,7 +39,8 @@ export default function Onboarding() {
       workouts: generatePlan(profile),
       planSource: 'generated',
       weightHistory: [...s.weightHistory.filter((w) => w.date !== today()), { id: uid(), date: today(), weightKg: profile.weightKg }],
-    }), 'Your plan is ready')
+    }), t('Your plan is ready'))
+    track('onboarding_complete')
   }
 
   const steps = [
@@ -44,13 +50,13 @@ export default function Onboarding() {
       valid: form.name.trim().length > 0 && form.heightCm >= 120 && form.heightCm <= 230 && form.weightKg >= 30 && form.weightKg <= 300 && form.birthYear >= thisYear - 100 && form.birthYear <= thisYear - 13,
       body: (
         <div className="form onboarding-form">
-          <label className="span-2">First name<input required maxLength={40} value={form.name} onChange={(e) => set('name', e.target.value.trimStart())} autoComplete="given-name" /></label>
-          <div className="span-2 field"><span>Units</span><Segmented label="Units" value={unit} onChange={(v) => set('unit', v)} options={[{ value: 'metric', label: 'kg / cm' }, { value: 'imperial', label: 'lb / in' }]} /></div>
-          <div className="field"><span>Sex (for energy estimates)</span><Segmented label="Sex" value={form.sex} onChange={(v) => set('sex', v)} options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }]} /></div>
-          <label>Birth year<input type="number" inputMode="numeric" min={thisYear - 100} max={thisYear - 13} value={form.birthYear} onChange={(e) => set('birthYear', Number(e.target.value))} /></label>
-          <label>Height ({hUnit(unit)})<input type="number" inputMode="decimal" value={toDisplayHeight(form.heightCm, unit)} onChange={(e) => set('heightCm', fromDisplayHeight(Number(e.target.value), unit))} /></label>
-          <label>Weight ({wUnit(unit)})<input type="number" inputMode="decimal" step=".1" value={toDisplayWeight(form.weightKg, unit)} onChange={(e) => set('weightKg', fromDisplayWeight(Number(e.target.value), unit))} /></label>
-          {form.birthYear > thisYear - 13 && <p className="form-note warn span-2">FitFlow is for people aged 13 and over.</p>}
+          <label className="span-2">{t('First name')}<input required maxLength={40} value={form.name} onChange={(e) => set('name', e.target.value.trimStart())} autoComplete="given-name" /></label>
+          <div className="span-2 field"><span>{t('Units')}</span><Segmented label={t('Units')} value={unit} onChange={(v) => set('unit', v)} options={[{ value: 'metric', label: 'kg / cm' }, { value: 'imperial', label: 'lb / in' }]} /></div>
+          <div className="field"><span>{t('Sex (for energy estimates)')}</span><Segmented label={t('Sex')} value={form.sex} onChange={(v) => set('sex', v)} options={[{ value: 'female', label: t('Female') }, { value: 'male', label: t('Male') }]} /></div>
+          <label>{t('Birth year')}<input type="number" inputMode="numeric" min={thisYear - 100} max={thisYear - 13} value={form.birthYear} onChange={(e) => set('birthYear', Number(e.target.value))} /></label>
+          <label>{t('Height ({u})', { u: hUnit(unit) })}<input type="number" inputMode="decimal" value={toDisplayHeight(form.heightCm, unit)} onChange={(e) => set('heightCm', fromDisplayHeight(Number(e.target.value), unit))} /></label>
+          <label>{t('Weight ({u})', { u: wUnit(unit) })}<input type="number" inputMode="decimal" step=".1" value={toDisplayWeight(form.weightKg, unit)} onChange={(e) => set('weightKg', fromDisplayWeight(Number(e.target.value), unit))} /></label>
+          {form.birthYear > thisYear - 13 && <p className="form-note warn span-2">{t('FitFlow is for people aged 13 and over.')}</p>}
         </div>
       ),
     },
@@ -60,21 +66,21 @@ export default function Onboarding() {
       valid: true,
       body: (
         <div className="form onboarding-form">
-          <div className="choice-grid span-2" role="radiogroup" aria-label="Primary goal">
+          <div className="choice-grid span-2" role="radiogroup" aria-label={t('Primary goal')}>
             {GOALS.map((g) => (
               <button type="button" role="radio" aria-checked={form.goal === g.value} key={g.value} className={`choice${form.goal === g.value ? ' active' : ''}`} onClick={() => set('goal', g.value)}>
-                <strong>{g.value}</strong><span>{g.text}</span>
+                <strong>{t(g.value)}</strong><span>{t(g.text)}</span>
               </button>
             ))}
           </div>
-          <label className="span-2">Daily activity outside workouts
+          <label className="span-2">{t('Daily activity outside workouts')}
             <select value={form.activityLevel} onChange={(e) => set('activityLevel', e.target.value as ActivityLevel)}>
-              {(Object.keys(ACTIVITY_LABEL) as ActivityLevel[]).map((k) => <option key={k} value={k}>{ACTIVITY_LABEL[k]}</option>)}
+              {(Object.keys(ACTIVITY_LABEL) as ActivityLevel[]).map((k) => <option key={k} value={k}>{t(ACTIVITY_LABEL[k])}</option>)}
             </select>
           </label>
           {(form.goal === 'Lose fat' || form.goal === 'Build muscle') && <>
-            <label>Target weight ({wUnit(unit)}) <small>optional</small><input type="number" inputMode="decimal" step=".1" value={form.targetWeightKg ? toDisplayWeight(form.targetWeightKg, unit) : ''} onChange={(e) => set('targetWeightKg', e.target.value ? fromDisplayWeight(Number(e.target.value), unit) : undefined)} /></label>
-            <label>Target date <small>optional</small><input type="date" min={today()} value={form.targetDate ?? ''} onChange={(e) => set('targetDate', e.target.value || undefined)} /></label>
+            <label>{t('Target weight ({u})', { u: wUnit(unit) })} <small>{t('optional')}</small><input type="number" inputMode="decimal" step=".1" value={form.targetWeightKg ? toDisplayWeight(form.targetWeightKg, unit) : ''} onChange={(e) => set('targetWeightKg', e.target.value ? fromDisplayWeight(Number(e.target.value), unit) : undefined)} /></label>
+            <label>{t('Target date')} <small>{t('optional')}</small><input type="date" min={today()} value={form.targetDate ?? ''} onChange={(e) => set('targetDate', e.target.value || undefined)} /></label>
           </>}
         </div>
       ),
@@ -85,10 +91,10 @@ export default function Onboarding() {
       valid: form.weeklyTarget >= 1 && form.weeklyTarget <= 7,
       body: (
         <div className="form onboarding-form">
-          <label>Experience<select value={form.level} onChange={(e) => set('level', e.target.value as Level)}><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select></label>
-          <label>Equipment<select value={form.equipment} onChange={(e) => set('equipment', e.target.value as Equipment)}><option value="gym">Full gym</option><option value="dumbbells">Dumbbells at home</option><option value="bodyweight">No equipment</option></select></label>
-          <label>Sessions per week<input type="number" min={1} max={7} value={form.weeklyTarget} onChange={(e) => set('weeklyTarget', Number(e.target.value))} /></label>
-          <label>Minutes per session<select value={form.sessionMinutes} onChange={(e) => set('sessionMinutes', Number(e.target.value))}>{[20, 30, 45, 60, 75, 90].map((m) => <option key={m} value={m}>{m} min</option>)}</select></label>
+          <label>{t('Experience')}<select value={form.level} onChange={(e) => set('level', e.target.value as Level)}>{(['Beginner', 'Intermediate', 'Advanced'] as const).map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
+          <label>{t('Equipment')}<select value={form.equipment} onChange={(e) => set('equipment', e.target.value as Equipment)}><option value="gym">{t('Full gym')}</option><option value="dumbbells">{t('Dumbbells at home')}</option><option value="bodyweight">{t('No equipment')}</option></select></label>
+          <label>{t('Sessions per week')}<input type="number" min={1} max={7} value={form.weeklyTarget} onChange={(e) => set('weeklyTarget', Number(e.target.value))} /></label>
+          <label>{t('Minutes per session')}<select value={form.sessionMinutes} onChange={(e) => set('sessionMinutes', Number(e.target.value))}>{[20, 30, 45, 60, 75, 90].map((m) => <option key={m} value={m}>{t('{n} min', { n: m })}</option>)}</select></label>
         </div>
       ),
     },
@@ -102,36 +108,39 @@ export default function Onboarding() {
   return (
     <main className="onboarding">
       <div className="onboarding-card">
-        <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>FitFlow</span></div>
-        <div className="steps" aria-label={`Step ${Math.min(step + 1, steps.length + 1)} of ${steps.length + 1}`}>{[...steps, null].map((_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
+        <div className="onboarding-top">
+          <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>FitFlow</span></div>
+          <button type="button" className="lang-switch" onClick={switchLang}><Languages size={16} />{lang === 'zh' ? 'English' : '中文'}</button>
+        </div>
+        <div className="steps" aria-label={t('Step {n} of {total}', { n: Math.min(step + 1, steps.length + 1), total: steps.length + 1 })}>{[...steps, null].map((_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
         {!preview ? <>
-          <span className="eyebrow">Step {step + 1} of {steps.length + 1}</span>
-          <h1>{current.title}</h1>
-          <p>{current.text}</p>
+          <span className="eyebrow">{t('Step {n} of {total}', { n: step + 1, total: steps.length + 1 })}</span>
+          <h1>{t(current.title)}</h1>
+          <p>{t(current.text)}</p>
           <form onSubmit={(e) => { e.preventDefault(); if (current.valid) setStep(step + 1) }}>
             {current.body}
             <div className="onboarding-actions">
-              {step > 0 && <button type="button" className="secondary-button" onClick={() => setStep(step - 1)}><ChevronLeft size={18} />Back</button>}
-              <button className="primary-button" type="submit" disabled={!current.valid}>Continue <ChevronRight size={18} /></button>
+              {step > 0 && <button type="button" className="secondary-button" onClick={() => setStep(step - 1)}><ChevronLeft size={18} />{t('Back')}</button>}
+              <button className="primary-button" type="submit" disabled={!current.valid}>{t('Continue')} <ChevronRight size={18} /></button>
             </div>
           </form>
-          {step === 0 && <button className="link-button" onClick={() => setShowAuth(true)}>I already have an account</button>}
+          {step === 0 && <button className="link-button" onClick={() => setShowAuth(true)}>{t('I already have an account')}</button>}
         </> : <>
-          <span className="eyebrow">Your starting plan</span>
-          <h1>Ready, {form.name}.</h1>
+          <span className="eyebrow">{t('Your starting plan')}</span>
+          <h1>{t('Ready, {name}.', { name: form.name })}</h1>
           <div className="preview-grid">
-            <div className="preview-box"><small>Daily calories</small><strong>{targets.kcal.toLocaleString()} kcal</strong><span>P {targets.protein} g · C {targets.carbs} g · F {targets.fat} g</span></div>
-            <div className="preview-box"><small>Training</small><strong>{plan.length} sessions / week</strong><span>{plan.map((w) => w.title).join(' · ')}</span></div>
+            <div className="preview-box"><small>{t('Daily calories')}</small><strong>{targets.kcal.toLocaleString()} kcal</strong><span>{t('P {p} g · C {c} g · F {f} g', { p: targets.protein, c: targets.carbs, f: targets.fat })}</span></div>
+            <div className="preview-box"><small>{t('Training')}</small><strong>{t('{n} sessions / week', { n: plan.length })}</strong><span>{plan.map((w) => tc(w.title)).join(' · ')}</span></div>
           </div>
-          {targets.warnings.map((w) => <p key={w} className="form-note warn">{w}</p>)}
-          <p className="form-note">Estimates only, not medical advice. Check with a doctor before starting if you have a health condition, are pregnant, or have an injury.</p>
+          {targets.warnings.map((w) => <p key={w.text} className="form-note warn">{t(w.text, w.params)}</p>)}
+          <p className="form-note">{t('Estimates only, not medical advice. Check with a doctor before starting if you have a health condition, are pregnant, or have an injury.')}</p>
           <div className="onboarding-actions">
-            <button type="button" className="secondary-button" onClick={() => setStep(step - 1)}><ChevronLeft size={18} />Back</button>
-            <button className="primary-button" onClick={finish}>Start training <ChevronRight size={18} /></button>
+            <button type="button" className="secondary-button" onClick={() => setStep(step - 1)}><ChevronLeft size={18} />{t('Back')}</button>
+            <button className="primary-button" onClick={finish}>{t('Start training')} <ChevronRight size={18} /></button>
           </div>
         </>}
       </div>
-      {showAuth && <Modal title="Sign in" onClose={() => setShowAuth(false)}><AuthForm initialMode="login" onDone={() => setShowAuth(false)} /></Modal>}
+      {showAuth && <Modal title={t('Sign in')} onClose={() => setShowAuth(false)}><AuthForm initialMode="login" onDone={() => setShowAuth(false)} /></Modal>}
     </main>
   )
 }

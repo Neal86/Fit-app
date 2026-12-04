@@ -58,13 +58,14 @@ function contextBlock(context) {
   return raw.length > 12000 ? raw.slice(0, 12000) : raw
 }
 
-export async function buildPlan(context, request) {
+export async function buildPlan(context, request, lang = 'en') {
+  const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
   const system = `You are an experienced strength and conditioning coach designing a weekly training plan.
 ${SAFETY}
 Design a plan that fits the user's goal, experience level, available equipment, sessions per week and minutes per session. Use well-known exercise names. Prefer compound movements, include a warm-up note in descriptions, and balance push, pull, legs and core across the week. Respect anything the user says about injuries or preferences.
 Reply with ONLY a JSON object, no prose, in exactly this shape:
-{"summary":"2-3 sentences explaining the plan, in the user's language","workouts":[{"day":"Monday","title":"Upper Body","kind":"strength|conditioning|mobility","duration":45,"description":"one sentence","exercises":[{"name":"Dumbbell Bench Press","sets":3,"reps":"8–12","restSeconds":90,"category":"Chest","weighted":true,"notes":"optional short cue"}]}]}
-Use full English weekday names for "day". 4–8 exercises per session. "reps" may be a range like "8–12" or a time like "30 sec".`
+{"summary":"2-3 sentences explaining the plan, written in ${langName}","workouts":[{"day":"Monday","title":"Upper Body","kind":"strength|conditioning|mobility","duration":45,"description":"one sentence","exercises":[{"name":"Dumbbell Bench Press","sets":3,"reps":"8–12","restSeconds":90,"category":"Chest","weighted":true,"notes":"optional short cue"}]}]}
+Write "title", "description" and "notes" in ${langName}, but keep exercise "name" values as standard English exercise names so the app can match them to its library. Use full English weekday names for "day". 4–8 exercises per session. "reps" may be a range like "8–12" or a time like "30 sec".`
   const user = `User data: ${contextBlock(context)}
 ${request ? `Additional request from the user: ${request}` : 'No additional request.'}`
   const text = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], { maxTokens: 2500 })
@@ -75,10 +76,10 @@ ${request ? `Additional request from the user: ${request}` : 'No additional requ
 
 const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 10) / 10) : 0 }
 
-export async function estimateFood({ text, image }) {
+export async function estimateFood({ text, image, lang = 'en' }) {
   const cfg = aiConfig()
   const system = `You are a nutrition analyst. Estimate the foods and portions, then the calories and macronutrients for each item, using typical recipes and USDA-style reference values.
-Reply with ONLY a JSON object: {"items":[{"name":"short food name in the user's language","grams":250,"kcal":420,"protein":25,"carbs":40,"fat":15}]}
+Reply with ONLY a JSON object: {"items":[{"name":"short food name in ${lang === 'zh' ? 'Simplified Chinese' : 'English'}","grams":250,"kcal":420,"protein":25,"carbs":40,"fat":15}]}
 Rules: one item per distinct food or drink; include cooking oil and sauces you can reasonably infer; grams is the estimated edible portion weight; numbers only, no ranges. If there is no food, return {"items":[]}.`
   const content = image
     ? [{ type: 'text', text: text ? `Meal photo. Extra context from the user: ${text}` : 'Meal photo. Estimate everything visible.' }, { type: 'image_url', image_url: { url: image } }]

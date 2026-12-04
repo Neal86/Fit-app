@@ -24,8 +24,13 @@ FitFlow is an all-in-one fitness app for Web, iOS and Android: a personalised tr
 - AI coach chat that sees your goal, targets, plan and this week's numbers, with built-in safety rules
 
 **Platform**
+- Chinese and English interface (follows the device, or switch in Profile); Chinese food library and exercise guides
 - Local-first: works fully offline without an account
-- Optional account: cloud backup and multi-device sync with conflict-safe merging; account deletion in-app
+- Optional account: cloud backup and record-level multi-device sync (only changes are uploaded; nothing syncs mid-workout); account deletion in-app
+- Email verification and password reset (any SMTP provider)
+- Apple Health / Health Connect: imports weight and daily steps (read-only)
+- Exercise guides: steps and form cues for every library exercise, with links to demo videos
+- Operations: daily database backups (14 kept), anonymous usage counters, crash reports and an admin dashboard at `/admin`
 - Metric and imperial units, reduced motion, workout reminders (native), JSON export/import (merge or replace)
 - PWA with offline app shell; Capacitor iOS/Android with safe areas, back button, haptics, local notifications
 
@@ -35,13 +40,16 @@ FitFlow is an all-in-one fitness app for Web, iOS and Android: a personalised tr
 src/            React app (Vite)
   lib/          Pure logic: training, nutrition, progress, storage/merge, API client
   pages/        Today, Train, Workout session, Food, Progress, Coach, Profile, Onboarding
-server/         Node 22+ HTTP server, no runtime npm dependencies
-  index.mjs     Auth, sync, AI proxy, barcode lookup, static hosting with gzip and security headers
+server/         Node 22+ HTTP server (only runtime dependency: nodemailer)
+  index.mjs     Auth, email flows, sync, AI proxy, barcode lookup, telemetry, admin, static hosting
+  sync.mjs      Record-level sync with per-user revisions
+  backup.mjs    Daily SQLite snapshots
+  mail.mjs      Verification and reset emails (en/zh)
   ai.mjs        OpenAI-compatible chat client and prompts
   db.mjs        Built-in SQLite (node:sqlite)
 ```
 
-The server stores users, hashed sessions and one JSON state document per user (optimistic versioning; the client merges on conflict). AI keys stay on the server; the app never sees them.
+The server stores users, hashed sessions, and each synced record with a per-user revision number, so devices download only what changed since they last synced. Profile, preferences and plan are last-writer-wins by change time. AI keys stay on the server; the app never sees them.
 
 ## Run locally
 
@@ -68,6 +76,11 @@ See `.env.example`. All variables are optional.
 | `AI_HOURLY_LIMIT` | AI requests per user per hour (default 40) |
 | `DATA_DIR` | Where the SQLite database lives (`/data` in Docker — mount a volume) |
 | `CORS_ORIGINS` | Extra web origins allowed to call the API |
+| `SMTP_URL` | SMTP connection for account emails, e.g. `smtps://user:pass@smtp.example.com:465`. Without it, reset links are written to the server log and verification is skipped |
+| `MAIL_FROM` | Sender, e.g. `FitFlow <no-reply@example.com>` |
+| `APP_URL` | Public URL used in email links (defaults to the request host) |
+| `ADMIN_EMAILS` | Comma-separated account emails that can open the admin dashboard |
+| `BACKUP_KEEP` | Daily snapshots kept in `/data/backups` (default 14) |
 | `VITE_API_BASE` | Build-time, native apps only: the deployed server URL |
 
 ## Docker / Coolify

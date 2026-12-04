@@ -1,40 +1,56 @@
 import { useState } from 'react'
 import { useStore } from '../storeContext'
+import { useI18n } from '../i18n'
+import { api } from '../lib/api'
 
 export function AuthForm({ initialMode = 'register', onDone }: { initialMode?: 'login' | 'register'; onDone?: () => void }) {
   const { signIn } = useStore()
-  const [mode, setMode] = useState(initialMode)
+  const { t, lang } = useI18n()
+  const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setError('')
+    setError(''); setInfo('')
     setBusy(true)
     try {
-      await signIn(mode, email.trim(), password)
-      onDone?.()
+      if (mode === 'forgot') {
+        const res = await api.forgot(email.trim(), lang)
+        setInfo(res.mail ? t('If an account exists for this email, a reset link is on its way. Check your inbox and spam folder.') : t('Email is not set up on this server yet, so reset links cannot be sent. Contact support.'))
+      } else {
+        await signIn(mode, email.trim(), password)
+        onDone?.()
+      }
     } catch (err) {
-      setError((err as Error).message)
+      setError(t((err as Error).message))
     } finally {
       setBusy(false)
     }
   }
 
+  const switchTo = (m: typeof mode) => { setMode(m); setError(''); setInfo('') }
+
   return (
     <form className="form auth-form" onSubmit={submit}>
-      <label className="span-2">Email<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      <label className="span-2">Password<input type="password" required minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-        {mode === 'register' && <small>At least 8 characters.</small>}
-      </label>
+      <label className="span-2">{t('Email')}<input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+      {mode !== 'forgot' && <label className="span-2">{t('Password')}<input type="password" required minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+        {mode === 'register' && <small>{t('At least 8 characters.')}</small>}
+      </label>}
       {error && <p className="form-note warn span-2" role="alert">{error}</p>}
-      <button className="primary-button wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
-      <button type="button" className="link-button span-2" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError('') }}>
-        {mode === 'login' ? 'New here? Create an account' : 'Already have an account? Sign in'}
-      </button>
-      <p className="form-note span-2">An account backs up your data and syncs it across devices. It also unlocks the AI coach.</p>
+      {info && <p className="form-note ok span-2" role="status">{info}</p>}
+      <button className="primary-button wide" disabled={busy}>{busy ? t('Please wait…') : mode === 'login' ? t('Sign in') : mode === 'register' ? t('Create account') : t('Send reset link')}</button>
+      <div className="auth-links span-2">
+        {mode === 'login' && <button type="button" className="link-button" onClick={() => switchTo('forgot')}>{t('Forgot password?')}</button>}
+        <button type="button" className="link-button" onClick={() => switchTo(mode === 'register' ? 'login' : 'register')}>
+          {mode === 'register' ? t('Already have an account? Sign in') : t('New here? Create an account')}
+        </button>
+        {mode === 'forgot' && <button type="button" className="link-button" onClick={() => switchTo('login')}>{t('Back to sign in')}</button>}
+      </div>
+      {mode !== 'forgot' && <p className="form-note span-2">{t('An account backs up your data and syncs it across devices. It also unlocks the AI coach.')}</p>}
     </form>
   )
 }

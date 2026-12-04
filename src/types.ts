@@ -64,7 +64,7 @@ export type ActiveSession = {
   restEndsAt?: number
 }
 
-export type WeightEntry = { id: string; date: string; weightKg: number }
+export type WeightEntry = { id: string; date: string; weightKg: number; source?: 'health' }
 
 export type FoodEntry = {
   id: string
@@ -83,6 +83,8 @@ export type FoodEntry = {
 export type CustomFood = {
   id: string
   name: string
+  /** Chinese display name for built-in foods. */
+  zh?: string
   servingLabel: string
   servingGrams?: number
   kcal: number
@@ -121,12 +123,20 @@ export type Preferences = {
   remindersEnabled: boolean
   reminderTime: string
   waterTargetMl: number
+  /** Interface language; 'auto' follows the device. */
+  language: Language
+  /** Import weight and steps from Apple Health / Health Connect (native apps). */
+  healthSync: boolean
 }
+
+export type Language = 'auto' | 'en' | 'zh'
 
 export type AppState = {
   version: 3
   /** ms epoch of the last local change; used to resolve sync conflicts. */
   updatedAt: number
+  /** ms epoch of the last change to profile, preferences or plan (sync: last writer wins). */
+  settingsUpdatedAt?: number
   profile: Profile
   preferences: Preferences
   workouts: Workout[]
@@ -138,6 +148,8 @@ export type AppState = {
   water: WaterEntry[]
   coachChat: ChatMessage[]
   activeSession?: ActiveSession
-  /** Ids of deleted records, so a sync merge does not bring them back. */
+  /** Ids of deleted records, so a backup merge does not bring them back. */
   deleted: string[]
+  /** Latest step counts read from the health app (device only, not synced). */
+  healthSteps?: { date: string; steps: number }[]
 }

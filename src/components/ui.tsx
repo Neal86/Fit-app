@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type CSSProperties, type PropsWithChildren, type ReactNode } from 'react'
 import { BarChart3, X } from 'lucide-react'
+import { useI18n } from '../i18n'
 
 export function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle?: string; action?: ReactNode }) {
   return (
@@ -37,11 +38,12 @@ export function Empty({ title, text, action }: { title: string; text: string; ac
 }
 
 export function Ring({ value, max, label, sub, size = 132, color }: { value: number; max: number; label: string; sub?: string; size?: number; color?: string }) {
+  const { t } = useI18n()
   const pct = max > 0 ? Math.min(1, value / max) : 0
   const over = max > 0 && value > max * 1.05
   return (
     <div className={`ring${over ? ' over' : ''}`} style={{ '--p': `${pct * 360}deg`, '--size': `${size}px`, '--c': color } as CSSProperties} role="img" aria-label={`${label}: ${Math.round(value)} of ${Math.round(max)}`}>
-      <div><strong>{Math.round(value).toLocaleString()}</strong><span>{sub ?? `of ${Math.round(max).toLocaleString()}`}</span><small>{label}</small></div>
+      <div><strong>{Math.round(value).toLocaleString()}</strong><span>{sub ?? t('of {n}', { n: Math.round(max).toLocaleString() })}</span><small>{label}</small></div>
     </div>
   )
 }
@@ -57,6 +59,7 @@ export function MacroBar({ label, value, target, unit = 'g', color }: { label: s
 }
 
 export function Modal({ title, onClose, children, wide }: PropsWithChildren<{ title: string; onClose: () => void; wide?: boolean }>) {
+  const { t } = useI18n()
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -70,7 +73,7 @@ export function Modal({ title, onClose, children, wide }: PropsWithChildren<{ ti
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
       <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}>
-        <div className="modal-head"><h2 id={id}>{title}</h2><button className="icon-button" onClick={onClose} aria-label="Close"><X /></button></div>
+        <div className="modal-head"><h2 id={id}>{title}</h2><button className="icon-button" onClick={onClose} aria-label={t('Close')}><X /></button></div>
         {children}
       </div>
     </div>

@@ -1,3 +1,8 @@
+let LOCALE: string | undefined
+/** Locale used for date labels; set from the interface language. */
+export const setDateLocale = (locale?: string) => { LOCALE = locale }
+export const dateLocale = () => LOCALE
+
 /** Local calendar date as YYYY-MM-DD (not UTC, so late-evening entries land on the right day). */
 export function localDate(d: Date = new Date()) {
   const y = d.getFullYear()
@@ -37,4 +42,4 @@ export const formatTime = (seconds: number) => {
 }
 
 export const shortDate = (date: string | Date) =>
-  (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? parseLocal(date) : new Date(date)).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) ? parseLocal(date) : new Date(date)).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' })

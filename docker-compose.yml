@@ -16,6 +16,14 @@ services:
       - AI_VISION_MODEL=${AI_VISION_MODEL:-}
       - AI_HOURLY_LIMIT=${AI_HOURLY_LIMIT:-40}
       - CORS_ORIGINS=${CORS_ORIGINS:-}
+      # Email (password reset, verification). Example: smtps://user:pass@smtp.example.com:465
+      - SMTP_URL=${SMTP_URL:-}
+      - MAIL_FROM=${MAIL_FROM:-}
+      # Public URL used in email links (defaults to the request host)
+      - APP_URL=${APP_URL:-}
+      # Comma-separated emails that can open /admin
+      - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - BACKUP_KEEP=${BACKUP_KEEP:-14}
     volumes:
       - fitflow-data:/data
     healthcheck:

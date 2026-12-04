@@ -1,6 +1,6 @@
 # FitFlow Privacy Policy
 
-Effective date: December 4, 2026
+Effective date: December 5, 2026
 
 FitFlow is a local-first fitness application. You can use it fully without an account; in that case your data stays on your device. Creating an account is optional and enables cloud backup, multi-device sync and the AI coach.
 
@@ -15,13 +15,16 @@ Stored on your device, and on our server only if you create an account:
 - AI coach conversations
 - App preferences
 
-Account data: your email address and a salted, hashed password (scrypt). We never store your password in plain text.
+Account data: your email address, whether it is verified, and a salted, hashed password (scrypt). We never store your password in plain text. We send account emails only (verification and password reset).
 
 ## How data is used
 
-- **Sync and backup:** your app data is stored as a single record linked to your account so it can be restored on other devices.
+- **Sync and backup:** your app data is stored on our server, linked to your account, so it can be restored on other devices.
 - **AI features:** when you use the AI coach, AI plan builder or AI food estimates, the request is sent through our server to a third-party AI provider. For coaching and plans this includes a summary of your profile (goal, sex, age, height, weight, targets), training plan, this week's totals and your message. For food estimates it includes your description or the meal photo. Photos are not stored by FitFlow. The AI provider processes the request under its own terms; we do not use your data to train models.
 - **Barcode lookup:** the barcode number (only) is sent to Open Food Facts.
+- **Apple Health / Health Connect (optional):** if you turn it on, FitFlow reads your weight and daily step count from the last 30 days on your device. Imported weights are stored like weights you enter yourself; step counts stay on the device. FitFlow never writes to your health app and never uses health data for advertising.
+- **Diagnostics:** the app sends anonymous usage counts (for example "a workout was completed") and crash reports (error message, code location, app version, page path without parameters). These contain no account, profile, food or health data.
+- **Backups:** the server keeps daily database snapshots for 14 days to recover from failures. Deleted accounts disappear from snapshots as they age out.
 
 We do not sell or rent personal data, show ads, or share data with advertisers.
 
@@ -31,7 +34,9 @@ We do not sell or rent personal data, show ads, or share data with advertisers.
 - Notifications: only if you turn on workout reminders (native apps)
 - Network state and haptics: for connectivity status and feedback
 
-FitFlow does not access contacts, location, microphone or health records.
+- Health data (weight, steps): only if you connect Apple Health or Health Connect, read-only
+
+FitFlow does not access contacts, location or microphone.
 
 ## Retention and deletion
 

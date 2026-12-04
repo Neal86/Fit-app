@@ -1,4 +1,5 @@
 import type { AppState, WeightEntry } from '../types'
+import type { Msg } from '../i18n'
 import { addDays, daysBetween, localDate, startOfWeek, today } from './dates'
 import { dailyTargets, dayTotals } from './nutrition'
 import { sessionVolume } from './training'
@@ -54,8 +55,8 @@ export type WeeklyReport = {
   proteinTarget: number
   trend?: ReturnType<typeof weightTrend>
   eta?: ReturnType<typeof goalEta>
-  insights: string[]
-  adjustment?: { kcal: number; reason: string }
+  insights: Msg[]
+  adjustment?: { kcal: number; reason: Msg }
 }
 
 export function weeklyReport(state: AppState, now = new Date()): WeeklyReport {
@@ -69,16 +70,16 @@ export function weeklyReport(state: AppState, now = new Date()): WeeklyReport {
   const avgProtein = logged.length ? Math.round(logged.reduce((s, x) => s + x.t.protein, 0) / logged.length) : undefined
   const trend = weightTrend(state.weightHistory, 21, localDate(now))
   const eta = goalEta(trend?.current ?? state.profile.weightKg, state.profile.targetWeightKg, trend?.kgPerWeek, now)
-  const insights: string[] = []
+  const insights: Msg[] = []
   const p = state.profile
 
   const dayOfWeek = (now.getDay() + 6) % 7 + 1
   const expectedSoFar = Math.round((p.weeklyTarget * dayOfWeek) / 7)
-  if (logs.length >= p.weeklyTarget) insights.push(`Weekly training goal reached: ${logs.length}/${p.weeklyTarget} sessions.`)
-  else if (logs.length < expectedSoFar) insights.push(`You're ${expectedSoFar - logs.length} session${expectedSoFar - logs.length > 1 ? 's' : ''} behind pace this week. A shorter session still counts.`)
-  if (avgProtein !== undefined && avgProtein < targets.protein * 0.8) insights.push(`Protein is averaging ${avgProtein} g against a ${targets.protein} g target. Add a protein source to two meals.`)
-  if (avgKcal !== undefined && Math.abs(avgKcal - targets.kcal) > targets.kcal * 0.15) insights.push(`Calories are averaging ${avgKcal} vs a ${targets.kcal} kcal target.`)
-  if (logged.length && logged.length < Math.min(days.length, 4)) insights.push(`Food logged on ${logged.length} of ${days.length} days. More complete logs make the coach's advice more accurate.`)
+  if (logs.length >= p.weeklyTarget) insights.push({ text: 'Weekly training goal reached: {done}/{target} sessions.', params: { done: logs.length, target: p.weeklyTarget } })
+  else if (logs.length < expectedSoFar) insights.push({ text: expectedSoFar - logs.length > 1 ? "You're {n} sessions behind pace this week. A shorter session still counts." : "You're 1 session behind pace this week. A shorter session still counts.", params: { n: expectedSoFar - logs.length } })
+  if (avgProtein !== undefined && avgProtein < targets.protein * 0.8) insights.push({ text: 'Protein is averaging {avg} g against a {target} g target. Add a protein source to two meals.', params: { avg: avgProtein, target: targets.protein } })
+  if (avgKcal !== undefined && Math.abs(avgKcal - targets.kcal) > targets.kcal * 0.15) insights.push({ text: 'Calories are averaging {avg} vs a {target} kcal target.', params: { avg: avgKcal, target: targets.kcal } })
+  if (logged.length && logged.length < Math.min(days.length, 4)) insights.push({ text: "Food logged on {n} of {days} days. More complete logs make the coach's advice more accurate.", params: { n: logged.length, days: days.length } })
 
   // Adaptive adjustment: only when intake is being tracked consistently and the trend is clear.
   let adjustment: WeeklyReport['adjustment']
@@ -86,13 +87,13 @@ export function weeklyReport(state: AppState, now = new Date()): WeeklyReport {
   if (trend && trend.points >= 5 && consistent) {
     const expected = targets.weeklyChangeKg
     const diff = trend.kgPerWeek - expected
-    if (p.goal === 'Lose fat' && trend.kgPerWeek < -p.weightKg * 0.012) adjustment = { kcal: 150, reason: `You're losing ${Math.abs(trend.kgPerWeek)} kg/week, faster than is easy to sustain. Eat a little more to protect muscle and energy.` }
-    else if (p.goal === 'Lose fat' && diff > 0.25 && !targets.floorApplied) adjustment = { kcal: -100, reason: `Weight is moving ${trend.kgPerWeek > 0 ? 'up' : 'down slowly'} (${trend.kgPerWeek} kg/week vs ${expected} planned) despite consistent logging.` }
-    else if (p.goal === 'Build muscle' && trend.kgPerWeek <= 0.05) adjustment = { kcal: 150, reason: `Weight is flat (${trend.kgPerWeek} kg/week). A small surplus supports muscle gain.` }
-    else if (p.goal === 'Build muscle' && trend.kgPerWeek > p.weightKg * 0.0075) adjustment = { kcal: -100, reason: `Gaining ${trend.kgPerWeek} kg/week is faster than needed for lean gain.` }
+    if (p.goal === 'Lose fat' && trend.kgPerWeek < -p.weightKg * 0.012) adjustment = { kcal: 150, reason: { text: "You're losing {rate} kg/week, faster than is easy to sustain. Eat a little more to protect muscle and energy.", params: { rate: Math.abs(trend.kgPerWeek) } } }
+    else if (p.goal === 'Lose fat' && diff > 0.25 && !targets.floorApplied) adjustment = { kcal: -100, reason: { text: trend.kgPerWeek > 0 ? 'Weight is moving up ({rate} kg/week vs {planned} planned) despite consistent logging.' : 'Weight is moving down slowly ({rate} kg/week vs {planned} planned) despite consistent logging.', params: { rate: trend.kgPerWeek, planned: expected } } }
+    else if (p.goal === 'Build muscle' && trend.kgPerWeek <= 0.05) adjustment = { kcal: 150, reason: { text: 'Weight is flat ({rate} kg/week). A small surplus supports muscle gain.', params: { rate: trend.kgPerWeek } } }
+    else if (p.goal === 'Build muscle' && trend.kgPerWeek > p.weightKg * 0.0075) adjustment = { kcal: -100, reason: { text: 'Gaining {rate} kg/week is faster than needed for lean gain.', params: { rate: trend.kgPerWeek } } }
   }
-  if (eta && 'onTrack' in eta && eta.onTrack === false && p.targetWeightKg) insights.push(`Your weight trend is not moving toward ${p.targetWeightKg} kg yet.`)
-  if (!insights.length) insights.push('Solid week so far. Keep logging so trends stay accurate.')
+  if (eta && 'onTrack' in eta && eta.onTrack === false && p.targetWeightKg) insights.push({ text: 'Your weight trend is not moving toward {target} kg yet.', params: { target: p.targetWeightKg } })
+  if (!insights.length) insights.push({ text: 'Solid week so far. Keep logging so trends stay accurate.' })
 
   return {
     weekStart, sessions: logs.length, target: p.weeklyTarget,

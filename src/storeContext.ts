@@ -19,6 +19,11 @@ export type Store = {
   syncError?: string
   syncNow: () => Promise<void>
   ai: { enabled: boolean; vision: boolean }
+  /** Account flags from the server (verification, admin, whether email is configured). */
+  account?: { verified: boolean; admin: boolean; mail: boolean }
+  refreshAccount: () => Promise<void>
+  /** Sign in with a session obtained elsewhere (e.g. after a password reset). */
+  adoptSession: (session: Session) => void
 }
 
 export const StoreContext = createContext<Store | null>(null)

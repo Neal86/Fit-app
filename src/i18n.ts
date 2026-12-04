@@ -1,0 +1,70 @@
+import { useCallback, useEffect } from 'react'
+import { useStore } from './storeContext'
+import { ZH, ZH_CONTENT } from './i18n/zh'
+import { EXERCISE_INFO } from './lib/exerciseInfo'
+import { setDateLocale } from './lib/dates'
+import type { Language } from './types'
+
+export type Lang = 'en' | 'zh'
+export type Params = Record<string, string | number>
+/** A translatable message: English template plus parameters. */
+export type Msg = { text: string; params?: Params }
+
+export function resolveLang(pref: Language | undefined): Lang {
+  if (pref === 'en' || pref === 'zh') return pref
+  const nav = typeof navigator !== 'undefined' ? navigator.language.toLowerCase() : 'en'
+  return nav.startsWith('zh') ? 'zh' : 'en'
+}
+
+const fill = (tpl: string, params?: Params) => (params ? tpl.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m)) : tpl)
+
+/** Translate a UI string. English text is the key; missing entries fall back to English. */
+export function translate(lang: Lang, text: string, params?: Params) {
+  return fill(lang === 'zh' ? ZH[text] ?? text : text, params)
+}
+
+/** Translate app content such as workout titles, categories, reps and day names. */
+export function translateContent(lang: Lang, text: string) {
+  if (lang !== 'zh' || !text) return text
+  const direct = ZH_CONTENT[text]
+  if (direct) return direct
+  // "Full Body A B" style suffixes
+  const suffix = /^(.*) ([A-G])$/.exec(text)
+  if (suffix && ZH_CONTENT[suffix[1]]) return `${ZH_CONTENT[suffix[1]]} ${suffix[2]}`
+  // Reps / durations
+  return text
+    .replace(/(\d+(?:[–-]\d+)?)\s*sec hard/g, '$1 秒冲刺')
+    .replace(/(\d+(?:[–-]\d+)?)\s*sec/g, '$1 秒')
+    .replace(/(\d+(?:[–-]\d+)?)\s*min/g, '$1 分钟')
+}
+
+const SERVING_WORDS: [RegExp, string][] = [
+  [/\b(\d+) large\b/g, '$1 个大的'], [/\b(\d+) medium\b/g, '$1 个中等'], [/\bmedium\b/g, '中份'], [/\bcups?\b/g, '杯'], [/\bslices?\b/g, '片'], [/\bpieces?\b/g, '个'],
+  [/\bbowl\b/g, '碗'], [/\bplate\b/g, '盘'], [/\bservings?\b/g, '份'], [/\bcan drained\b/g, '罐（沥干）'], [/\bcan\b/g, '罐'], [/\bscoop\b/g, '勺'],
+  [/\btbsp\b/g, '汤匙'], [/\bhandful\b/g, '一把'], [/\bsquares\b/g, '块'], [/\bwhites\b/g, '个蛋清'], [/\bfruit\b/g, '个'], [/\bbun\b/g, '个'], [/\bstick\b/g, '根'],
+  [/\bburrito\b/g, '个'], [/\bburger\b/g, '个'], [/\bmeal\b/g, '餐'], [/\bear\b/g, '根'], [/\bedible\b/g, '可食部分'], [/\begg\b/g, '个'], [/\bcup\b/g, '杯'],
+]
+
+/** Serving descriptions such as "1 cup (158 g)". */
+export function translateServing(lang: Lang, label: string) {
+  if (lang !== 'zh') return label
+  return SERVING_WORDS.reduce((out, [re, zh]) => out.replace(re, zh), label)
+}
+
+export function exerciseName(lang: Lang, id: string, fallback: string) {
+  const base = id.replace(/-\d+$/, '')
+  return lang === 'zh' ? EXERCISE_INFO[base]?.zhName ?? translateContent(lang, fallback) : fallback
+}
+
+export function useI18n() {
+  const { state } = useStore()
+  const lang = resolveLang(state.preferences.language)
+  const locale = lang === 'zh' ? 'zh-CN' : undefined
+  useEffect(() => { setDateLocale(locale); document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en' }, [lang, locale])
+  const t = useCallback((text: string, params?: Params) => translate(lang, text, params), [lang])
+  const tm = useCallback((m: Msg) => translate(lang, m.text, m.params), [lang])
+  const tc = useCallback((text: string) => translateContent(lang, text), [lang])
+  const exName = useCallback((id: string, fallback: string) => exerciseName(lang, id, fallback), [lang])
+  const ts = useCallback((label: string) => translateServing(lang, label), [lang])
+  return { t, tm, tc, ts, exName, lang, locale }
+}

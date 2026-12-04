@@ -70,3 +70,10 @@ Replace the contact placeholder in `PRIVACY.md` before submission.
 ## Web / Coolify
 
 Use the included Dockerfile, expose port `3000`, use `/healthz` as the health endpoint, and mount a persistent volume at `/data`. Configure AI with `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL` (see `.env.example`).
+
+## Native setup included in the repo (v4.1)
+
+- iOS: HealthKit entitlement (`App/App.entitlements`), usage strings for Health, camera and photos (English/Chinese), localizations en + zh-Hans. Enable the **HealthKit** capability for the App ID in the Apple Developer portal before archiving.
+- Android: `minSdkVersion 26` (Health Connect), camera permission, cleartext traffic disabled, Health Connect privacy policy page at `assets/public/privacypolicy.html` (served from `public/privacypolicy.html`, also at `/privacypolicy.html` on the web).
+- Google Play: declare Health Connect read access for Weight and Steps in the Play Console health apps declaration.
+- Native builds must point at an **HTTPS** server: `VITE_API_BASE=https://… npm run native:sync`.

@@ -22,8 +22,9 @@ export function createInitialState(): AppState {
   return {
     version: 3,
     updatedAt: 0,
+    settingsUpdatedAt: 0,
     profile: { ...defaultProfile },
-    preferences: { reducedMotion: false, soundEnabled: true, remindersEnabled: false, reminderTime: '18:00', waterTargetMl: 2500 },
+    preferences: { reducedMotion: false, soundEnabled: true, remindersEnabled: false, reminderTime: '18:00', waterTargetMl: 2500, language: 'auto', healthSync: false },
     workouts: generatePlan(defaultProfile),
     planSource: 'starter',
     logs: [],

@@ -1,4 +1,5 @@
 import type { Equipment, Exercise, Goal, Level, Profile, SetEntry, Workout, WorkoutKind, WorkoutLog } from '../types'
+import type { Msg } from '../i18n'
 
 type Pattern =
   | 'squat' | 'hinge' | 'lunge' | 'hpush' | 'vpush' | 'hpull' | 'vpull'
@@ -221,7 +222,8 @@ export function parseRepRange(reps: string): { min: number; max: number } | unde
   return undefined
 }
 
-export type Suggestion = { weightKg?: number; reps?: number; message: string; last?: SetEntry[] }
+/** `message` may use {w} and {inc}: weights in kg passed as wKg / incKg for the UI to format in the user's unit. */
+export type Suggestion = { weightKg?: number; reps?: number; message: Msg & { wKg?: number; incKg?: number }; last?: SetEntry[] }
 
 /**
  * Double-progression overload: when every set of the last session reached the top of the
@@ -240,12 +242,12 @@ export function overloadSuggestion(exercise: Exercise, logs: WorkoutLog[]): Sugg
   const lib = EXERCISES.find((e) => e.id === exercise.id)
   const increment = lib?.lower ? 5 : 2.5
   if (exercise.weighted && topWeight > 0) {
-    if (allTop) return { weightKg: topWeight + increment, reps: range.min, message: `All sets hit ${range.max}. Add ${increment} kg and work back up.`, last: sets }
-    if (anyShort) return { weightKg: topWeight, reps: range.min, message: `Stay at ${topWeight} kg until every set reaches ${range.min}+.`, last: sets }
-    return { weightKg: topWeight, reps: Math.min(range.max, Math.max(...reps) + 1), message: `Same load, aim for one more rep per set.`, last: sets }
+    if (allTop) return { weightKg: topWeight + increment, reps: range.min, message: { text: 'All sets hit {max}. Add {inc} and work back up.', params: { max: range.max }, incKg: increment }, last: sets }
+    if (anyShort) return { weightKg: topWeight, reps: range.min, message: { text: 'Stay at {w} until every set reaches {min}+.', params: { min: range.min }, wKg: topWeight }, last: sets }
+    return { weightKg: topWeight, reps: Math.min(range.max, Math.max(...reps) + 1), message: { text: 'Same load, aim for one more rep per set.' }, last: sets }
   }
-  if (allTop) return { reps: range.max + 2, message: 'Top of the range reached — slow the tempo or add 2 reps.', last: sets }
-  return { reps: Math.min(range.max, Math.max(...reps) + 1), message: 'Aim for one more rep than last time.', last: sets }
+  if (allTop) return { reps: range.max + 2, message: { text: 'Top of the range reached — slow the tempo or add 2 reps.' }, last: sets }
+  return { reps: Math.min(range.max, Math.max(...reps) + 1), message: { text: 'Aim for one more rep than last time.' }, last: sets }
 }
 
 /** Epley estimated one-rep max. */

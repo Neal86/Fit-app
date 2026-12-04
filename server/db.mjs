@@ -1,5 +1,6 @@
 import { DatabaseSync } from 'node:sqlite'
 
+/** Open the database and apply idempotent schema migrations. */
 export function openDatabase(path) {
   const db = new DatabaseSync(path)
   db.exec(`
@@ -21,12 +22,66 @@ export function openDatabase(path) {
       expires_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+    -- v4.0 whole-document sync (kept for one-time migration to records)
     CREATE TABLE IF NOT EXISTS states (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       data TEXT NOT NULL,
       version INTEGER NOT NULL,
       updated_at INTEGER NOT NULL
     );
+    -- v4.1 record-level sync
+    CREATE TABLE IF NOT EXISTS records (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      coll TEXT NOT NULL,
+      id TEXT NOT NULL,
+      data TEXT,
+      rev INTEGER NOT NULL,
+      deleted INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id, coll, id)
+    );
+    CREATE INDEX IF NOT EXISTS records_rev ON records(user_id, rev);
+    CREATE TABLE IF NOT EXISTS tokens (
+      token_hash TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS client_errors (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      ts INTEGER NOT NULL,
+      message TEXT NOT NULL,
+      stack TEXT,
+      url TEXT,
+      ua TEXT,
+      version TEXT
+    );
+    CREATE TABLE IF NOT EXISTS daily_events (
+      day TEXT NOT NULL,
+      name TEXT NOT NULL,
+      count INTEGER NOT NULL,
+      PRIMARY KEY (day, name)
+    );
   `)
+  const userCols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name))
+  const addCol = (name, ddl) => { if (!userCols.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${ddl}`) }
+  // Accounts created before verification existed are treated as verified.
+  addCol('verified', 'verified INTEGER NOT NULL DEFAULT 1')
+  addCol('last_seen', 'last_seen INTEGER')
+  addCol('rev', 'rev INTEGER NOT NULL DEFAULT 0')
+  addCol('settings', 'settings TEXT')
+  addCol('settings_updated', 'settings_updated INTEGER NOT NULL DEFAULT 0')
+  addCol('settings_rev', 'settings_rev INTEGER NOT NULL DEFAULT 0')
   return db
+}
+
+export function transaction(db, fn) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const out = fn()
+    db.exec('COMMIT')
+    return out
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
 }

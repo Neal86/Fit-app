@@ -6,13 +6,14 @@ RUN npm ci --no-audit --no-fund
 COPY . .
 RUN npm run build
 
-# ---- runtime: Node server (API + static files), no runtime npm dependencies ----
+# ---- runtime: Node server (API + static files) ----
 FROM node:22-slim
 ENV NODE_ENV=production PORT=3000 DATA_DIR=/data STATIC_DIR=/app/dist
 WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund && npm cache clean --force
 COPY --from=build /app/dist ./dist
 COPY server ./server
-COPY package.json ./
 RUN mkdir -p /data && chown -R node:node /data
 USER node
 VOLUME ["/data"]
