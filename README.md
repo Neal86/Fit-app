@@ -72,8 +72,8 @@ See `.env.example`. All variables are optional.
 
 ## Docker / Coolify
 
-- Build pack: Dockerfile · container port `3000` · health check `/healthz`
-- **Mount a persistent volume at `/data`**, otherwise accounts and synced data are lost on redeploy
+- Recommended: Docker Compose build pack with `docker-compose.yml` (named volume for `/data`, service `fitflow`, port `3000`)
+- Or Dockerfile build pack · container port `3000` · health check `/healthz` · **mount a persistent volume at `/data`**, otherwise accounts and synced data are lost on redeploy
 - Set the AI variables in the environment (never commit keys)
 
 ## iOS and Android

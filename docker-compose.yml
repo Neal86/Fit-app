@@ -1,0 +1,27 @@
+# Coolify / Docker Compose deployment. The named volume keeps accounts and synced data across redeploys.
+services:
+  fitflow:
+    build: .
+    restart: unless-stopped
+    expose:
+      - "3000"
+    environment:
+      - PORT=3000
+      - DATA_DIR=/data
+      - AI_BASE_URL=${AI_BASE_URL:-https://api.openai.com/v1}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_MODEL=${AI_MODEL:-gpt-4o-mini}
+      - AI_VISION_MODEL=${AI_VISION_MODEL:-}
+      - AI_HOURLY_LIMIT=${AI_HOURLY_LIMIT:-40}
+      - CORS_ORIGINS=${CORS_ORIGINS:-}
+    volumes:
+      - fitflow-data:/data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  fitflow-data:
