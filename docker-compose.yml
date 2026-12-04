@@ -6,6 +6,8 @@ services:
     expose:
       - "3000"
     environment:
+      # Coolify: generate a public domain and route it to container port 3000
+      - SERVICE_FQDN_FITFLOW_3000
       - PORT=3000
       - DATA_DIR=/data
       - AI_BASE_URL=${AI_BASE_URL:-https://api.openai.com/v1}
