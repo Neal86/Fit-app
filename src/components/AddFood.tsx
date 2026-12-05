@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, RefreshCw, ScanBarcode, Search, Sparkles } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
+import { AiQuota } from './AiQuota'
+import { isQuotaError } from '../lib/pro'
 import { Modal, Segmented } from './ui'
 import { searchFoods } from '../lib/foods'
 import { macroKcal, round1, scaleFood } from '../lib/nutrition'
@@ -11,10 +13,12 @@ import type { CustomFood, FoodEntry, Meal } from '../types'
 type NewItem = Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>
 type Tab = 'search' | 'ai' | 'photo' | 'barcode' | 'manual'
 
-export function AddFood({ meal, onClose, onAdd }: { meal: Meal; onClose: () => void; onAdd: (items: NewItem[], meal: Meal) => void }) {
+export type AddTab = 'search' | 'ai' | 'photo' | 'barcode' | 'manual'
+
+export function AddFood({ meal, onClose, onAdd, initialTab = 'search' }: { meal: Meal; onClose: () => void; onAdd: (items: NewItem[], meal: Meal) => void; initialTab?: AddTab }) {
   const { state, session, ai } = useStore()
   const { t } = useI18n()
-  const [tab, setTab] = useState<Tab>('search')
+  const [tab, setTab] = useState<Tab>(initialTab)
   const [targetMeal, setTargetMeal] = useState<Meal>(meal)
   const add = (items: NewItem[]) => onAdd(items, targetMeal)
   const aiReady = !!session && ai.enabled
@@ -110,6 +114,7 @@ function EstimateList({ items, onAdd, source }: { items: AiFoodItem[]; onAdd: (i
 
 function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void }) {
   const { t, lang } = useI18n()
+  const { showUpgrade, refreshAccount } = useStore()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -117,10 +122,11 @@ function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void 
   const run = async () => {
     setBusy(true); setError(''); setItems(undefined)
     try { const res = await api.aiFood(token, { text: text.trim(), lang }); if (!res.items.length) throw new Error('Nothing recognised. Try describing portions, e.g. "1 cup rice".'); setItems(res.items) }
-    catch (err) { setError(t((err as Error).message)) } finally { setBusy(false) }
+    catch (err) { if (isQuotaError(err)) showUpgrade(t((err as Error).message)); else setError(t((err as Error).message)) } finally { setBusy(false); void refreshAccount() }
   }
   return (
     <div>
+      <AiQuota />
       <textarea className="ai-input" rows={3} maxLength={500} placeholder={t('Describe what you ate, e.g. "a bowl of beef noodle soup and a can of coke" or "2 eggs, toast with butter"')} value={text} onChange={(e) => setText(e.target.value)} />
       <div className="modal-actions"><button className="primary-button" disabled={busy || text.trim().length < 2} onClick={run}>{busy ? <><RefreshCw className="spin" size={16} />{t('Estimating…')}</> : <><Sparkles size={16} />{t('Estimate')}</>}</button></div>
       {error && <p className="form-note warn" role="alert">{error}</p>}
@@ -143,6 +149,7 @@ async function toJpegDataUrl(file: File, max = 1024): Promise<string> {
 
 function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void }) {
   const { t, lang } = useI18n()
+  const { showUpgrade, refreshAccount } = useStore()
   const [preview, setPreview] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -157,10 +164,11 @@ function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => vo
       const res = await api.aiFood(token, { image, lang })
       if (!res.items.length) throw new Error("Couldn't recognise food in that photo.")
       setItems(res.items)
-    } catch (err) { setError(t((err as Error).message || 'Could not read that image.')) } finally { setBusy(false) }
+    } catch (err) { if (isQuotaError(err)) showUpgrade(t((err as Error).message)); else setError(t((err as Error).message || 'Could not read that image.')) } finally { setBusy(false); void refreshAccount() }
   }
   return (
     <div>
+      <AiQuota />
       <label className="photo-drop">
         {preview ? <img src={preview} alt={t('Meal to analyse')} /> : <><Camera size={28} /><span>{t('Take or choose a photo of your meal')}</span></>}
         <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => void pick(e.target.files?.[0])} />

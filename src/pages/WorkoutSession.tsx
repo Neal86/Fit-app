@@ -114,18 +114,19 @@ export default function WorkoutSession() {
     const seconds = elapsedSeconds(session)
     const minutes = Math.max(1, Math.round(seconds / 60))
     const completedExerciseIds = workout.exercises.filter((e) => done.some((x) => x.exerciseId === e.id)).map((e) => e.id)
+    const logId = uid()
     update((s) => ({
       ...s,
       activeSession: undefined,
       logs: [{
-        id: uid(), workoutId: workout.id, title: workout.title,
+        id: logId, workoutId: workout.id, title: workout.title,
         startedAt: new Date(session.startedAt).toISOString(), completedAt: new Date().toISOString(),
         duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, s.profile.weightKg),
         completedExerciseIds, sets: done, notes: session.notes.trim() || undefined,
       }, ...s.logs],
     }), t('Workout saved — {sets} sets in {min} min', { sets: done.length, min: minutes }))
     track('workout_complete')
-    navigate('/progress')
+    navigate(`/summary/${logId}`, { replace: true })
   }
 
   const discard = () => {

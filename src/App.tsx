@@ -1,27 +1,31 @@
-import { lazy, Suspense } from 'react'
-import { Activity, Apple, Bot, CheckCircle2, CloudOff, Dumbbell, Home, RefreshCw, ShieldCheck, TrendingUp, UserRound } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
+import { Activity, Apple, Bot, CheckCircle2, CloudOff, Dumbbell, Home, Plus, RefreshCw, ShieldCheck, Sparkles, TrendingUp, UserRound } from 'lucide-react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useStore, type SyncStatus } from './storeContext'
 import { useI18n } from './i18n'
 import { useHealthSync } from './lib/useHealthSync'
+import { QuickAdd } from './components/QuickAdd'
 import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 
 const Train = lazy(() => import('./pages/Train'))
 const WorkoutSession = lazy(() => import('./pages/WorkoutSession'))
+const WorkoutSummary = lazy(() => import('./pages/WorkoutSummary'))
 const Nutrition = lazy(() => import('./pages/Nutrition'))
 const Progress = lazy(() => import('./pages/Progress'))
 const Coach = lazy(() => import('./pages/Coach'))
 const ProfilePage = lazy(() => import('./pages/Profile'))
 const Admin = lazy(() => import('./pages/Admin'))
 const AccountLink = lazy(() => import('./pages/AccountLink'))
+const Pro = lazy(() => import('./pages/Pro'))
 
-const nav = [
+const sideNav = [
   { to: '/', label: 'Today', icon: Home },
   { to: '/train', label: 'Train', icon: Dumbbell },
   { to: '/nutrition', label: 'Food', icon: Apple },
   { to: '/progress', label: 'Progress', icon: TrendingUp },
   { to: '/coach', label: 'Coach', icon: Bot },
+  { to: '/profile', label: 'Profile', icon: UserRound },
 ]
 
 const isActive = (pathname: string, to: string) => pathname === to || (to !== '/' && pathname.startsWith(to))
@@ -30,17 +34,18 @@ export default function App() {
   const { state, toast } = useStore()
   const { t } = useI18n()
   const { pathname } = useLocation()
+  const [quickAdd, setQuickAdd] = useState(false)
   useHealthSync()
   const loading = <div className="page-loading" aria-busy="true">{t('Loading…')}</div>
 
-  // Email links work before and after onboarding.
+  // Email links and the paywall work before and after onboarding.
   if (pathname === '/reset-password' || pathname === '/verify-email') {
     return <Suspense fallback={loading}><AccountLink />{toast && <Toast text={t(toast)} />}</Suspense>
   }
   if (!state.profile.onboardingComplete) return <><Onboarding />{toast && <Toast text={t(toast)} />}</>
   return (
     <div className="app-shell">
-      <Sidebar />
+      <Sidebar onAdd={() => setQuickAdd(true)} />
       <MobileTopBar />
       <main className="main-content">
         <Suspense fallback={loading}>
@@ -48,17 +53,20 @@ export default function App() {
             <Route path="/" element={<Dashboard />} />
             <Route path="/train" element={<Train />} />
             <Route path="/train/:id" element={<WorkoutSession />} />
+            <Route path="/summary/:logId" element={<WorkoutSummary />} />
             <Route path="/workouts/:id" element={<LegacyWorkoutRedirect />} />
             <Route path="/nutrition" element={<Nutrition />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/coach" element={<Coach />} />
             <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/pro" element={<Pro />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>
       </main>
-      <MobileNav />
+      <MobileNav onAdd={() => setQuickAdd(true)} />
+      {quickAdd && <QuickAdd onClose={() => setQuickAdd(false)} />}
       {toast && <Toast text={t(toast)} />}
     </div>
   )
@@ -83,22 +91,30 @@ function SyncBadge({ status }: { status: SyncStatus }) {
     error: { label: 'Sync paused', icon: CloudOff },
   }
   const { label, icon: Icon } = map[status]
-  return <Link to="/profile" className={`sync-badge ${status}`}><Icon size={15} />{t(label)}</Link>
+  return <Link to="/profile" className={`sync-badge ${status}`} title={t(label)}><Icon size={15} /><span>{t(label)}</span></Link>
 }
 
-function Sidebar() {
+function ProLink({ compact }: { compact?: boolean }) {
+  const { isPro } = useStore()
+  const { t } = useI18n()
+  if (isPro) return <span className="pro-badge small"><Sparkles size={12} />PRO</span>
+  return <Link to="/pro" className={`upgrade-link${compact ? ' compact' : ''}`}><Sparkles size={14} />{compact ? 'Pro' : t('Upgrade to Pro')}</Link>
+}
+
+function Sidebar({ onAdd }: { onAdd: () => void }) {
   const { pathname } = useLocation()
   const { syncStatus } = useStore()
   const { t } = useI18n()
   return (
     <aside className="sidebar">
       <Link className="brand" to="/"><span className="brand-mark"><Activity /></span><span>FitFlow</span></Link>
+      <button className="sidebar-add" onClick={onAdd}><Plus size={18} />{t('Log something')}</button>
       <nav>
-        {[...nav, { to: '/profile', label: 'Profile', icon: UserRound }].map(({ to, label, icon: Icon }) => (
+        {sideNav.map(({ to, label, icon: Icon }) => (
           <Link key={to} className={isActive(pathname, to) ? 'nav-link active' : 'nav-link'} to={to}><Icon size={19} />{t(label)}</Link>
         ))}
       </nav>
-      <div className="sidebar-footer"><SyncBadge status={syncStatus} /></div>
+      <div className="sidebar-footer"><ProLink /><SyncBadge status={syncStatus} /></div>
     </aside>
   )
 }
@@ -109,20 +125,29 @@ function MobileTopBar() {
   return (
     <div className="mobile-topbar">
       <Link className="brand small" to="/"><span className="brand-mark"><Activity /></span><span>FitFlow</span></Link>
-      <SyncBadge status={syncStatus} />
-      <Link to="/profile" className="avatar-link" aria-label={t('Profile and settings')}>{(state.profile.name || 'U').slice(0, 1).toUpperCase()}</Link>
+      <div className="topbar-actions">
+        <SyncBadge status={syncStatus} />
+        <ProLink compact />
+        <Link to="/coach" className="icon-button coach-button" aria-label={t('AI coach')}><Bot size={19} /></Link>
+        <Link to="/profile" className="avatar-link" aria-label={t('Profile and settings')}>{(state.profile.name || 'U').slice(0, 1).toUpperCase()}</Link>
+      </div>
     </div>
   )
 }
 
-function MobileNav() {
+function MobileNav({ onAdd }: { onAdd: () => void }) {
   const { pathname } = useLocation()
   const { t } = useI18n()
+  const item = (to: string, label: string, Icon: typeof Home) => (
+    <Link key={to} className={isActive(pathname, to) ? 'active' : ''} to={to}><Icon /><span>{t(label)}</span></Link>
+  )
   return (
     <nav className="mobile-nav" aria-label={t('Primary')}>
-      {nav.map(({ to, label, icon: Icon }) => (
-        <Link key={to} className={isActive(pathname, to) ? 'active' : ''} to={to}><Icon /><span>{t(label)}</span></Link>
-      ))}
+      {item('/', 'Today', Home)}
+      {item('/train', 'Train', Dumbbell)}
+      <button className="nav-add" onClick={onAdd} aria-label={t('Log something')}><Plus /></button>
+      {item('/nutrition', 'Food', Apple)}
+      {item('/progress', 'Progress', TrendingUp)}
     </nav>
   )
 }

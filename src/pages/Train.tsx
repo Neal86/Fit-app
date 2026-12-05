@@ -4,6 +4,8 @@ import { Bot, Dumbbell, Info, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from '
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { ExerciseGuide } from '../components/ExerciseGuide'
+import { AiQuota } from '../components/AiQuota'
+import { isQuotaError } from '../lib/pro'
 import { track } from '../lib/telemetry'
 import { Empty, Modal, PageHeader, SectionTitle } from '../components/ui'
 import { EXERCISES, WEEKDAYS, estimateCalories, generatePlan, sanitizePlan } from '../lib/training'
@@ -103,6 +105,7 @@ function EditWorkout({ workout, onClose, onSave, onDelete }: { workout: Workout;
 
 function AiPlanDialog({ signedIn, enabled, onClose, onApply, context, token, weightKg, level }: { signedIn: boolean; enabled: boolean; onClose: () => void; onApply: (w: Workout[]) => void; context: () => unknown; token?: string; weightKg: number; level: Workout['difficulty'] }) {
   const { t, tc, exName, lang } = useI18n()
+  const { showUpgrade, refreshAccount } = useStore()
   const [request, setRequest] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -116,7 +119,7 @@ function AiPlanDialog({ signedIn, enabled, onClose, onApply, context, token, wei
       const workouts = sanitizePlan(res.workouts, { weightKg, level })
       if (!workouts) throw new Error(t('The AI returned a plan we could not use. Try again or rephrase.'))
       setResult({ workouts, summary: res.summary })
-    } catch (err) { setError(t((err as Error).message)) } finally { setBusy(false) }
+    } catch (err) { if (isQuotaError(err)) showUpgrade(t((err as Error).message)); else setError(t((err as Error).message)) } finally { setBusy(false); void refreshAccount() }
   }
 
   return (
@@ -125,6 +128,7 @@ function AiPlanDialog({ signedIn, enabled, onClose, onApply, context, token, wei
         : !enabled ? <p className="form-note">{t('The AI coach is not configured on this server yet.')}</p>
           : <>
             <p className="muted">{t('The coach uses your profile, goal, equipment and recent sessions. Add anything else it should know.')}</p>
+            <AiQuota />
             <textarea className="ai-input" rows={3} maxLength={600} placeholder={t("e.g. Sore left knee, avoid deep squats. I'd like a short Saturday cardio session.")} value={request} onChange={(e) => setRequest(e.target.value)} />
             {error && <p className="form-note warn" role="alert">{error}</p>}
             <div className="modal-actions"><button className="primary-button" onClick={run} disabled={busy}>{busy ? <><RefreshCw className="spin" size={16} />{t('Building…')}</> : <><Bot size={16} />{t('Build my plan')}</>}</button></div>

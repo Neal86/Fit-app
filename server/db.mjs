@@ -55,6 +55,11 @@ export function openDatabase(path) {
       ua TEXT,
       version TEXT
     );
+    CREATE TABLE IF NOT EXISTS ai_usage (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      ts INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS ai_usage_user ON ai_usage(user_id, ts);
     CREATE TABLE IF NOT EXISTS daily_events (
       day TEXT NOT NULL,
       name TEXT NOT NULL,
@@ -71,6 +76,15 @@ export function openDatabase(path) {
   addCol('settings', 'settings TEXT')
   addCol('settings_updated', 'settings_updated INTEGER NOT NULL DEFAULT 0')
   addCol('settings_rev', 'settings_rev INTEGER NOT NULL DEFAULT 0')
+  // Subscriptions
+  addCol('stripe_customer_id', 'stripe_customer_id TEXT')
+  addCol('sub_id', 'sub_id TEXT')
+  addCol('sub_status', 'sub_status TEXT')
+  addCol('sub_plan', 'sub_plan TEXT')
+  addCol('pro_until', 'pro_until INTEGER NOT NULL DEFAULT 0')
+  addCol('cancel_at_period_end', 'cancel_at_period_end INTEGER NOT NULL DEFAULT 0')
+  addCol('trial_used', 'trial_used INTEGER NOT NULL DEFAULT 0')
+  db.exec('CREATE INDEX IF NOT EXISTS users_customer ON users(stripe_customer_id)')
   return db
 }
 

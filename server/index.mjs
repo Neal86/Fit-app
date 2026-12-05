@@ -10,6 +10,7 @@ import { openDatabase, transaction } from './db.mjs'
 import { pull, push } from './sync.mjs'
 import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
+import { billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, freeAiWeekly, handleEvent, prices, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
 import { aiConfig, estimateFood, coachReply, buildPlan } from './ai.mjs'
 
 const scrypt = promisify(scryptCb)
@@ -26,7 +27,7 @@ mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
-const APP_VERSION = '4.1.0'
+const APP_VERSION = '4.2.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -37,6 +38,17 @@ function json(res, status, body, extraHeaders = {}) {
   const payload = JSON.stringify(body)
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders })
   res.end(payload)
+}
+
+async function readRaw(req, limitBytes) {
+  const chunks = []
+  let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > limitBytes) throw new HttpError(413, 'Request is too large.')
+    chunks.push(chunk)
+  }
+  return Buffer.concat(chunks).toString('utf8')
 }
 
 async function readJson(req, limitBytes) {
@@ -217,7 +229,7 @@ route('POST', /^\/api\/auth\/logout$/, async (req, res) => {
 
 route('GET', /^\/api\/me$/, async (req, res) => {
   const user = requireUser(req)
-  json(res, 200, { email: user.email, verified: user.verified, admin: user.admin, mail: mailConfigured() })
+  json(res, 200, { id: user.id, email: user.email, verified: user.verified, admin: user.admin, mail: mailConfigured(), plan: entitlement(db, user) })
 })
 
 route('DELETE', /^\/api\/account$/, async (req, res) => {
@@ -225,9 +237,10 @@ route('DELETE', /^\/api\/account$/, async (req, res) => {
   const { password } = await readJson(req, 10_000)
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)
   if (!row || !(await verifyPassword(row, password))) throw new HttpError(403, 'Password is incorrect.')
+  await cancelSubscription(db, user.id)
   db.exec('BEGIN')
   try {
-    for (const table of ['states', 'records', 'tokens', 'sessions']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(user.id)
+    for (const table of ['states', 'records', 'tokens', 'sessions', 'ai_usage']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(user.id)
     db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
     db.exec('COMMIT')
   } catch (err) { db.exec('ROLLBACK'); throw err }
@@ -256,36 +269,68 @@ function aiGuard(req) {
   if (!aiConfig().enabled) throw new HttpError(503, 'The AI coach is not configured on this server.')
   if (mailConfigured() && !user.verified) throw new HttpError(403, 'Verify your email to use the AI coach. Check your inbox or resend the email from your profile.')
   if (!aiLimit(user.id)) throw new HttpError(429, 'AI limit reached for this hour. Try again later.')
-  return user
+  const refund = useAi(db, user)
+  return { user, refund }
+}
+
+/** Run an AI call; the free-tier credit is returned if the call fails. */
+async function withAi(req, fn) {
+  const { refund } = aiGuard(req)
+  try { return await fn() } catch (err) { refund(); throw err }
 }
 
 route('POST', /^\/api\/ai\/plan$/, async (req, res) => {
-  aiGuard(req)
   const { context, request, lang } = await readJson(req, 200_000)
+  const out = await withAi(req, () => buildPlan(context, String(request || '').slice(0, 600), langOf(lang)))
   countEvent('ai_plan')
-  json(res, 200, await buildPlan(context, String(request || '').slice(0, 600), langOf(lang)))
+  json(res, 200, out)
 })
 
 route('POST', /^\/api\/ai\/food$/, async (req, res) => {
-  aiGuard(req)
+  requireUser(req)
   const { text, image, lang } = await readJson(req, 8 * 1024 * 1024)
   if (image && (typeof image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(image))) throw new HttpError(400, 'Unsupported image.')
   if (image && !aiConfig().vision) throw new HttpError(503, 'Photo recognition is not enabled on this server.')
   if (!image && (!text || String(text).trim().length < 2)) throw new HttpError(400, 'Describe what you ate.')
+  const items = await withAi(req, () => estimateFood({ text: text ? String(text).slice(0, 500) : undefined, image, lang: langOf(lang) }))
   countEvent(image ? 'ai_photo' : 'ai_food')
-  json(res, 200, { items: await estimateFood({ text: text ? String(text).slice(0, 500) : undefined, image, lang: langOf(lang) }) })
+  json(res, 200, { items })
 })
 
 route('POST', /^\/api\/ai\/coach$/, async (req, res) => {
-  aiGuard(req)
+  requireUser(req)
   const { context, messages } = await readJson(req, 300_000)
   if (!Array.isArray(messages) || !messages.length) throw new HttpError(400, 'No message.')
   const clean = messages.slice(-12).map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content || '').slice(0, 2000) })).filter((m) => m.content)
+  const reply = await withAi(req, () => coachReply(context, clean))
   countEvent('ai_coach')
-  json(res, 200, { reply: await coachReply(context, clean) })
+  json(res, 200, { reply })
 })
 
-const EVENT_NAMES = new Set(['app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
+route('GET', /^\/api\/billing\/config$/, async (_req, res) => {
+  json(res, 200, { enabled: billingConfigured(), prices: await prices(), trialDays: TRIAL_DAYS, freeAiWeekly: freeAiWeekly() })
+})
+
+route('POST', /^\/api\/billing\/checkout$/, async (req, res) => {
+  const user = requireUser(req)
+  const { plan } = await readJson(req, 10_000)
+  countEvent(`checkout_${plan === 'monthly' ? 'monthly' : 'yearly'}`)
+  json(res, 200, { url: await createCheckout(db, user, plan, appUrl(req)) })
+})
+
+route('POST', /^\/api\/billing\/portal$/, async (req, res) => {
+  const user = requireUser(req)
+  json(res, 200, { url: await createPortal(db, user, appUrl(req)) })
+})
+
+route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
+  const event = verifyWebhook(await readRaw(req, 1024 * 1024), req.headers['stripe-signature'])
+  const outcome = await handleEvent(db, event)
+  if (outcome) countEvent(`pro_${outcome}`)
+  json(res, 200, { received: true })
+})
+
+const EVENT_NAMES = new Set(['paywall_view', 'app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
 route('POST', /^\/api\/telemetry$/, async (req, res) => {
   if (!telemetryLimit(clientIp(req))) return json(res, 202, { ok: false })
   const body = await readJson(req, 50_000)
@@ -326,6 +371,15 @@ route('GET', /^\/api\/admin\/stats$/, async (req, res) => {
       active30d: count('SELECT COUNT(*) AS n FROM users WHERE last_seen > ?', now() - 30 * day),
     },
     records: count('SELECT COUNT(*) AS n FROM records WHERE deleted = 0'),
+    subscriptions: {
+      pro: count('SELECT COUNT(*) AS n FROM users WHERE pro_until > ?', now()),
+      trialing: count("SELECT COUNT(*) AS n FROM users WHERE sub_status = 'trialing' AND pro_until > ?", now()),
+      monthly: count("SELECT COUNT(*) AS n FROM users WHERE sub_status = 'active' AND sub_plan = 'monthly' AND pro_until > ?", now()),
+      yearly: count("SELECT COUNT(*) AS n FROM users WHERE sub_status = 'active' AND sub_plan = 'yearly' AND pro_until > ?", now()),
+      canceling: count('SELECT COUNT(*) AS n FROM users WHERE cancel_at_period_end = 1 AND pro_until > ?', now()),
+      prices: await prices(),
+    },
+    billing: billingConfigured(),
     events: db.prepare('SELECT day, name, count FROM daily_events WHERE day >= ? ORDER BY day DESC, name').all(since30),
     errors: db.prepare('SELECT ts, message, stack, url, ua, version FROM client_errors ORDER BY id DESC LIMIT 50').all(),
     backups: listBackups(DATA_DIR),
@@ -440,7 +494,7 @@ const server = http.createServer(async (req, res) => {
     const status = err instanceof HttpError ? err.status : err?.status && err.status >= 400 && err.status < 600 ? err.status : 500
     if (status >= 500 && !(err?.expose)) { try { countEvent('server_error') } catch { /* db unavailable */ } }
     if (status >= 500) console.error(`[${new Date().toISOString()}] ${req.method} ${url.pathname}`, err?.message || err)
-    if (!res.headersSent) json(res, status, { error: status >= 500 && !(err instanceof HttpError) && !err?.expose ? 'Something went wrong. Please try again.' : err.message })
+    if (!res.headersSent) json(res, status, { error: status >= 500 && !(err instanceof HttpError) && !err?.expose ? 'Something went wrong. Please try again.' : err.message, ...(err?.code ? { code: err.code } : {}) })
     else res.end()
   }
 })
@@ -451,7 +505,7 @@ setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(no
 server.requestTimeout = 120_000
 server.listen(PORT, () => {
   const cfg = aiConfig()
-  console.log(`FitFlow ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · admins ${ADMIN_EMAILS.size}`)
+  console.log(`FitFlow ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · admins ${ADMIN_EMAILS.size}`)
 })
 
 const shutdown = () => { server.close(() => { db.close(); process.exit(0) }); setTimeout(() => process.exit(0), 5000).unref() }

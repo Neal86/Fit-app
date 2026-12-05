@@ -1,13 +1,13 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Apple, CheckCircle2, Flame, Footprints, Lightbulb, MailWarning, Play, Plus, Scale, Target, Timer, Zap } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Camera, Check, CheckCircle2, Circle, Droplets, Flame, Footprints, Lightbulb, Lock, MailWarning, Play, Plus, Scale, Sparkles, Timer, X, Zap } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
-import { MacroBar, PageHeader, Ring, SectionTitle, Stat } from '../components/ui'
+import { Ring } from '../components/ui'
 import { estimateCalories, nextWorkout, WEEKDAYS } from '../lib/training'
 import { dailyTargets, dayTotals } from '../lib/nutrition'
 import { streak, weeklyReport } from '../lib/progress'
-import { shortDate, today } from '../lib/dates'
+import { addDays, localDate, parseLocal, shortDate, startOfWeek, today } from '../lib/dates'
 import { track } from '../lib/telemetry'
 import { fmtWeight, fmtWeightDelta, fromDisplayWeight, toDisplayWeight, wUnit } from '../lib/units'
 
@@ -17,22 +17,50 @@ function greeting() {
 }
 
 export default function Dashboard() {
-  const { state, update, account } = useStore()
+  const { state, update, account, session, isPro, billing } = useStore()
   const { t, tm, tc, locale } = useI18n()
+  const navigate = useNavigate()
   const p = state.profile
+  const todayKey = today()
   const next = nextWorkout(state.workouts, state.logs)
   const report = useMemo(() => weeklyReport(state), [state])
   const targets = dailyTargets(p)
-  const eaten = dayTotals(state.foodLog, today())
+  const eaten = dayTotals(state.foodLog, todayKey)
   const days = streak(state)
-  const water = state.water.filter((w) => w.date === today()).reduce((s, w) => s + w.ml, 0)
-  const steps = state.healthSteps?.find((s) => s.date === today())?.steps
-  const completion = Math.min(100, Math.round((report.sessions / p.weeklyTarget) * 100))
-  const loggedToday = state.weightHistory.some((w) => w.date === today())
-  const [weight, setWeight] = useState(toDisplayWeight(p.weightKg, p.unit))
+  const water = state.water.filter((w) => w.date === todayKey).reduce((s, w) => s + w.ml, 0)
+  const steps = state.healthSteps?.find((s) => s.date === todayKey)?.steps
+  const doneToday = state.logs.filter((l) => localDate(new Date(l.completedAt)) === todayKey)
+  const burned = doneToday.reduce((s, l) => s + l.calories, 0)
+  const left = targets.kcal - eaten.kcal
   const active = state.activeSession && state.workouts.find((w) => w.id === state.activeSession?.workoutId)
   const isToday = next?.day === WEEKDAYS[new Date().getDay()]
+  const [weighing, setWeighing] = useState(false)
+  const [weight, setWeight] = useState(toDisplayWeight(p.weightKg, p.unit))
 
+  // Week strip: Monday–Sunday with workout and food markers.
+  const weekStart = localDate(startOfWeek(new Date()))
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = addDays(weekStart, i)
+    return {
+      date: d,
+      workout: state.logs.some((l) => localDate(new Date(l.completedAt)) === d),
+      food: state.foodLog.some((f) => f.date === d),
+      isToday: d === todayKey,
+      future: d > todayKey,
+    }
+  })
+
+  // Getting started: shown until done or dismissed.
+  const checklist = [
+    { done: state.foodLog.length > 0, label: 'Log your first meal', to: '/nutrition' },
+    { done: state.logs.length > 0, label: 'Finish your first workout', to: next ? `/train/${next.id}` : '/train' },
+    { done: state.weightHistory.length >= 2, label: 'Weigh in on two different days', action: () => setWeighing(true) },
+    { done: !!session, label: 'Back up your data with a free account', to: '/profile' },
+  ]
+  const showChecklist = !state.preferences.checklistDismissed && checklist.some((c) => !c.done)
+
+  // Weight sparkline from the last 14 weigh-ins.
+  const recentWeights = state.weightHistory.slice(-14)
   const startWeight = state.weightHistory[0]?.weightKg ?? p.weightKg
   const goalProgress = p.targetWeightKg && Math.abs(p.targetWeightKg - startWeight) > 0.1
     ? Math.max(0, Math.min(100, Math.round(((startWeight - p.weightKg) / (startWeight - p.targetWeightKg)) * 100)))
@@ -45,9 +73,10 @@ export default function Dashboard() {
     update((s) => ({
       ...s,
       profile: { ...s.profile, weightKg: kg },
-      weightHistory: [...s.weightHistory.filter((w) => w.date !== today()), { id: uid(), date: today(), weightKg: kg }].sort((a, b) => a.date.localeCompare(b.date)),
+      weightHistory: [...s.weightHistory.filter((w) => w.date !== todayKey), { id: uid(), date: todayKey, weightKg: kg }].sort((a, b) => a.date.localeCompare(b.date)),
     }), t('Weight logged'))
     track('weight_logged')
+    setWeighing(false)
   }
 
   const applyAdjustment = () => {
@@ -56,9 +85,32 @@ export default function Dashboard() {
     update((s) => ({ ...s, profile: { ...s.profile, calorieAdjustment: s.profile.calorieAdjustment + delta } }), t(delta > 0 ? 'Daily target raised by {n} kcal' : 'Daily target lowered by {n} kcal', { n: Math.abs(delta) }))
   }
 
+  const macro = (label: string, value: number, target: number, color: string) => (
+    <div className="macro-mini">
+      <i style={{ '--p': `${Math.min(100, (value / Math.max(1, target)) * 100)}%`, '--c': color } as React.CSSProperties} />
+      <strong>{Math.max(0, Math.round(target - value))}g</strong>
+      <span>{t('{macro} left', { macro: t(label) })}</span>
+    </div>
+  )
+
   return (
-    <section>
-      <PageHeader eyebrow={new Date().toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })} title={t(greeting(), { name: p.name })} subtitle={days > 1 ? t('{n}-day streak. Keep it going.', { n: days }) : t('Small, consistent wins compound.')} />
+    <section className="today">
+      <header className="today-head">
+        <div>
+          <span>{new Date().toLocaleDateString(locale, { weekday: 'long', month: 'long', day: 'numeric' })}</span>
+          <h1>{t(greeting(), { name: p.name })}</h1>
+        </div>
+        {days > 1 && <span className="streak-chip" title={t('{n}-day streak. Keep it going.', { n: days })}><Flame size={16} />{days}</span>}
+      </header>
+
+      <div className="week-strip" aria-label={t('This week')}>
+        {week.map((d) => (
+          <div key={d.date} className={`week-day${d.isToday ? ' today' : ''}${d.future ? ' future' : ''}`}>
+            <span>{parseLocal(d.date).toLocaleDateString(locale, { weekday: 'narrow' })}</span>
+            <b className={d.workout ? 'trained' : d.food ? 'logged' : ''}>{d.workout ? <Check size={14} /> : parseLocal(d.date).getDate()}</b>
+          </div>
+        ))}
+      </div>
 
       {account && account.mail && !account.verified && (
         <Link to="/profile" className="notice-banner"><MailWarning size={18} /><span><strong>{t('Confirm your email')}</strong><small>{t('Check your inbox to unlock the AI coach and account recovery.')}</small></span></Link>
@@ -67,76 +119,124 @@ export default function Dashboard() {
         <Link to={`/train/${active.id}`} className="resume-banner"><Play size={18} fill="currentColor" /><span><strong>{t('Workout in progress')}</strong><small>{t('{title} — tap to resume', { title: tc(active.title) })}</small></span></Link>
       )}
 
-      <div className="hero-card">
-        <div>
-          <span className="pill">{isToday ? t("Today's workout") : t('Up next')}</span>
-          {next ? <>
-            <h2>{tc(next.title)}</h2>
-            <p>{tc(next.description)}</p>
-            <div className="hero-meta"><span><Timer /> {t('{n} min', { n: next.duration })}</span><span><Flame /> ~{estimateCalories(next.kind ?? 'strength', next.duration, p.weightKg)} kcal</span><span>{t('{n} exercises', { n: next.exercises.length })}</span></div>
-            <Link className="primary-button" to={`/train/${next.id}`}><Play size={17} fill="currentColor" />{t('Start workout')}</Link>
-          </> : <><h2>{t('No plan yet')}</h2><Link className="primary-button" to="/train">{t('Build a plan')}</Link></>}
+      {showChecklist && (
+        <div className="panel checklist">
+          <div className="checklist-head">
+            <h2>{t('Get started')}</h2>
+            <span>{checklist.filter((c) => c.done).length}/{checklist.length}</span>
+            <button className="icon-button" aria-label={t('Hide')} onClick={() => update((s) => ({ ...s, preferences: { ...s.preferences, checklistDismissed: true } }))}><X size={16} /></button>
+          </div>
+          <ul>{checklist.map((c) => (
+            <li key={c.label} className={c.done ? 'done' : ''}>
+              {c.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+              {c.done ? <span>{t(c.label)}</span> : c.to ? <Link to={c.to}>{t(c.label)}</Link> : <button className="link-button inline" onClick={c.action}>{t(c.label)}</button>}
+            </li>
+          ))}</ul>
         </div>
-        <div className="progress-ring" style={{ '--progress': `${completion * 3.6}deg` } as React.CSSProperties}><div><strong>{report.sessions}/{p.weeklyTarget}</strong><span>{t('this week')}</span></div></div>
+      )}
+
+      <div className="panel calorie-card">
+        <div className="calorie-main">
+          <div>
+            <span className="calorie-label">{left >= 0 ? t('Calories left') : t('Over target')}</span>
+            <strong className={`calorie-left${left < 0 ? ' over' : ''}`}>{Math.abs(left).toLocaleString()}</strong>
+            <div className="calorie-sub">
+              <span>{t('Eaten')} <b>{eaten.kcal.toLocaleString()}</b></span>
+              <span>{t('Target')} <b>{targets.kcal.toLocaleString()}</b></span>
+              {burned > 0 && <span>{t('Workout')} <b>−{burned}</b></span>}
+            </div>
+          </div>
+          <Ring value={eaten.kcal} max={targets.kcal} label="kcal" size={112} sub={`${Math.round((eaten.kcal / targets.kcal) * 100)}%`} />
+        </div>
+        <div className="macro-row">
+          {macro('Protein', eaten.protein, targets.protein, '#3b82f6')}
+          {macro('Carbs', eaten.carbs, targets.carbs, '#f59e0b')}
+          {macro('Fat', eaten.fat, targets.fat, '#ec4899')}
+        </div>
+        <div className="calorie-actions">
+          <button className="primary-button" onClick={() => navigate('/nutrition', { state: { add: 'photo' } })}><Camera size={17} />{t('Snap a meal')}</button>
+          <Link className="secondary-button" to="/nutrition"><Plus size={17} />{t('Log food')}</Link>
+          <button className="water-chip" onClick={() => update((s) => ({ ...s, water: [...s.water, { id: uid(), date: todayKey, ml: 250 }] }))} aria-label={t('+250 ml water')}>
+            <Droplets size={16} />{(water / 1000).toFixed(water % 1000 ? 2 : 1)} / {(state.preferences.waterTargetMl / 1000).toFixed(1)} L <Plus size={14} />
+          </button>
+        </div>
+      </div>
+
+      <div className="workout-today">
+        {next ? <>
+          <div className="workout-today-info">
+            <span className="pill">{doneToday.length ? t('Done today · up next') : isToday ? t("Today's workout") : t('Up next · {day}', { day: t(next.day) })}</span>
+            <h2>{tc(next.title)}</h2>
+            <div className="hero-meta"><span><Timer /> {t('{n} min', { n: next.duration })}</span><span><Flame /> ~{estimateCalories(next.kind ?? 'strength', next.duration, p.weightKg)} kcal</span><span>{t('{n} exercises', { n: next.exercises.length })}</span></div>
+          </div>
+          <Link className="primary-button" to={`/train/${next.id}`}><Play size={17} fill="currentColor" />{t('Start')}</Link>
+        </> : <><h2>{t('No plan yet')}</h2><Link className="primary-button" to="/train">{t('Build a plan')}</Link></>}
+        <div className="week-progress" aria-label={t('{done}/{target} sessions', { done: report.sessions, target: p.weeklyTarget })}>
+          {Array.from({ length: p.weeklyTarget }, (_, i) => <i key={i} className={i < report.sessions ? 'on' : ''} />)}
+          <small>{t('{done}/{target} this week', { done: report.sessions, target: p.weeklyTarget })}</small>
+        </div>
       </div>
 
       <div className="dash-grid">
-        <div className="panel">
-          <SectionTitle title={t("Today's nutrition")} subtitle={t('{n} kcal left', { n: Math.max(0, targets.kcal - eaten.kcal).toLocaleString() })} action={<Link to="/nutrition" className="secondary-button small"><Plus size={16} />{t('Log food')}</Link>} />
-          <div className="nutrition-summary">
-            <Ring value={eaten.kcal} max={targets.kcal} label="kcal" />
-            <div className="macro-stack">
-              <MacroBar label={t('Protein')} value={eaten.protein} target={targets.protein} color="#3b82f6" />
-              <MacroBar label={t('Carbs')} value={eaten.carbs} target={targets.carbs} color="#f59e0b" />
-              <MacroBar label={t('Fat')} value={eaten.fat} target={targets.fat} color="#ec4899" />
-              <MacroBar label={t('Water')} value={water / 1000} target={state.preferences.waterTargetMl / 1000} unit="L" color="#06b6d4" />
-            </div>
-          </div>
-        </div>
-
-        <div className="panel">
-          <SectionTitle title={t('This week')} subtitle={t('Week of {date}', { date: shortDate(report.weekStart) })} action={<Link to="/coach">{t('Ask coach')}</Link>} />
-          <ul className="insights">
-            {report.insights.map((i) => <li key={i.text}><Lightbulb size={16} />{tm(i)}</li>)}
-          </ul>
-          {report.adjustment && (
+        <div className="panel coach-card">
+          <div className="coach-card-head"><Lightbulb size={18} /><h2>{t('Coach says')}</h2><Link to="/coach">{t('Ask coach')}</Link></div>
+          <ul className="insights">{report.insights.slice(0, 2).map((i) => <li key={i.text}>{tm(i)}</li>)}</ul>
+          {report.adjustment && (isPro ? (
             <div className="adjust-card">
               <Zap size={18} />
               <div><strong>{t('Suggested: {n} kcal/day', { n: `${report.adjustment.kcal > 0 ? '+' : ''}${report.adjustment.kcal}` })}</strong><small>{tm(report.adjustment.reason)}</small></div>
               <button className="secondary-button small" onClick={applyAdjustment}>{t('Apply')}</button>
             </div>
+          ) : (
+            <Link to="/pro" className="adjust-card locked">
+              <Lock size={18} />
+              <div><strong>{t('Your target needs a tune-up')}</strong><small>{t('Pro adjusts your calories to your real weight trend.')}</small></div>
+              <Sparkles size={16} />
+            </Link>
+          ))}
+        </div>
+
+        <div className="panel weight-goal">
+          <div className="weight-goal-head">
+            <div>
+              <span>{t('Weight')}</span>
+              <strong>{fmtWeight(p.weightKg, p.unit)}</strong>
+              {report.trend && <small className={report.trend.kgPerWeek < 0 === (p.goal === 'Lose fat') ? 'good' : ''}>{t('{v}/wk', { v: fmtWeightDelta(report.trend.kgPerWeek, p.unit) })}</small>}
+            </div>
+            {recentWeights.length >= 2 && <Sparkline values={recentWeights.map((w) => w.weightKg)} />}
+            <button className="secondary-button small" onClick={() => setWeighing(!weighing)}><Scale size={15} />{t('Log')}</button>
+          </div>
+          {weighing && (
+            <form className="weight-inline" onSubmit={logWeight}>
+              <input autoFocus aria-label={t('Weight ({u})', { u: wUnit(p.unit) })} type="number" inputMode="decimal" step=".1" value={weight} onChange={(e) => setWeight(Number(e.target.value))} />
+              <span>{wUnit(p.unit)}</span>
+              <button className="primary-button small">{t('Save')}</button>
+            </form>
           )}
-        </div>
-      </div>
-
-      <div className="stats-grid">
-        <Stat icon={<CheckCircle2 />} label={t('Sessions')} value={`${report.sessions}/${p.weeklyTarget}`} />
-        {steps !== undefined
-          ? <Stat icon={<Footprints />} label={t('Steps today')} value={steps.toLocaleString()} />
-          : <Stat icon={<Timer />} label={t('Minutes')} value={String(report.minutes)} />}
-        <Stat icon={<Apple />} label={t('Avg intake')} value={report.avgKcal ? `${report.avgKcal.toLocaleString()}` : '—'} hint={t('target {n}', { n: report.kcalTarget.toLocaleString() })} />
-        <Stat icon={<Target />} label={t('Weight trend')} value={report.trend ? t('{v}/wk', { v: fmtWeightDelta(report.trend.kgPerWeek, p.unit) }) : '—'} hint={report.trend ? undefined : t('log 3+ weigh-ins')} />
-      </div>
-
-      <div className="dash-grid">
-        <form className="panel weight-card" onSubmit={logWeight}>
-          <Scale />
-          <h2>{loggedToday ? t('Weight logged today') : t("Log today's weight")}</h2>
-          <p>{t('Weigh in at the same time of day. The trend matters more than any single reading.')}</p>
-          <div className="weight-input"><input aria-label={t('Weight ({u})', { u: wUnit(p.unit) })} type="number" inputMode="decimal" step=".1" value={weight} onChange={(e) => setWeight(Number(e.target.value))} /><span>{wUnit(p.unit)}</span></div>
-          <button className="primary-button" type="submit"><Plus />{loggedToday ? t('Update') : t('Save')}</button>
-        </form>
-        <div className="panel goal-card">
-          <SectionTitle title={t('Goal')} subtitle={t(p.goal)} action={<Link to="/profile">{t('Edit')}</Link>} />
           {p.targetWeightKg ? <>
-            <div className="goal-line"><span>{fmtWeight(startWeight, p.unit)}</span><span>{fmtWeight(p.targetWeightKg, p.unit)}</span></div>
             <i className="goal-track"><b style={{ width: `${goalProgress ?? 0}%` }} /></i>
-            <p>{t('Now {w}', { w: fmtWeight(p.weightKg, p.unit) })}{goalProgress !== undefined ? ` · ${t('{n}% of the way', { n: goalProgress })}` : ''}</p>
-            {report.eta && 'weeks' in report.eta && report.eta.weeks !== undefined && <p className="muted">{t("At your current trend you'll reach it around {date}.", { date: shortDate(report.eta.date) })}</p>}
-            {report.eta && 'reached' in report.eta && report.eta.reached && <p className="muted">{t('Target reached. Set a new one in your profile.')}</p>}
-          </> : <p className="muted">{t('Add a target weight and date in your profile to see your projected finish date.')}</p>}
+            <div className="goal-line"><span>{fmtWeight(startWeight, p.unit)}</span><span>{goalProgress !== undefined ? t('{n}% of the way', { n: goalProgress }) : ''}</span><span>{fmtWeight(p.targetWeightKg, p.unit)}</span></div>
+            {report.eta && 'weeks' in report.eta && report.eta.weeks !== undefined && <p className="muted small-text">{t("At your current trend you'll reach it around {date}.", { date: shortDate(report.eta.date) })}</p>}
+          </> : <p className="muted small-text"><Link to="/profile">{t('Set a target weight')}</Link></p>}
+          {steps !== undefined && <p className="steps-line"><Footprints size={15} />{t('{n} steps today', { n: steps.toLocaleString() })}</p>}
         </div>
       </div>
+
+      {!isPro && billing?.enabled && (
+        <Link to="/pro" className="pro-banner">
+          <Sparkles size={20} />
+          <span><strong>{account?.plan?.trialAvailable === false ? t('Go Pro') : t('Try Pro free for {n} days', { n: billing.trialDays })}</strong><small>{t('Snap meals, unlimited AI coach, smart targets.')}</small></span>
+          <b>›</b>
+        </Link>
+      )}
     </section>
   )
+}
+
+function Sparkline({ values }: { values: number[] }) {
+  const w = 96, h = 32
+  const min = Math.min(...values), max = Math.max(...values)
+  const span = Math.max(0.5, max - min)
+  const pts = values.map((v, i) => `${((i / (values.length - 1)) * w).toFixed(1)},${(h - 3 - ((v - min) / span) * (h - 6)).toFixed(1)}`).join(' ')
+  return <svg className="sparkline" viewBox={`0 0 ${w} ${h}`} width={w} height={h} aria-hidden="true"><polyline points={pts} /></svg>
 }

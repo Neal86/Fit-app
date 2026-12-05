@@ -21,6 +21,7 @@ Account data: your email address, whether it is verified, and a salted, hashed p
 
 - **Sync and backup:** your app data is stored on our server, linked to your account, so it can be restored on other devices.
 - **AI features:** when you use the AI coach, AI plan builder or AI food estimates, the request is sent through our server to a third-party AI provider. For coaching and plans this includes a summary of your profile (goal, sex, age, height, weight, targets), training plan, this week's totals and your message. For food estimates it includes your description or the meal photo. Photos are not stored by FitFlow. The AI provider processes the request under its own terms; we do not use your data to train models.
+- **Payments:** if you subscribe to Pro, Stripe processes your payment. We receive your subscription status and a customer reference, never your card number.
 - **Barcode lookup:** the barcode number (only) is sent to Open Food Facts.
 - **Apple Health / Health Connect (optional):** if you turn it on, FitFlow reads your weight and daily step count from the last 30 days on your device. Imported weights are stored like weights you enter yourself; step counts stay on the device. FitFlow never writes to your health app and never uses health data for advertising.
 - **Diagnostics:** the app sends anonymous usage counts (for example "a workout was completed") and crash reports (error message, code location, app version, page path without parameters). These contain no account, profile, food or health data.

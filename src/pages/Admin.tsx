@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { AlertTriangle, Database, Download, Users } from 'lucide-react'
+import { AlertTriangle, CreditCard, Database, Download, Sparkles, Users } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
-import { api, API_BASE, type AdminStats } from '../lib/api'
+import { api, API_BASE, formatPrice, type AdminStats } from '../lib/api'
 import { PageHeader, SectionTitle, Stat } from '../components/ui'
 
 const EVENT_LABEL: Record<string, string> = {
   app_open: 'App opens', signup: 'Sign-ups', onboarding_complete: 'Onboarding completed', workout_complete: 'Workouts completed', food_logged: 'Food entries',
   weight_logged: 'Weigh-ins', plan_regenerated: 'Plans regenerated', health_connected: 'Health connected', ai_plan: 'AI plans', ai_food: 'AI food estimates',
-  ai_photo: 'AI photo estimates', ai_coach: 'AI coach messages', client_error: 'App errors', server_error: 'Server errors', lang_zh: 'Switched to Chinese', lang_en: 'Switched to English',
+  ai_photo: 'AI photo estimates', ai_coach: 'AI coach messages', paywall_view: 'Paywall views', checkout_monthly: 'Monthly checkouts started', checkout_yearly: 'Yearly checkouts started',
+  pro_checkout: 'Checkouts completed', pro_subscribed: 'New subscriptions', pro_churned: 'Cancellations', client_error: 'App errors', server_error: 'Server errors', lang_zh: 'Switched to Chinese', lang_en: 'Switched to English',
 }
 
 export default function Admin() {
@@ -42,6 +43,12 @@ export default function Admin() {
           <Stat icon={<Users />} label={t('Active today')} value={String(stats.users.active1d)} hint={t('{n} this week', { n: stats.users.active7d })} />
           <Stat icon={<Users />} label={t('New this week')} value={String(stats.users.new7d)} hint={t('{n} active in 30 days', { n: stats.users.active30d })} />
           <Stat icon={<Database />} label={t('Synced records')} value={stats.records.toLocaleString()} />
+        </div>
+        <div className="stats-grid">
+          <Stat icon={<Sparkles />} label={t('Pro users')} value={String(stats.subscriptions.pro)} hint={t('{n} in trial', { n: stats.subscriptions.trialing })} />
+          <Stat icon={<CreditCard />} label={t('Monthly revenue (est.)')} value={formatPrice({ currency: stats.subscriptions.prices.monthly.currency, amount: stats.subscriptions.monthly * stats.subscriptions.prices.monthly.amount + Math.round((stats.subscriptions.yearly * stats.subscriptions.prices.yearly.amount) / 12) })} hint={t('{m} monthly · {y} yearly', { m: stats.subscriptions.monthly, y: stats.subscriptions.yearly })} />
+          <Stat icon={<Users />} label={t('Canceling')} value={String(stats.subscriptions.canceling)} />
+          <Stat icon={<CreditCard />} label={t('Payments')} value={stats.billing ? t('on') : t('off')} hint={stats.billing ? 'Stripe' : t('Set STRIPE_* variables')} />
         </div>
         <div className="progress-layout">
           <div className="panel">

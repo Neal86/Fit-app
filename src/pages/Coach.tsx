@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, Lightbulb, RefreshCw, Send, Trash2, Zap } from 'lucide-react'
+import { Bot, Lightbulb, Lock, RefreshCw, Send, Sparkles, Trash2, Zap } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
+import { AiQuota } from '../components/AiQuota'
+import { isQuotaError } from '../lib/pro'
 import { PageHeader, SectionTitle } from '../components/ui'
 import { coachContext, weeklyReport } from '../lib/progress'
 import { api } from '../lib/api'
@@ -34,7 +36,7 @@ function renderText(text: string) {
 }
 
 export default function Coach() {
-  const { state, update, session, ai, account } = useStore()
+  const { state, update, session, ai, account, isPro, showUpgrade, refreshAccount } = useStore()
   const { t, tm } = useI18n()
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
@@ -57,8 +59,9 @@ export default function Coach() {
       const reply: ChatMessage = { id: uid(), role: 'assistant', content: res.reply, createdAt: new Date().toISOString() }
       update((s) => ({ ...s, coachChat: [...s.coachChat, reply].slice(-80) }))
     } catch (err) {
-      setError(t((err as Error).message))
-    } finally { setBusy(false) }
+      if (isQuotaError(err)) { showUpgrade(t((err as Error).message)); update((s) => ({ ...s, coachChat: s.coachChat.filter((m) => m.id !== userMsg.id) })); setInput(content) }
+      else setError(t((err as Error).message))
+    } finally { setBusy(false); void refreshAccount() }
   }
 
   const clear = () => { if (confirm(t('Clear the conversation?'))) update((s) => ({ ...s, deleted: [...s.deleted, ...s.coachChat.map((m) => m.id)], coachChat: [] })) }
@@ -75,7 +78,9 @@ export default function Coach() {
       <div className="panel">
         <SectionTitle title={t('Weekly check-in')} subtitle={t('Week of {date} · {done}/{target} sessions · food logged {n} days', { date: shortDate(report.weekStart), done: report.sessions, target: report.target, n: report.daysLogged })} />
         <ul className="insights">{report.insights.map((i) => <li key={i.text}><Lightbulb size={16} />{tm(i)}</li>)}</ul>
-        {report.adjustment && <div className="adjust-card"><Zap size={18} /><div><strong>{t('Suggested: {n} kcal/day', { n: `${report.adjustment.kcal > 0 ? '+' : ''}${report.adjustment.kcal}` })}</strong><small>{tm(report.adjustment.reason)}</small></div><button className="secondary-button small" onClick={apply}>{t('Apply')}</button></div>}
+        {report.adjustment && (isPro
+          ? <div className="adjust-card"><Zap size={18} /><div><strong>{t('Suggested: {n} kcal/day', { n: `${report.adjustment.kcal > 0 ? '+' : ''}${report.adjustment.kcal}` })}</strong><small>{tm(report.adjustment.reason)}</small></div><button className="secondary-button small" onClick={apply}>{t('Apply')}</button></div>
+          : <Link to="/pro" className="adjust-card locked"><Lock size={18} /><div><strong>{t('Your target needs a tune-up')}</strong><small>{t('Pro adjusts your calories to your real weight trend.')}</small></div><Sparkles size={16} /></Link>)}
         {state.profile.calorieAdjustment !== 0 && <p className="form-note">{t('Current coach adjustment: {n} kcal/day.', { n: `${state.profile.calorieAdjustment > 0 ? '+' : ''}${state.profile.calorieAdjustment}` })} <button className="link-button inline" onClick={() => update((s) => ({ ...s, profile: { ...s.profile, calorieAdjustment: 0 } }), t('Adjustment reset'))}>{t('Reset')}</button></p>}
       </div>
 
@@ -85,6 +90,7 @@ export default function Coach() {
           : !ai.enabled ? <p className="form-note">{t('The AI coach is not configured on this server yet. The weekly check-in above still works offline.')}</p>
             : account && account.mail && !account.verified ? <p className="form-note warn">{t('Verify your email to use the AI coach. Check your inbox or resend the email from your profile.')} <Link to="/profile">{t('Profile')}</Link></p>
             : <>
+              <AiQuota />
               <div className="chat-log" aria-live="polite">
                 {!chat.length && <div className="chat-empty"><Bot size={28} /><p>{t("Ask about training, food, recovery, or your progress. The coach sees your goal, targets, plan and this week's numbers.")}</p></div>}
                 {chat.map((m) => <div key={m.id} className={`bubble ${m.role}`}>{m.role === 'assistant' ? renderText(m.content) : m.content}</div>)}

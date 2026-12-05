@@ -19,6 +19,7 @@ export function saveSession(session: Session | undefined) {
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) { super(message) }
+  get code() { return this.body && typeof this.body === 'object' && 'code' in this.body ? String((this.body as { code: unknown }).code) : undefined }
 }
 
 async function request<T>(path: string, init: RequestInit & { token?: string; timeoutMs?: number } = {}): Promise<T> {
@@ -49,7 +50,10 @@ async function request<T>(path: string, init: RequestInit & { token?: string; ti
 export const api = {
   register: (email: string, password: string, lang?: string) => request<AuthResult>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, lang: lang ?? navigator.language }) }),
   login: (email: string, password: string) => request<AuthResult>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
-  me: (token: string) => request<{ email: string; verified: boolean; admin: boolean; mail: boolean }>('/api/me', { token, timeoutMs: 8000 }),
+  me: (token: string) => request<{ id: string; email: string; verified: boolean; admin: boolean; mail: boolean; plan: Plan }>('/api/me', { token, timeoutMs: 8000 }),
+  billingConfig: () => request<BillingConfig>('/api/billing/config', { timeoutMs: 8000 }),
+  checkout: (token: string, plan: 'monthly' | 'yearly') => request<{ url: string }>('/api/billing/checkout', { method: 'POST', token, body: JSON.stringify({ plan }) }),
+  portal: (token: string) => request<{ url: string }>('/api/billing/portal', { method: 'POST', token, body: '{}' }),
   forgot: (email: string, lang: string) => request<{ ok: true; mail: boolean }>('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email, lang }) }),
   reset: (token: string, password: string) => request<AuthResult>('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
   verify: (token: string) => request<{ ok: true }>('/api/auth/verify', { method: 'POST', body: JSON.stringify({ token }) }),
@@ -69,11 +73,31 @@ export const api = {
 export type AiFoodItem = { name: string; grams?: number; kcal: number; protein: number; carbs: number; fat: number }
 export type BarcodeProduct = { code: string; name: string; brand?: string; servingGrams?: number; per100: { kcal: number; protein: number; carbs: number; fat: number } }
 
+export type Plan = {
+  pro: boolean
+  status: string
+  plan?: 'monthly' | 'yearly'
+  renews?: number
+  cancelAtPeriodEnd: boolean
+  trialAvailable: boolean
+  canManage: boolean
+  aiLimit?: number
+  aiUsed?: number
+}
+export type Price = { amount: number; currency: string }
+export type BillingConfig = { enabled: boolean; prices: { monthly: Price; yearly: Price }; trialDays: number; freeAiWeekly: number }
+
+/** Format a Stripe amount (minor units) for display. */
+export const formatPrice = (p: Price, locale?: string, divisor = 1) =>
+  new Intl.NumberFormat(locale ?? 'en-US', { style: 'currency', currency: p.currency.toUpperCase() }).format(p.amount / 100 / divisor)
+
 export type AuthResult = { token: string; email: string; verified: boolean; admin: boolean }
 export type AdminStats = {
   version: string
   users: { total: number; verified: number; new7d: number; active1d: number; active7d: number; active30d: number }
   records: number
+  subscriptions: { pro: number; trialing: number; monthly: number; yearly: number; canceling: number; prices: BillingConfig['prices'] }
+  billing: boolean
   events: { day: string; name: string; count: number }[]
   errors: { ts: number; message: string; stack?: string; url?: string; ua?: string; version?: string }[]
   backups: { name: string; size: number }[]

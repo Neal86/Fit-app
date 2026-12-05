@@ -23,6 +23,10 @@ FitFlow is an all-in-one fitness app for Web, iOS and Android: a personalised tr
 - Adaptive calorie adjustment suggested when the weight trend and logged intake disagree with the plan (one tap to apply)
 - AI coach chat that sees your goal, targets, plan and this week's numbers, with built-in safety rules
 
+**Free vs Pro**
+- Free forever: training plans and logging, food search/barcode/manual logging, targets, progress, sync, no ads, plus 5 AI requests a week
+- Pro ($9.99/month or $59.99/year with a 7-day trial): unlimited AI photo/text meal logging, AI coach, AI-built plans, smart calorie adjustments
+
 **Platform**
 - Chinese and English interface (follows the device, or switch in Profile); Chinese food library and exercise guides
 - Local-first: works fully offline without an account
@@ -81,6 +85,11 @@ See `.env.example`. All variables are optional.
 | `APP_URL` | Public URL used in email links (defaults to the request host) |
 | `ADMIN_EMAILS` | Comma-separated account emails that can open the admin dashboard |
 | `BACKUP_KEEP` | Daily snapshots kept in `/data/backups` (default 14) |
+| `STRIPE_SECRET_KEY` | Stripe secret key. With the two price IDs it enables Pro checkout |
+| `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY` | Stripe recurring Price IDs (e.g. $9.99/month, $59.99/year). The app shows the real amounts from Stripe |
+| `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint `https://<domain>/api/stripe/webhook` |
+| `FREE_AI_WEEKLY` | Free AI requests per user per week (default 5) |
+| `PRO_EMAILS` | Emails that get Pro without paying (team, testers) |
 | `VITE_API_BASE` | Build-time, native apps only: the deployed server URL |
 
 ## Docker / Coolify
@@ -101,3 +110,12 @@ npm run native:open:ios       # or native:open:android
 ## Health disclaimer
 
 FitFlow is not a medical device. Calorie targets, BMI, AI estimates and coaching are general information, not medical advice. Targets include safety floors (1,200 kcal women / 1,500 kcal men, no faster than ~1% body weight per week).
+
+## Payments (Stripe)
+
+1. In Stripe, create a product "FitFlow Pro" with two recurring prices: $9.99/month and $59.99/year. Copy their Price IDs.
+2. Add a webhook endpoint `https://<your-domain>/api/stripe/webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy the signing secret.
+3. Enable the Customer Portal (Settings → Billing → Customer portal) so users can cancel and update cards, and turn on trial-ending reminder emails.
+4. Set the `STRIPE_*` variables and redeploy. Test with Stripe test mode keys first.
+
+The yearly plan gets a 7-day trial for accounts that have never had one. Deleting an account cancels its subscription immediately. iOS/Android in-app purchases are not wired yet; native builds should hide or link out per store rules.

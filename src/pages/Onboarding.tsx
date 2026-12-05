@@ -1,13 +1,14 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Activity, ChevronLeft, ChevronRight, Languages } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { defaultProfile } from '../data'
 import { generatePlan } from '../lib/training'
 import { ACTIVITY_LABEL, dailyTargets } from '../lib/nutrition'
-import { today } from '../lib/dates'
+import { localDate, shortDate, today } from '../lib/dates'
 import { track } from '../lib/telemetry'
-import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
+import { fmtWeight, fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import type { ActivityLevel, Equipment, Goal, Level, Profile } from '../types'
 import { Modal, Segmented } from '../components/ui'
 import { AuthForm } from '../components/AuthForm'
@@ -20,8 +21,9 @@ const GOALS: { value: Goal; text: string }[] = [
 ]
 
 export default function Onboarding() {
-  const { state, update } = useStore()
+  const { state, update, billing } = useStore()
   const { t, tc, lang } = useI18n()
+  const navigate = useNavigate()
   const [step, setStep] = useState(0)
   const [form, setForm] = useState<Profile>({ ...defaultProfile, ...state.profile })
   const [showAuth, setShowAuth] = useState(false)
@@ -41,6 +43,7 @@ export default function Onboarding() {
       weightHistory: [...s.weightHistory.filter((w) => w.date !== today()), { id: uid(), date: today(), weightKg: profile.weightKg }],
     }), t('Your plan is ready'))
     track('onboarding_complete')
+    if (billing?.enabled && !state.preferences.proOfferSeen) navigate('/pro?welcome=1', { replace: true })
   }
 
   const steps = [
@@ -104,6 +107,13 @@ export default function Onboarding() {
   const targets = dailyTargets(form)
   const plan = preview ? generatePlan(form) : []
   const current = steps[step]
+  const projection = (() => {
+    if (!preview || !form.targetWeightKg || !targets.weeklyChangeKg) return undefined
+    const delta = form.targetWeightKg - form.weightKg
+    if (Math.abs(delta) < 0.5 || Math.sign(delta) !== Math.sign(targets.weeklyChangeKg)) return undefined
+    const weeks = delta / targets.weeklyChangeKg
+    return { date: localDate(new Date(Date.now() + weeks * 7 * 86400000)), losing: delta < 0 }
+  })()
 
   return (
     <main className="onboarding">
@@ -128,6 +138,12 @@ export default function Onboarding() {
         </> : <>
           <span className="eyebrow">{t('Your starting plan')}</span>
           <h1>{t('Ready, {name}.', { name: form.name })}</h1>
+          {projection && <div className="projection">
+            <span>{t('Your projected progress')}</span>
+            <strong>{t('{w} by {date}', { w: fmtWeight(form.targetWeightKg!, unit), date: shortDate(projection.date) })}</strong>
+            <ProjectionChart from={fmtWeight(form.weightKg, unit)} to={fmtWeight(form.targetWeightKg!, unit)} losing={projection.losing} />
+            <small>{t('At a steady {rate} per week. Most people see the first changes within 2–3 weeks.', { rate: fmtWeight(Math.abs(targets.weeklyChangeKg), unit) })}</small>
+          </div>}
           <div className="preview-grid">
             <div className="preview-box"><small>{t('Daily calories')}</small><strong>{targets.kcal.toLocaleString()} kcal</strong><span>{t('P {p} g · C {c} g · F {f} g', { p: targets.protein, c: targets.carbs, f: targets.fat })}</span></div>
             <div className="preview-box"><small>{t('Training')}</small><strong>{t('{n} sessions / week', { n: plan.length })}</strong><span>{plan.map((w) => tc(w.title)).join(' · ')}</span></div>
@@ -142,5 +158,28 @@ export default function Onboarding() {
       </div>
       {showAuth && <Modal title={t('Sign in')} onClose={() => setShowAuth(false)}><AuthForm initialMode="login" onDone={() => setShowAuth(false)} /></Modal>}
     </main>
+  )
+}
+
+function ProjectionChart({ from, to, losing }: { from: string; to: string; losing: boolean }) {
+  // Eased curve: faster early change that levels off, as real progress usually looks.
+  const w = 320, h = 120
+  const pts = Array.from({ length: 21 }, (_, i) => {
+    const x = i / 20
+    const eased = 1 - (1 - x) ** 1.6
+    const y = losing ? 18 + eased * 76 : 94 - eased * 76
+    return `${(16 + x * (w - 32)).toFixed(1)},${y.toFixed(1)}`
+  })
+  const area = `M16,${h} L${pts.join(' L')} L${w - 16},${h} Z`
+  return (
+    <svg className="projection-chart" viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`${from} → ${to}`}>
+      <defs><linearGradient id="proj" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#55d98b" stopOpacity=".35" /><stop offset="1" stopColor="#55d98b" stopOpacity="0" /></linearGradient></defs>
+      <path d={area} fill="url(#proj)" />
+      <polyline points={pts.join(' ')} fill="none" stroke="#15966d" strokeWidth="3" strokeLinecap="round" />
+      <circle cx="16" cy={losing ? 18 : 94} r="5" fill="#15966d" />
+      <circle cx={w - 16} cy={losing ? 94 : 18} r="6" fill="#55d98b" stroke="#15966d" strokeWidth="2" />
+      <text x="16" y={losing ? 10 : 112} className="proj-label">{from}</text>
+      <text x={w - 16} y={losing ? 112 : 10} textAnchor="end" className="proj-label strong">{to}</text>
+    </svg>
   )
 }

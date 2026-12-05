@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
 import type { AppState } from './types'
-import { api, ApiError, loadSession, saveSession, type Session } from './lib/api'
+import { api, ApiError, loadSession, saveSession, type BillingConfig, type Session } from './lib/api'
+import { UpgradeSheet } from './components/UpgradeSheet'
 import { isPristine, loadState, saveState } from './lib/storage'
 import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
 import { initTelemetry, track } from './lib/telemetry'
@@ -15,6 +16,8 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const [syncError, setSyncError] = useState<string>()
   const [ai, setAi] = useState({ enabled: false, vision: false })
   const [account, setAccount] = useState<Store['account']>()
+  const [billing, setBilling] = useState<BillingConfig>()
+  const [upgradeReason, setUpgradeReason] = useState<string>()
   const pending = useRef<Pending>(loadPending())
   const counter = useRef(0)
   const pushTimer = useRef<number>(undefined)
@@ -94,7 +97,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const refreshAccount = useCallback(async () => {
     const s = loadSession()
     if (!s) { setAccount(undefined); return }
-    try { const me = await api.me(s.token); setAccount({ verified: me.verified, admin: me.admin, mail: me.mail }) } catch { /* offline: keep last */ }
+    try { const me = await api.me(s.token); setAccount({ verified: me.verified, admin: me.admin, mail: me.mail, plan: me.plan }) } catch { /* offline: keep last */ }
   }, [])
 
   useEffect(() => { if (session) { void sync(); void refreshAccount() } }, [session, sync, refreshAccount])
@@ -115,6 +118,21 @@ export function StoreProvider({ children }: PropsWithChildren) {
   }, [sync])
 
   useEffect(() => { api.aiStatus().then(setAi).catch(() => setAi({ enabled: false, vision: false })) }, [])
+  useEffect(() => { api.billingConfig().then(setBilling).catch(() => undefined) }, [])
+
+  // Theme: follow the preference, or the device when set to auto.
+  const theme = state.preferences.theme ?? 'auto'
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const dark = theme === 'dark' || (theme === 'auto' && mq.matches)
+      document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1120' : '#f5f7fb')
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [theme])
   useEffect(() => { initTelemetry(); track('app_open') }, [])
 
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), 2600); return () => clearTimeout(t) }, [toast])
@@ -139,8 +157,9 @@ export function StoreProvider({ children }: PropsWithChildren) {
     const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password, stateRef.current.preferences.language)
     startSession({ token: res.token, email: res.email })
     setAccount({ verified: res.verified, admin: res.admin, mail: !res.verified })
+    void refreshAccount()
     setToast(mode === 'login' ? 'Signed in — syncing your data' : 'Account created — your data is backed up')
-  }, [startSession])
+  }, [startSession, refreshAccount])
 
   const adoptSession = useCallback((s: Session) => startSession(s), [startSession])
 
@@ -169,11 +188,14 @@ export function StoreProvider({ children }: PropsWithChildren) {
     setToast('Account and cloud data deleted')
   }, [endSession])
 
+  const showUpgrade = useCallback((reason?: string) => setUpgradeReason(reason ?? ''), [])
+  const isPro = !!session && !!account?.plan?.pro
+
   const value = useMemo<Store>(() => ({
     state, update, replace, toast, notify: setToast, session, signIn, signOut, deleteAccount,
-    syncStatus, syncError, syncNow: () => sync(), ai, account, refreshAccount, adoptSession,
-  }), [state, update, replace, toast, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai, account, refreshAccount, adoptSession])
+    syncStatus, syncError, syncNow: () => sync(), ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade,
+  }), [state, update, replace, toast, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade])
 
-  return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>
+  return <StoreContext.Provider value={value}>{children}{upgradeReason !== undefined && <UpgradeSheet reason={upgradeReason} onClose={() => setUpgradeReason(undefined)} />}</StoreContext.Provider>
 }
 

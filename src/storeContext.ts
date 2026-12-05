@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { AppState } from './types'
-import type { Session } from './lib/api'
+import type { BillingConfig, Plan, Session } from './lib/api'
 
 export type SyncStatus = 'local' | 'syncing' | 'synced' | 'offline' | 'error'
 
@@ -20,7 +20,12 @@ export type Store = {
   syncNow: () => Promise<void>
   ai: { enabled: boolean; vision: boolean }
   /** Account flags from the server (verification, admin, whether email is configured). */
-  account?: { verified: boolean; admin: boolean; mail: boolean }
+  account?: { verified: boolean; admin: boolean; mail: boolean; plan?: Plan }
+  /** Pro entitlement (false when signed out). */
+  isPro: boolean
+  billing?: BillingConfig
+  /** Open the upgrade prompt, e.g. after the free AI allowance runs out. */
+  showUpgrade: (reason?: string) => void
   refreshAccount: () => Promise<void>
   /** Sign in with a session obtained elsewhere (e.g. after a password reset). */
   adoptSession: (session: Session) => void

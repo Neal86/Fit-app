@@ -127,7 +127,14 @@ export type Preferences = {
   language: Language
   /** Import weight and steps from Apple Health / Health Connect (native apps). */
   healthSync: boolean
+  theme: Theme
+  /** Dismissed the getting-started checklist on Today. */
+  checklistDismissed?: boolean
+  /** Already shown the Pro offer after onboarding. */
+  proOfferSeen?: boolean
 }
+
+export type Theme = 'auto' | 'light' | 'dark'
 
 export type Language = 'auto' | 'en' | 'zh'
 

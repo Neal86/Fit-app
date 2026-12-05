@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, CloudUpload, Download, HeartPulse, LogOut, MailCheck, MailWarning, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
+import { BarChart3, CloudUpload, Download, HeartPulse, LogOut, MailCheck, MailWarning, RefreshCw, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { Modal, PageHeader, SectionTitle, Segmented, Toggle } from '../components/ui'
@@ -15,13 +15,13 @@ import { connectHealth, healthAvailable } from '../lib/health'
 import { track } from '../lib/telemetry'
 import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import { isNativeApp, scheduleReminders } from '../native'
-import type { ActivityLevel, Equipment, Goal, Language, Level, Profile } from '../types'
+import type { ActivityLevel, Equipment, Goal, Language, Level, Profile, Theme } from '../types'
 
 const TRAINING_KEYS: (keyof Profile)[] = ['goal', 'level', 'weeklyTarget', 'equipment', 'sessionMinutes']
 
 export default function ProfilePage() {
-  const { state, update, replace, session, syncStatus, syncError, syncNow, signOut, deleteAccount, notify, account } = useStore()
-  const { t, tc, lang } = useI18n()
+  const { state, update, replace, session, syncStatus, syncError, syncNow, signOut, deleteAccount, notify, account, isPro, billing } = useStore()
+  const { t, tc, lang, locale } = useI18n()
   const [form, setForm] = useState(state.profile)
   const [deleting, setDeleting] = useState(false)
   const [password, setPassword] = useState('')
@@ -110,6 +110,13 @@ export default function ProfilePage() {
     try { await api.resendVerification(session.token, lang); setResent(true) } catch (err) { notify(t((err as Error).message)) }
   }
 
+  const manage = async () => {
+    if (!session) return
+    try { window.location.href = (await api.portal(session.token)).url } catch (err) { notify(t((err as Error).message)) }
+  }
+  const plan = account?.plan
+  const fmtDate = (ms?: number) => (ms ? new Date(ms).toLocaleDateString(locale, { dateStyle: 'medium' }) : '')
+
   const doDelete = async () => {
     setDeleteError('')
     try { await deleteAccount(password); setDeleting(false); setPassword('') } catch (err) { setDeleteError(t((err as Error).message)) }
@@ -173,7 +180,21 @@ export default function ProfilePage() {
         </div>
 
         <div className="panel">
+          <SectionTitle title={t('Subscription')} subtitle={isPro ? 'FitFlow Pro' : t('Free plan')} />
+          {isPro ? <>
+            <p className="sub-line"><Sparkles size={16} />{plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
+            {plan?.canManage && <button className="secondary-button" onClick={() => void manage()}>{t('Manage subscription')}</button>}
+          </> : <>
+            <p className="muted">{plan?.aiLimit !== undefined ? t('{n} of {limit} free AI uses left this week.', { n: Math.max(0, plan.aiLimit - (plan.aiUsed ?? 0)), limit: plan.aiLimit }) : t('Free forever: logging, plans, barcode scanning and sync.')}</p>
+            <Link className="primary-button" to="/pro"><Sparkles size={16} />{billing?.enabled && plan?.trialAvailable !== false ? t('Try Pro free for {n} days', { n: billing.trialDays }) : t('See Pro plans')}</Link>
+            {plan?.status === 'past_due' && <p className="form-note warn">{t('Your last payment failed. Update your card to keep Pro.')}</p>}
+            {plan?.canManage && <button className="link-button" onClick={() => void manage()}>{t('Billing history')}</button>}
+          </>}
+        </div>
+
+        <div className="panel">
           <SectionTitle title={t('Preferences')} />
+          <div className="field pref-lang"><span>{t('Appearance')}</span><Segmented label={t('Appearance')} value={state.preferences.theme ?? 'auto'} onChange={(v: Theme) => setPref('theme', v)} options={[{ value: 'auto', label: t('Auto') }, { value: 'light', label: t('Light') }, { value: 'dark', label: t('Dark') }]} /></div>
           <div className="field pref-lang"><span>{t('Language')}</span><Segmented label={t('Language')} value={state.preferences.language} onChange={setLanguage} options={[{ value: 'auto', label: t('Auto') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]} /></div>
           <Toggle label={t('Reduce motion')} checked={state.preferences.reducedMotion} onChange={(v) => setPref('reducedMotion', v)} />
           <Toggle label={t('Sound when rest ends')} checked={state.preferences.soundEnabled} onChange={(v) => setPref('soundEnabled', v)} />

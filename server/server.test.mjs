@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extractJson } from './ai.mjs'
+import { createHmac } from 'node:crypto'
 
 const dataDir = mkdtempSync(join(tmpdir(), 'fitflow-test-'))
 let server, mockAi, base
@@ -30,7 +31,7 @@ before(async () => {
   }).listen(0)
   await new Promise((r) => mockAi.once('listening', r))
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./index.mjs', import.meta.url))], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', PRO_EMAILS: 'comp@example.com', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((resolve) => server.stdout.on('data', (d) => { serverOut += String(d); if (String(d).includes('listening')) resolve() }))
@@ -130,6 +131,49 @@ test('telemetry, admin stats and backups', async () => {
   assert.equal(dl.status, 200)
   assert.equal(Buffer.from(await dl.arrayBuffer()).subarray(0, 15).toString(), 'SQLite format 3')
 })
+
+const signed = (payload, secret = 'whsec_test', t = Math.floor(Date.now() / 1000)) => {
+  const raw = JSON.stringify(payload)
+  return { raw, sig: `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${raw}`).digest('hex')}` }
+}
+const webhook = ({ raw, sig }) => fetch(`${base}/api/stripe/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Stripe-Signature': sig }, body: raw })
+
+test('free AI quota, Pro via webhook, comp accounts', async () => {
+  const { body } = await call('/api/auth/register', { method: 'POST', body: { email: `q${Date.now()}@example.com`, password: 'password123' } })
+  const token = body.token
+  const me0 = await call('/api/me', { token })
+  assert.deepEqual([me0.body.plan.pro, me0.body.plan.aiLimit, me0.body.plan.aiUsed, me0.body.plan.trialAvailable], [false, 3, 0, true])
+  for (let i = 0; i < 3; i++) assert.equal((await call('/api/ai/food', { method: 'POST', token, body: { text: 'rice' } })).status, 200)
+  const blocked = await call('/api/ai/food', { method: 'POST', token, body: { text: 'rice' } })
+  assert.equal(blocked.status, 402)
+  assert.equal(blocked.body.code, 'ai_quota')
+
+  const cfg = await call('/api/billing/config')
+  assert.equal(cfg.body.enabled, false)
+  assert.equal(cfg.body.prices.yearly.amount, 5999)
+  assert.equal((await call('/api/billing/checkout', { method: 'POST', token, body: { plan: 'yearly' } })).status, 503)
+
+  // Webhook: bad signature rejected, valid subscription event grants Pro.
+  const end = Math.floor(Date.now() / 1000) + 7 * 86400
+  const sub = { id: 'evt_1', type: 'customer.subscription.created', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'trialing', trial_end: end, metadata: { user_id: me0.body.id }, cancel_at_period_end: false, items: { data: [{ current_period_end: end, price: { recurring: { interval: 'year' } } }] } } } }
+  assert.equal((await webhook({ raw: JSON.stringify(sub), sig: 't=1,v1=00' })).status, 400)
+  assert.equal((await webhook(signed(sub, 'wrong'))).status, 400)
+  assert.equal((await webhook(signed(sub))).status, 200)
+  const me1 = (await call('/api/me', { token })).body.plan
+  assert.deepEqual([me1.pro, me1.status, me1.plan, me1.trialAvailable, me1.aiLimit], [true, 'trialing', 'yearly', false, undefined])
+  assert.equal((await call('/api/ai/food', { method: 'POST', token, body: { text: 'rice' } })).status, 200, 'Pro has no weekly cap')
+
+  const cancel = structuredClone(sub)
+  cancel.type = 'customer.subscription.deleted'
+  cancel.data.object.status = 'canceled'
+  delete cancel.data.object.metadata
+  assert.equal((await webhook(signed(cancel))).status, 200, 'found by customer id')
+  assert.equal((await call('/api/me', { token })).body.plan.pro, false)
+
+  const comp = await call('/api/auth/register', { method: 'POST', body: { email: 'comp@example.com', password: 'password123' } })
+  assert.equal((await call('/api/me', { token: comp.body.token })).body.plan.status, 'comp')
+})
+
 
 test('security headers and API 404', async () => {
   const res = await call('/api/nope')

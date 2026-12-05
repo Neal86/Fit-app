@@ -1,0 +1,165 @@
+// Pro subscriptions via Stripe Checkout + webhooks, using the REST API directly (no SDK).
+import { createHmac, timingSafeEqual } from 'node:crypto'
+
+const API = 'https://api.stripe.com/v1'
+const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' } }
+export const TRIAL_DAYS = 7
+const PRO_STATUSES = new Set(['active', 'trialing', 'past_due'])
+
+export const billingConfigured = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY)
+const proEmails = () => new Set((process.env.PRO_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
+export const freeAiWeekly = () => Math.max(0, Number(process.env.FREE_AI_WEEKLY ?? 5))
+
+class BillingError extends Error { constructor(message, status = 502) { super(message); this.status = status; this.expose = true } }
+
+/** Flatten nested objects into Stripe's form encoding (a[b][c]=v). */
+function form(obj, prefix = '', out = new URLSearchParams()) {
+  for (const [k, v] of Object.entries(obj)) {
+    if (v === undefined || v === null) continue
+    const key = prefix ? `${prefix}[${k}]` : k
+    if (typeof v === 'object') form(v, key, out)
+    else out.append(key, String(v))
+  }
+  return out
+}
+
+async function stripe(method, path, body) {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' },
+    body: body ? form(body).toString() : undefined,
+    signal: AbortSignal.timeout(20000),
+  }).catch(() => { throw new BillingError('The payment service is not responding. Try again.') })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    console.error('[stripe]', method, path, res.status, data?.error?.message)
+    throw new BillingError('The payment service returned an error. Try again.')
+  }
+  return data
+}
+
+let priceCache
+/** Real prices from Stripe so the app always shows exactly what will be billed. */
+export async function prices() {
+  if (!billingConfigured()) return DEFAULT_PRICES
+  if (priceCache && priceCache.at > Date.now() - 3600_000) return priceCache.value
+  try {
+    const [m, y] = await Promise.all([stripe('GET', `/prices/${process.env.STRIPE_PRICE_MONTHLY}`), stripe('GET', `/prices/${process.env.STRIPE_PRICE_YEARLY}`)])
+    const value = { monthly: { amount: m.unit_amount, currency: m.currency }, yearly: { amount: y.unit_amount, currency: y.currency } }
+    priceCache = { at: Date.now(), value }
+    return value
+  } catch {
+    // Retry in 5 minutes; meanwhile show the last known (or default) prices.
+    const value = priceCache?.value ?? DEFAULT_PRICES
+    priceCache = { at: Date.now() - 55 * 60_000, value }
+    return value
+  }
+}
+
+export function entitlement(db, user, now = Date.now()) {
+  const row = db.prepare('SELECT email, pro_until, sub_status, sub_plan, cancel_at_period_end, trial_used, stripe_customer_id FROM users WHERE id = ?').get(user.id)
+  const comp = proEmails().has(row.email)
+  const pro = comp || (row.pro_until ?? 0) > now
+  const used = db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE user_id = ? AND ts > ?').get(user.id, now - 7 * 86400000).n
+  return {
+    pro,
+    status: comp ? 'comp' : row.sub_status || 'none',
+    plan: row.sub_plan || undefined,
+    renews: pro && !comp ? row.pro_until : undefined,
+    cancelAtPeriodEnd: !!row.cancel_at_period_end,
+    trialAvailable: !row.trial_used,
+    canManage: !!row.stripe_customer_id && billingConfigured(),
+    aiLimit: pro ? undefined : freeAiWeekly(),
+    aiUsed: pro ? undefined : used,
+  }
+}
+
+/** Charge one AI use against the free allowance. Throws 402 when it is used up. */
+export function useAi(db, user, now = Date.now()) {
+  const ent = entitlement(db, user, now)
+  if (!ent.pro && ent.aiUsed >= ent.aiLimit) {
+    const err = new BillingError("You've used your free AI requests for this week. Upgrade to Pro for unlimited AI.", 402)
+    err.code = 'ai_quota'
+    throw err
+  }
+  const { lastInsertRowid } = db.prepare('INSERT INTO ai_usage (user_id, ts) VALUES (?, ?)').run(user.id, now)
+  db.prepare('DELETE FROM ai_usage WHERE ts < ?').run(now - 8 * 86400000)
+  return () => db.prepare('DELETE FROM ai_usage WHERE rowid = ?').run(lastInsertRowid)
+}
+
+export async function createCheckout(db, user, plan, origin) {
+  if (!billingConfigured()) throw new BillingError('Subscriptions are not available yet.', 503)
+  if (plan !== 'monthly' && plan !== 'yearly') throw new BillingError('Unknown plan.', 400)
+  const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until FROM users WHERE id = ?').get(user.id)
+  if ((row.pro_until ?? 0) > Date.now()) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
+  const session = await stripe('POST', '/checkout/sessions', {
+    mode: 'subscription',
+    line_items: { 0: { price: plan === 'monthly' ? process.env.STRIPE_PRICE_MONTHLY : process.env.STRIPE_PRICE_YEARLY, quantity: 1 } },
+    ...(row.stripe_customer_id ? { customer: row.stripe_customer_id } : { customer_email: row.email }),
+    client_reference_id: user.id,
+    allow_promotion_codes: 'true',
+    subscription_data: { metadata: { user_id: user.id }, ...(plan === 'yearly' && !row.trial_used ? { trial_period_days: TRIAL_DAYS } : {}) },
+    metadata: { user_id: user.id },
+    success_url: `${origin}/pro?checkout=success`,
+    cancel_url: `${origin}/pro?checkout=cancel`,
+  })
+  return session.url
+}
+
+export async function createPortal(db, user, origin) {
+  const row = db.prepare('SELECT stripe_customer_id FROM users WHERE id = ?').get(user.id)
+  if (!billingConfigured() || !row?.stripe_customer_id) throw new BillingError('No subscription to manage.', 400)
+  const session = await stripe('POST', '/billing_portal/sessions', { customer: row.stripe_customer_id, return_url: `${origin}/profile` })
+  return session.url
+}
+
+/** Cancel immediately (used when an account is deleted). */
+export async function cancelSubscription(db, userId) {
+  const row = db.prepare('SELECT sub_id, sub_status FROM users WHERE id = ?').get(userId)
+  if (!billingConfigured() || !row?.sub_id || !PRO_STATUSES.has(row.sub_status)) return
+  await stripe('DELETE', `/subscriptions/${row.sub_id}`).catch((err) => console.error('[stripe] cancel on delete failed', err.message))
+}
+
+export function verifyWebhook(raw, header, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now()) {
+  if (!secret) throw new BillingError('Webhook secret not configured.', 503)
+  const parts = Object.fromEntries(String(header || '').split(',').map((p) => p.split('=')).filter((p) => p.length === 2).map(([k, v]) => [k.trim(), v]))
+  const signatures = String(header || '').split(',').filter((p) => p.startsWith('v1=')).map((p) => p.slice(3))
+  const t = Number(parts.t)
+  if (!t || !signatures.length || Math.abs(now / 1000 - t) > 300) throw new BillingError('Invalid signature.', 400)
+  const expected = createHmac('sha256', secret).update(`${t}.${raw}`).digest()
+  const ok = signatures.some((s) => { const b = Buffer.from(s, 'hex'); return b.length === expected.length && timingSafeEqual(b, expected) })
+  if (!ok) throw new BillingError('Invalid signature.', 400)
+  return JSON.parse(raw)
+}
+
+function applySubscription(db, userId, sub) {
+  const item = sub.items?.data?.[0]
+  const periodEnd = sub.current_period_end ?? item?.current_period_end ?? 0
+  const status = sub.status
+  const graceMs = status === 'past_due' ? 3 * 86400000 : 0
+  const proUntil = PRO_STATUSES.has(status) ? periodEnd * 1000 + graceMs : 0
+  const interval = item?.price?.recurring?.interval
+  db.prepare(`UPDATE users SET stripe_customer_id = COALESCE(?, stripe_customer_id), sub_id = ?, sub_status = ?, sub_plan = ?, pro_until = ?,
+    cancel_at_period_end = ?, trial_used = CASE WHEN ? THEN 1 ELSE trial_used END WHERE id = ?`).run(
+    typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null, sub.id, status,
+    interval === 'year' ? 'yearly' : interval === 'month' ? 'monthly' : null, proUntil,
+    sub.cancel_at_period_end ? 1 : 0, sub.trial_end ? 1 : 0, userId)
+}
+
+export async function handleEvent(db, event) {
+  const obj = event.data?.object ?? {}
+  const findUser = (id, customer) => (id && db.prepare('SELECT id FROM users WHERE id = ?').get(id)?.id) || (customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(customer)?.id)
+  if (event.type === 'checkout.session.completed' && obj.mode === 'subscription') {
+    const userId = findUser(obj.client_reference_id ?? obj.metadata?.user_id, obj.customer)
+    if (!userId) return
+    db.prepare('UPDATE users SET stripe_customer_id = ? WHERE id = ?').run(obj.customer, userId)
+    if (obj.subscription) applySubscription(db, userId, await stripe('GET', `/subscriptions/${obj.subscription}`))
+    return 'checkout'
+  }
+  if (event.type?.startsWith('customer.subscription.')) {
+    const userId = findUser(obj.metadata?.user_id, obj.customer)
+    if (!userId) return
+    applySubscription(db, userId, obj)
+    return event.type === 'customer.subscription.created' ? 'subscribed' : event.type === 'customer.subscription.deleted' ? 'churned' : undefined
+  }
+}

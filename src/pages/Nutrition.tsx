@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
-import { ChevronLeft, ChevronRight, Droplets, Info, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { ChevronLeft, ChevronRight, Copy, Droplets, Info, Plus, Trash2 } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { track } from '../lib/telemetry'
 import { MacroBar, PageHeader, Ring, SectionTitle } from '../components/ui'
-import { AddFood } from '../components/AddFood'
+import { AddFood, type AddTab } from '../components/AddFood'
 import { dailyTargets, sumFoods } from '../lib/nutrition'
 import { addDays, parseLocal, today } from '../lib/dates'
 import type { FoodEntry, Meal } from '../types'
@@ -21,6 +22,18 @@ export default function Nutrition() {
   const { t, locale } = useI18n()
   const [date, setDate] = useState(today())
   const [adding, setAdding] = useState<Meal>()
+  const [addTab, setAddTab] = useState<AddTab>('search')
+  const location = useLocation()
+  const navigate = useNavigate()
+  // Opened from the quick-add sheet: go straight to the chosen method.
+  useEffect(() => {
+    const want = (location.state as { add?: AddTab } | null)?.add
+    if (!want) return
+    const h = new Date().getHours()
+    setAddTab(want)
+    setAdding(h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack')
+    navigate('.', { replace: true, state: null })
+  }, [location.state, navigate])
   const [showMath, setShowMath] = useState(false)
   const targets = dailyTargets(state.profile)
   const entries = useMemo(() => state.foodLog.filter((f) => f.date === date), [state.foodLog, date])
@@ -81,6 +94,8 @@ export default function Nutrition() {
       {MEALS.map((m) => {
         const items = entries.filter((e) => e.meal === m.key)
         const sum = sumFoods(items)
+        const prevDay = addDays(date, -1)
+        const yesterday = items.length ? [] : state.foodLog.filter((f) => f.date === prevDay && f.meal === m.key)
         return (
           <div className="panel meal-card" key={m.key}>
             <SectionTitle title={t(m.label)} subtitle={items.length ? t('{kcal} kcal · P {p} · C {c} · F {f}', { kcal: sum.kcal, p: Math.round(sum.protein), c: Math.round(sum.carbs), f: Math.round(sum.fat) }) : t('Nothing logged')} action={<button className="secondary-button small" onClick={() => setAdding(m.key)}><Plus size={16} />{t('Add')}</button>} />
@@ -93,11 +108,14 @@ export default function Nutrition() {
                 </li>
               ))}
             </ul>}
+            {yesterday.length > 0 && <button className="copy-meal" onClick={() => addEntries(yesterday.map(({ name, grams, kcal, protein, carbs, fat, source }) => ({ name, grams, kcal, protein, carbs, fat, source })), m.key)}>
+              <Copy size={15} />{t('Copy from yesterday')} <small>{t('{n} items · {kcal} kcal', { n: yesterday.length, kcal: sumFoods(yesterday).kcal })}</small>
+            </button>}
           </div>
         )
       })}
 
-      {adding && <AddFood meal={adding} onClose={() => setAdding(undefined)} onAdd={addEntries} />}
+      {adding && <AddFood meal={adding} initialTab={addTab} onClose={() => { setAdding(undefined); setAddTab('search') }} onAdd={addEntries} />}
     </section>
   )
 }
