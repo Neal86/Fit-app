@@ -60,6 +60,11 @@ export function openDatabase(path) {
       ts INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS ai_usage_user ON ai_usage(user_id, ts);
+    CREATE TABLE IF NOT EXISTS barcode_cache (
+      code TEXT PRIMARY KEY,
+      data TEXT,
+      fetched_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS daily_events (
       day TEXT NOT NULL,
       name TEXT NOT NULL,

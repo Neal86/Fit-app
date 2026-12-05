@@ -533,3 +533,17 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 }
 .weight-goal-head small{white-space:nowrap}
 .weight-goal-head strong{white-space:nowrap}
+
+/* Barcode scanner */
+.scan-cta{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;border-radius:16px;padding:16px;margin-bottom:12px;background:linear-gradient(135deg,#101d31,#263d59);color:#fff;cursor:pointer}
+.scan-cta svg{color:#91efb8;flex:none}
+.scan-cta small{display:block;color:#b8c5d3;margin-top:2px}
+.scanner-wrap{position:relative;border-radius:16px;overflow:hidden;background:#000;margin-bottom:12px;aspect-ratio:4/3}
+.scanner-wrap .scanner{width:100%;height:100%;max-height:none;object-fit:cover;border-radius:0;margin:0;display:block}
+.scanner-guide{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.scanner-guide i{width:72%;height:34%;border:3px solid #55d98b;border-radius:14px;box-shadow:0 0 0 999px #0007}
+.scanner-guide i::after{content:"";position:absolute;left:16%;right:16%;top:50%;height:2px;background:#f87171;box-shadow:0 0 8px #f87171;animation:scanline 1.6s ease-in-out infinite alternate}
+@keyframes scanline{from{transform:translateY(-36px)}to{transform:translateY(36px)}}
+.scanner-hint{position:absolute;left:0;right:0;bottom:10px;margin:0;text-align:center;color:#fff;font-weight:700;font-size:13px;text-shadow:0 1px 4px #000}
+.scanner-close{position:absolute;top:10px;right:10px;width:34px;height:34px;border-radius:50%;border:0;background:#0009;color:#fff;display:grid;place-items:center;cursor:pointer}
+.modal-actions.start{justify-content:flex-start;margin-top:4px}

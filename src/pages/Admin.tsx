@@ -10,7 +10,7 @@ const EVENT_LABEL: Record<string, string> = {
   app_open: 'App opens', signup: 'Sign-ups', onboarding_complete: 'Onboarding completed', workout_complete: 'Workouts completed', food_logged: 'Food entries',
   weight_logged: 'Weigh-ins', plan_regenerated: 'Plans regenerated', health_connected: 'Health connected', ai_plan: 'AI plans', ai_food: 'AI food estimates',
   ai_photo: 'AI photo estimates', ai_coach: 'AI coach messages', paywall_view: 'Paywall views', checkout_monthly: 'Monthly checkouts started', checkout_yearly: 'Yearly checkouts started',
-  pro_checkout: 'Checkouts completed', pro_subscribed: 'New subscriptions', pro_churned: 'Cancellations', client_error: 'App errors', server_error: 'Server errors', lang_zh: 'Switched to Chinese', lang_en: 'Switched to English',
+  pro_checkout: 'Checkouts completed', barcode_hit: 'Barcode lookups found', barcode_miss: 'Barcode lookups not found', pro_subscribed: 'New subscriptions', pro_churned: 'Cancellations', client_error: 'App errors', server_error: 'Server errors', lang_zh: 'Switched to Chinese', lang_en: 'Switched to English',
 }
 
 export default function Admin() {

@@ -684,6 +684,21 @@ export const ZH: Record<string, string> = {
   "The payment service returned an error. Try again.": "支付服务出错，请重试。",
   "Invalid signature.": "签名无效。",
   "Webhook secret not configured.": "未配置 Webhook 密钥。",
+  // v4.2.1: barcode scanner
+  "Scan a barcode": "扫描条码",
+  "Point your camera at the barcode on the package": "把摄像头对准包装上的条码",
+  "Or type the barcode number": "或手动输入条码数字",
+  "Starting camera…": "正在打开摄像头…",
+  "Line up the barcode inside the frame": "把条码放进框内",
+  "Describe it instead": "改用文字描述",
+  "Enter from the label": "按营养标签输入",
+  "Scan another": "再扫一个",
+  "The scanner is being installed by Google Play. Try again in a moment.": "Google Play 正在安装扫码组件，请稍后再试。",
+  "The camera only works over a secure (https) connection. Type the barcode number instead.": "摄像头只能在 https 安全连接下使用，请手动输入条码数字。",
+  "Camera access was blocked. Allow it in your settings, or type the barcode number.": "摄像头权限被拒绝，请在设置里允许，或手动输入条码数字。",
+  "No camera found. Type the barcode number instead.": "没有找到摄像头，请手动输入条码数字。",
+  "Barcode lookups found": "条码查到",
+  "Barcode lookups not found": "条码未查到",
 }
 
 /** Plan content: template titles and descriptions, categories, workout kinds. */

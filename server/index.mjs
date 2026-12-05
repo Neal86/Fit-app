@@ -395,30 +395,45 @@ route('GET', /^\/api\/admin\/backup\/(fitflow-\d{4}-\d{2}-\d{2}\.db)$/, async (r
   createReadStream(join(DATA_DIR, 'backups', file.name)).pipe(res)
 })
 
-const barcodeCache = new Map()
-route('GET', /^\/api\/food\/barcode\/(\d{8,14})$/, async (req, res, match) => {
-  if (!barcodeLimit(clientIp(req))) throw new HttpError(429, 'Too many lookups. Try again later.')
-  const code = match[1]
-  const cached = barcodeCache.get(code)
-  if (cached && cached.expires > now()) return json(res, 200, { product: cached.product })
-  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_en,brands,serving_quantity,nutriments`, {
-    headers: { 'User-Agent': 'FitFlow/4.0 (fitness tracker)' }, signal: AbortSignal.timeout(10000),
+const BARCODE_TTL = 30 * 86400000
+const BARCODE_MISS_TTL = 86400000
+
+/** Open Food Facts lookup for one code. Returns the product, null if unknown, or throws if the service is down. */
+async function fetchProduct(code) {
+  const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_en,product_name_zh,brands,serving_quantity,nutriments`, {
+    headers: { 'User-Agent': 'FitFlow/4.2 (fitness tracker)' }, signal: AbortSignal.timeout(10000),
   }).catch(() => undefined)
-  if (!r) throw new HttpError(502, 'The food database is not responding. Try again or enter it manually.')
+  if (!r || r.status >= 500) throw new HttpError(502, 'The food database is not responding. Try again or enter it manually.')
   const body = await r.json().catch(() => ({}))
   const p = body?.product
   const n = p?.nutriments || {}
   const kcal = Number(n['energy-kcal_100g'] ?? (n['energy_100g'] ? n['energy_100g'] / 4.184 : NaN))
-  if (!p || !Number.isFinite(kcal)) throw new HttpError(404, 'Product not found or has no nutrition data. Enter it manually.')
-  const product = {
+  if (!p || !Number.isFinite(kcal)) return null
+  return {
     code,
-    name: String(p.product_name_en || p.product_name || 'Unnamed product').slice(0, 80),
+    name: String(p.product_name_en || p.product_name || p.product_name_zh || 'Unnamed product').slice(0, 80),
     brand: p.brands ? String(p.brands).split(',')[0].trim().slice(0, 40) : undefined,
     servingGrams: Number(p.serving_quantity) > 0 && Number(p.serving_quantity) < 2000 ? Math.round(Number(p.serving_quantity)) : undefined,
     per100: { kcal: Math.round(kcal), protein: r1(n.proteins_100g), carbs: r1(n.carbohydrates_100g), fat: r1(n.fat_100g) },
   }
-  barcodeCache.set(code, { product, expires: now() + 86400000 })
-  if (barcodeCache.size > 5000) barcodeCache.delete(barcodeCache.keys().next().value)
+}
+
+route('GET', /^\/api\/food\/barcode\/(\d{8,14})$/, async (req, res, match) => {
+  const code = match[1]
+  const cached = db.prepare('SELECT data, fetched_at FROM barcode_cache WHERE code = ?').get(code)
+  if (cached && cached.fetched_at > now() - (cached.data ? BARCODE_TTL : BARCODE_MISS_TTL)) {
+    if (!cached.data) throw new HttpError(404, 'Product not found or has no nutrition data. Enter it manually.')
+    return json(res, 200, { product: JSON.parse(cached.data) })
+  }
+  if (!barcodeLimit(clientIp(req))) throw new HttpError(429, 'Too many lookups. Try again later.')
+  // UPC-A (12 digits) is stored as EAN-13 with a leading zero, and the reverse.
+  const variants = [code, code.length === 12 ? `0${code}` : code.length === 13 && code.startsWith('0') ? code.slice(1) : undefined].filter(Boolean)
+  let product = null
+  for (const v of variants) { product = await fetchProduct(v); if (product) break }
+  if (product) product.code = code
+  db.prepare('INSERT INTO barcode_cache (code, data, fetched_at) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at').run(code, product ? JSON.stringify(product) : null, now())
+  countEvent(product ? 'barcode_hit' : 'barcode_miss')
+  if (!product) throw new HttpError(404, 'Product not found or has no nutrition data. Enter it manually.')
   json(res, 200, { product })
 })
 const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10

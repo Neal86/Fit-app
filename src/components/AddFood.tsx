@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, RefreshCw, ScanBarcode, Search, Sparkles } from 'lucide-react'
+import { Camera, RefreshCw, ScanBarcode, Search, Sparkles, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { AiQuota } from './AiQuota'
@@ -7,7 +7,9 @@ import { isQuotaError } from '../lib/pro'
 import { Modal, Segmented } from './ui'
 import { searchFoods } from '../lib/foods'
 import { macroKcal, round1, scaleFood } from '../lib/nutrition'
-import { api, type AiFoodItem, type BarcodeProduct } from '../lib/api'
+import { api, type AiFoodItem, type ApiError, type BarcodeProduct } from '../lib/api'
+import { canScan, nativeScanAvailable, scanNative, startWebScan } from '../lib/barcode'
+import { nativeSuccessFeedback } from '../native'
 import type { CustomFood, FoodEntry, Meal } from '../types'
 
 type NewItem = Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>
@@ -36,7 +38,7 @@ export function AddFood({ meal, onClose, onAdd, initialTab = 'search' }: { meal:
       {tab === 'search' && <SearchTab custom={state.customFoods} recent={state.foodLog} onAdd={add} />}
       {tab === 'ai' && (aiReady ? <AiTab token={session!.token} onAdd={add} /> : <AiNotice signedIn={!!session} />)}
       {tab === 'photo' && (aiReady && ai.vision ? <PhotoTab token={session!.token} onAdd={add} /> : <AiNotice signedIn={!!session} vision />)}
-      {tab === 'barcode' && <BarcodeTab onAdd={add} />}
+      {tab === 'barcode' && <BarcodeTab onAdd={add} autoStart={initialTab === 'barcode'} onSwitch={setTab} />}
       {tab === 'manual' && <ManualTab onAdd={add} />}
     </Modal>
   )
@@ -181,67 +183,101 @@ function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => vo
   )
 }
 
-type Detector = { detect: (src: CanvasImageSource) => Promise<{ rawValue: string }[]> }
-const hasDetector = () => typeof window !== 'undefined' && 'BarcodeDetector' in window
-
-function BarcodeTab({ onAdd }: { onAdd: (i: NewItem[]) => void }) {
+function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => void; autoStart?: boolean; onSwitch: (tab: Tab) => void }) {
   const { t } = useI18n()
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [notFound, setNotFound] = useState(false)
   const [product, setProduct] = useState<BarcodeProduct>()
   const [grams, setGrams] = useState(100)
   const [scanning, setScanning] = useState(false)
+  const [starting, setStarting] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const stopRef = useRef<() => void>(undefined)
+  const native = nativeScanAvailable()
 
   const lookup = async (value = code) => {
     const clean = value.replace(/\D/g, '')
     if (clean.length < 8) { setError(t('Enter the 8–14 digit number under the barcode.')); return }
-    setBusy(true); setError(''); setProduct(undefined)
+    setBusy(true); setError(''); setNotFound(false); setProduct(undefined)
     try { const res = await api.barcode(clean); setProduct(res.product); setGrams(res.product.servingGrams ?? 100) }
-    catch (err) { setError(t((err as Error).message)) } finally { setBusy(false) }
+    catch (err) { setNotFound((err as ApiError).status === 404); setError(t((err as Error).message)) } finally { setBusy(false) }
   }
 
+  const onCode = (value: string) => {
+    void nativeSuccessFeedback()
+    setScanning(false)
+    setCode(value)
+    void lookup(value)
+  }
+
+  const start = async () => {
+    setError(''); setNotFound(false); setProduct(undefined)
+    if (native) {
+      try { const value = await scanNative(); if (value) onCode(value) } catch (err) { setError(t((err as Error).message)) }
+      return
+    }
+    setScanning(true)
+  }
+
+  // Web scanning runs while the video element is on screen.
   useEffect(() => {
-    if (!scanning) return
-    let stream: MediaStream | undefined
-    let stop = false
-    const Ctor = (window as unknown as { BarcodeDetector: new (o: { formats: string[] }) => Detector }).BarcodeDetector
-    const detector = new Ctor({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] })
-    ;(async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } })
-        if (!videoRef.current) return
-        videoRef.current.srcObject = stream
-        await videoRef.current.play()
-        while (!stop) {
-          const found = await detector.detect(videoRef.current).catch(() => [])
-          if (found[0]?.rawValue) { setCode(found[0].rawValue); setScanning(false); void lookup(found[0].rawValue); break }
-          await new Promise((r) => setTimeout(r, 250))
-        }
-      } catch { setError(t('Camera unavailable. Type the barcode number instead.')); setScanning(false) }
-    })()
-    return () => { stop = true; stream?.getTracks().forEach((t) => t.stop()) }
+    if (!scanning || !videoRef.current) return
+    let cancelled = false
+    setStarting(true)
+    startWebScan(videoRef.current, onCode)
+      .then((stop) => { if (cancelled) stop(); else stopRef.current = stop })
+      .catch((err: Error) => { setError(t(err.message)); setScanning(false) })
+      .finally(() => setStarting(false))
+    return () => { cancelled = true; stopRef.current?.(); stopRef.current = undefined }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scanning])
+
+  // Opened from "Scan barcode" in quick add: go straight to the camera.
+  const autoStarted = useRef(false)
+  useEffect(() => {
+    if (autoStart && !autoStarted.current && canScan()) { autoStarted.current = true; void start() }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart])
 
   const portion = product ? scaleFood(product.per100, grams) : undefined
   return (
     <div>
-      {scanning && <video ref={videoRef} className="scanner" muted playsInline />}
+      {scanning && (
+        <div className="scanner-wrap">
+          <video ref={videoRef} className="scanner" muted playsInline autoPlay />
+          <div className="scanner-guide" aria-hidden="true"><i /></div>
+          <p className="scanner-hint">{starting ? t('Starting camera…') : t('Line up the barcode inside the frame')}</p>
+          <button type="button" className="scanner-close" onClick={() => setScanning(false)} aria-label={t('Stop')}><X size={18} /></button>
+        </div>
+      )}
+      {!scanning && canScan() && !product && (
+        <button type="button" className="scan-cta" onClick={() => void start()} disabled={busy}>
+          <ScanBarcode size={26} /><span><strong>{t('Scan a barcode')}</strong><small>{t('Point your camera at the barcode on the package')}</small></span>
+        </button>
+      )}
       <form className="barcode-form" onSubmit={(e) => { e.preventDefault(); void lookup() }}>
-        <input inputMode="numeric" aria-label={t('Barcode number')} placeholder={t('Barcode number')} value={code} onChange={(e) => setCode(e.target.value)} />
+        <input inputMode="numeric" aria-label={t('Barcode number')} placeholder={t('Or type the barcode number')} value={code} onChange={(e) => setCode(e.target.value)} />
         <button className="primary-button" disabled={busy}>{busy ? t('Looking up…') : t('Look up')}</button>
-        {hasDetector() && <button type="button" className="secondary-button" onClick={() => setScanning(!scanning)}><ScanBarcode size={16} />{scanning ? t('Stop') : t('Scan')}</button>}
       </form>
       {error && <p className="form-note warn" role="alert">{error}</p>}
+      {notFound && (
+        <div className="modal-actions start">
+          <button className="secondary-button small" onClick={() => onSwitch('ai')}><Sparkles size={15} />{t('Describe it instead')}</button>
+          <button className="secondary-button small" onClick={() => onSwitch('manual')}>{t('Enter from the label')}</button>
+        </div>
+      )}
       {product && portion && (
         <div className="food-detail">
           <h3>{product.name}{product.brand ? <small> · {product.brand}</small> : null}</h3>
           <p className="muted">{t('Per 100 g:')} {product.per100.kcal} kcal · P {product.per100.protein} · C {product.per100.carbs} · F {product.per100.fat}</p>
           <label className="inline-field">{t('Amount (g)')}<input type="number" min={1} value={grams} onChange={(e) => setGrams(Number(e.target.value))} /></label>
           <p><strong>{portion.kcal} kcal</strong> · P {portion.protein} g · C {portion.carbs} g · F {portion.fat} g</p>
-          <div className="modal-actions"><button className="primary-button" disabled={!(grams > 0)} onClick={() => onAdd([{ name: product.name, grams, ...portion, source: 'barcode' }])}>{t('Add')}</button></div>
+          <div className="modal-actions">
+            <button className="secondary-button" onClick={() => { setProduct(undefined); setCode(''); void start() }}><ScanBarcode size={16} />{t('Scan another')}</button>
+            <button className="primary-button" disabled={!(grams > 0)} onClick={() => onAdd([{ name: product.name, grams, ...portion, source: 'barcode' }])}>{t('Add')}</button>
+          </div>
         </div>
       )}
       <p className="form-note">{t('Product data from Open Food Facts (open database, may contain errors).')}</p>
