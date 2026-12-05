@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BarChart3, CloudUpload, Download, HeartPulse, LogOut, MailCheck, MailWarning, RefreshCw, RotateCcw, Sparkles, Trash2, Upload } from 'lucide-react'
+import { BarChart3, CloudUpload, Download, EyeOff, FileSpreadsheet, HeartPulse, LogOut, MailCheck, MailWarning, RefreshCw, RotateCcw, Sparkles, Trash2, Upload, UserPlus, X } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { Modal, PageHeader, SectionTitle, Segmented, Toggle } from '../components/ui'
@@ -10,6 +10,7 @@ import { mergeStates, migrate } from '../lib/storage'
 import { generatePlan } from '../lib/training'
 import { ACTIVITY_LABEL, dailyTargets } from '../lib/nutrition'
 import { today } from '../lib/dates'
+import { toCsv } from '../lib/csv'
 import { api } from '../lib/api'
 import { connectHealth, healthAvailable } from '../lib/health'
 import { track } from '../lib/telemetry'
@@ -20,7 +21,7 @@ import type { ActivityLevel, Equipment, Goal, Language, Level, Profile, Theme } 
 const TRAINING_KEYS: (keyof Profile)[] = ['goal', 'level', 'weeklyTarget', 'equipment', 'sessionMinutes']
 
 export default function ProfilePage() {
-  const { state, update, replace, session, syncStatus, syncError, syncNow, signOut, deleteAccount, notify, account, isPro, billing } = useStore()
+  const { state, update, replace, session, syncStatus, syncError, syncNow, signOut, deleteAccount, notify, account, isPro, billing, refreshAccount } = useStore()
   const { t, tc, lang, locale } = useI18n()
   const [form, setForm] = useState(state.profile)
   const [deleting, setDeleting] = useState(false)
@@ -53,13 +54,33 @@ export default function ProfilePage() {
     }), regenerate ? t('Profile saved and plan rebuilt') : t('Profile saved'))
   }
 
-  const exportData = () => {
-    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' })
+  const download = (content: string, name: string, type: string) => {
+    const blob = new Blob([content], { type })
     const a = document.createElement('a')
     a.href = URL.createObjectURL(blob)
-    a.download = `fitflow-backup-${today()}.json`
+    a.download = name
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+  const exportData = () => download(JSON.stringify(state, null, 2), `fitflow-backup-${today()}.json`, 'application/json')
+  const exportCsv = (kind: 'food' | 'workouts' | 'weight') => {
+    // BOM so Excel opens UTF-8 (Chinese food names) correctly.
+    download('\ufeff' + toCsv(state, kind), `fitflow-${kind}-${today()}.csv`, 'text/csv;charset=utf-8')
+    track('csv_export')
+  }
+
+  const [familyEmail, setFamilyEmail] = useState('')
+  const [familyBusy, setFamilyBusy] = useState(false)
+  const addMember = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!session || !familyEmail.trim()) return
+    setFamilyBusy(true)
+    try { await api.familyAdd(session.token, familyEmail.trim(), lang); setFamilyEmail(''); notify(t('Added. They get Pro when they sign in with that email.')); await refreshAccount() }
+    catch (err) { notify(t((err as Error).message)) } finally { setFamilyBusy(false) }
+  }
+  const removeMember = async (email: string) => {
+    if (!session || !confirm(t('Remove {email} from your family plan?', { email }))) return
+    try { await api.familyRemove(session.token, email); await refreshAccount() } catch (err) { notify(t((err as Error).message)) }
   }
 
   const importData = async (file?: File) => {
@@ -140,6 +161,8 @@ export default function ProfilePage() {
           <label>{t('Experience')}<select value={form.level} onChange={(e) => set('level', e.target.value as Level)}>{(['Beginner', 'Intermediate', 'Advanced'] as const).map((l) => <option key={l} value={l}>{t(l)}</option>)}</select></label>
           <label>{t('Equipment')}<select value={form.equipment} onChange={(e) => set('equipment', e.target.value as Equipment)}><option value="gym">{t('Full gym')}</option><option value="dumbbells">{t('Dumbbells at home')}</option><option value="bodyweight">{t('No equipment')}</option></select></label>
           <label>{t('Sessions per week')}<input type="number" min={1} max={7} value={form.weeklyTarget} onChange={(e) => set('weeklyTarget', Math.max(1, Math.min(7, Number(e.target.value))))} /></label>
+          <label className="check-label span-2"><input type="checkbox" checked={form.cycleCalories !== false} onChange={(e) => set('cycleCalories', e.target.checked)} /> <span>{t('Eat more on training days, less on rest days')}<small>{t('Same weekly total. Extra carbs fuel your sessions.')}</small></span></label>
+          <label className="check-label span-2"><input type="checkbox" checked={!!form.glp1} onChange={(e) => set('glp1', e.target.checked || undefined)} /> <span>{t('I take a GLP-1 medication (e.g. semaglutide, tirzepatide)')}<small>{t('Protein-first targets and coaching to protect muscle. FitFlow never gives dosing advice.')}</small></span></label>
           <label>{t('Minutes per session')}<select value={form.sessionMinutes} onChange={(e) => set('sessionMinutes', Number(e.target.value))}>{[20, 30, 45, 60, 75, 90].map((m) => <option key={m} value={m}>{t('{n} min', { n: m })}</option>)}</select></label>
           <button className="primary-button wide" type="submit">{t('Save profile')}</button>
         </form>
@@ -182,8 +205,16 @@ export default function ProfilePage() {
         <div className="panel">
           <SectionTitle title={t('Subscription')} subtitle={isPro ? 'FitFlow Pro' : t('Free plan')} />
           {isPro ? <>
-            <p className="sub-line"><Sparkles size={16} />{plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
+            <p className="sub-line"><Sparkles size={16} />{plan?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: plan.familyOwner ?? '' }) : plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
             {plan?.canManage && <button className="secondary-button" onClick={() => void manage()}>{t('Manage subscription')}</button>}
+            {plan?.family && <div className="family-box">
+              <strong>{t('Family plan · {n} of {max} spots used', { n: plan.family.members.length, max: plan.family.max })}</strong>
+              <ul>{plan.family.members.map((m) => <li key={m}><span>{m}</span><button className="icon-button" aria-label={t('Remove {email}', { email: m })} onClick={() => void removeMember(m)}><X size={14} /></button></li>)}</ul>
+              {plan.family.members.length < plan.family.max && <form className="family-add" onSubmit={(e) => void addMember(e)}>
+                <input type="email" required placeholder={t('Their email address')} value={familyEmail} onChange={(e) => setFamilyEmail(e.target.value)} />
+                <button className="secondary-button small" disabled={familyBusy}><UserPlus size={15} />{t('Add')}</button>
+              </form>}
+            </div>}
           </> : <>
             <p className="muted">{plan?.aiLimit !== undefined ? t('{n} of {limit} free AI uses left this week.', { n: Math.max(0, plan.aiLimit - (plan.aiUsed ?? 0)), limit: plan.aiLimit }) : t('Free forever: logging, plans, barcode scanning and sync.')}</p>
             <Link className="primary-button" to="/pro"><Sparkles size={16} />{billing?.enabled && plan?.trialAvailable !== false ? t('Try Pro free for {n} days', { n: billing.trialDays }) : t('See Pro plans')}</Link>
@@ -221,6 +252,13 @@ export default function ProfilePage() {
             <input ref={fileRef} hidden type="file" accept="application/json,.json" onChange={(e) => void importData(e.target.files?.[0])} />
             <button className="secondary-button danger" onClick={reset}><RotateCcw size={16} />{t('Reset app')}</button>
           </div>
+          <div className="data-actions csv">
+            <span><FileSpreadsheet size={15} />{t('Spreadsheet (CSV):')}</span>
+            <button className="link-button" onClick={() => exportCsv('food')}>{t('Food log')}</button>
+            <button className="link-button" onClick={() => exportCsv('workouts')}>{t('Workouts')}</button>
+            <button className="link-button" onClick={() => exportCsv('weight')}>{t('Weight')}</button>
+          </div>
+          <p className="form-note privacy-promise"><EyeOff size={14} /> {t('No ads, no data selling, no trackers. Your logs are used only to coach you. Export or delete everything at any time.')}</p>
           {!session && <p className="form-note"><CloudUpload size={14} /> {t('Without an account, data lives only in this browser or app. Export backups regularly.')}</p>}
         </div>
       </div>

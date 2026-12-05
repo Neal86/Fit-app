@@ -18,6 +18,7 @@ const ProfilePage = lazy(() => import('./pages/Profile'))
 const Admin = lazy(() => import('./pages/Admin'))
 const AccountLink = lazy(() => import('./pages/AccountLink'))
 const Pro = lazy(() => import('./pages/Pro'))
+const Review = lazy(() => import('./pages/Review'))
 
 const sideNav = [
   { to: '/', label: 'Today', icon: Home },
@@ -60,6 +61,7 @@ export default function App() {
             <Route path="/coach" element={<Coach />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/pro" element={<Pro />} />
+            <Route path="/review" element={<Review />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

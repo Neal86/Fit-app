@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useStore, uid } from '../storeContext'
-import { readHealth } from './health'
+import { connectHealth, readHealth } from './health'
 
 /** Import weight and steps from the health app on launch and when the app returns to the foreground. */
 export function useHealthSync() {
@@ -14,8 +14,10 @@ export function useHealthSync() {
       if (running.current) return
       running.current = true
       try {
+        // v4.3 also reads sleep and heart data: ask once for the new permissions.
+        if (localStorage.getItem('fitflow-health-scope') !== '2') { await connectHealth().catch(() => false); localStorage.setItem('fitflow-health-scope', '2') }
         const data = await readHealth(30)
-        if (!data.weights.length && !data.steps.length) return
+        if (!data.weights.length && !data.steps.length && !data.daily.length) return
         update((s) => {
           const manual = new Set(s.weightHistory.filter((w) => w.source !== 'health').map((w) => w.date))
           const existing = new Map(s.weightHistory.filter((w) => w.source === 'health').map((w) => [w.date, w]))
@@ -34,6 +36,7 @@ export function useHealthSync() {
             weightHistory,
             profile: changed && latest ? { ...s.profile, weightKg: latest.weightKg } : s.profile,
             healthSteps: data.steps,
+            healthDaily: data.daily,
           }
         })
       } catch { /* permission revoked or unavailable */ } finally { running.current = false }

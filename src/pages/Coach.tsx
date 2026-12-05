@@ -1,6 +1,8 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { renderText } from '../components/RichText'
 import { Link } from 'react-router-dom'
-import { Bot, Lightbulb, Lock, RefreshCw, Send, Sparkles, Trash2, Zap } from 'lucide-react'
+import { Bot, CalendarCheck, Lightbulb, Lock, RefreshCw, Send, Sparkles, Trash2, Zap } from 'lucide-react'
+import { InsightList, ReadinessCard } from '../components/CoachCards'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { AiQuota } from '../components/AiQuota'
@@ -17,23 +19,6 @@ const PROMPTS = [
   "I've missed a few workouts. How do I get back on track?",
   'My progress has stalled. What should I change?',
 ]
-
-/** Minimal, safe markdown: paragraphs, bullet lists and **bold**. */
-function renderText(text: string) {
-  const inline = (line: string) => line.split(/(\*\*[^*]+\*\*)/g).map((part, i) => (part.startsWith('**') && part.endsWith('**') ? <strong key={i}>{part.slice(2, -2)}</strong> : <Fragment key={i}>{part}</Fragment>))
-  const blocks: ReactNode[] = []
-  let list: string[] = []
-  const flush = () => { if (list.length) { blocks.push(<ul key={blocks.length}>{list.map((l, i) => <li key={i}>{inline(l)}</li>)}</ul>); list = [] } }
-  for (const raw of text.split('\n')) {
-    const line = raw.trim()
-    const bullet = /^([-*•]|\d+\.)\s+(.*)/.exec(line)
-    if (bullet) { list.push(bullet[2]); continue }
-    flush()
-    if (line) blocks.push(<p key={blocks.length}>{inline(line.replace(/^#+\s*/, ''))}</p>)
-  }
-  flush()
-  return blocks
-}
 
 export default function Coach() {
   const { state, update, session, ai, account, isPro, showUpgrade, refreshAccount } = useStore()
@@ -74,6 +59,10 @@ export default function Coach() {
   return (
     <section className="coach-page">
       <PageHeader eyebrow={t('AI coach')} title={t('Your coach')} subtitle={t('Weekly check-ins, nutrition help and plan adjustments, based on your own data.')} />
+
+      <InsightList limit={6} />
+      <ReadinessCard />
+      <Link to="/review" className="review-link panel"><CalendarCheck size={20} /><span><strong>{t('Weekly review')}</strong><small>{t('Training, food and weight together, and what to change next.')}</small></span><b>›</b></Link>
 
       <div className="panel">
         <SectionTitle title={t('Weekly check-in')} subtitle={t('Week of {date} · {done}/{target} sessions · food logged {n} days', { date: shortDate(report.weekStart), done: report.sessions, target: report.target, n: report.daysLogged })} />

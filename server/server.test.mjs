@@ -31,7 +31,7 @@ before(async () => {
   }).listen(0)
   await new Promise((r) => mockAi.once('listening', r))
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./index.mjs', import.meta.url))], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', PRO_EMAILS: 'comp@example.com', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', STRIPE_PRICE_FAMILY: 'price_family', PRO_EMAILS: 'comp@example.com', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((resolve) => server.stdout.on('data', (d) => { serverOut += String(d); if (String(d).includes('listening')) resolve() }))
@@ -174,6 +174,38 @@ test('free AI quota, Pro via webhook, comp accounts', async () => {
   assert.equal((await call('/api/me', { token: comp.body.token })).body.plan.status, 'comp')
 })
 
+test('family plan shares Pro by email', async () => {
+  const stamp = Date.now()
+  const owner = (await call('/api/auth/register', { method: 'POST', body: { email: `owner${stamp}@example.com`, password: 'password123' } })).body
+  const ownerMe = (await call('/api/me', { token: owner.token })).body
+  const memberEmail = `kid${stamp}@example.com`
+  assert.equal((await call('/api/family', { method: 'POST', token: owner.token, body: { email: memberEmail } })).status, 403, 'needs a family plan')
+  const end = Math.floor(Date.now() / 1000) + 365 * 86400
+  const sub = { id: 'evt_f', type: 'customer.subscription.created', data: { object: { id: 'sub_f', customer: 'cus_f', status: 'active', metadata: { user_id: ownerMe.id }, cancel_at_period_end: false, items: { data: [{ current_period_end: end, price: { id: 'price_family', recurring: { interval: 'year' } } }] } } } }
+  assert.equal((await webhook(signed(sub))).status, 200)
+  const plan = (await call('/api/me', { token: owner.token })).body.plan
+  assert.deepEqual([plan.pro, plan.plan, plan.family.members, plan.family.max], [true, 'family', [], 5])
+  assert.equal((await call('/api/family', { method: 'POST', token: owner.token, body: { email: 'nope' } })).status, 400)
+  const added = await call('/api/family', { method: 'POST', token: owner.token, body: { email: memberEmail.toUpperCase() } })
+  assert.deepEqual(added.body.members, [memberEmail])
+  const member = (await call('/api/auth/register', { method: 'POST', body: { email: memberEmail, password: 'password123' } })).body
+  const mp = (await call('/api/me', { token: member.token })).body.plan
+  assert.deepEqual([mp.pro, mp.status, mp.familyOwner, mp.aiLimit], [true, 'family', `owner${stamp}@example.com`, undefined])
+  assert.equal((await call('/api/family', { method: 'POST', token: member.token, body: { email: 'x@example.com' } })).status, 403, 'members cannot add people')
+  assert.deepEqual((await call(`/api/family/${encodeURIComponent(memberEmail)}`, { method: 'DELETE', token: owner.token })).body.members, [])
+  assert.equal((await call('/api/me', { token: member.token })).body.plan.pro, false)
+})
+
+test('community barcode labels', async () => {
+  const { body } = await call('/api/auth/register', { method: 'POST', body: { email: `bc${Date.now()}@example.com`, password: 'password123' } })
+  const label = { name: 'Shin Ramyun', brand: 'Nongshim', servingGrams: 120, per100: { kcal: 433, protein: 8.3, carbs: 65, fat: 15.8 } }
+  assert.equal((await call('/api/food/barcode/8801043014809', { method: 'POST', body: label })).status, 401)
+  assert.equal((await call('/api/food/barcode/8801043014809', { method: 'POST', token: body.token, body: { ...label, per100: { kcal: 900, protein: 1, carbs: 1, fat: 1 } } })).status, 400, 'macros must match calories')
+  const ok = await call('/api/food/barcode/8801043014809', { method: 'POST', token: body.token, body: label })
+  assert.equal(ok.status, 200)
+  assert.equal(ok.body.product.community, true)
+  assert.equal(ok.body.product.per100.kcal, 433)
+})
 
 test('security headers and API 404', async () => {
   const res = await call('/api/nope')

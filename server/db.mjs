@@ -65,6 +65,22 @@ export function openDatabase(path) {
       data TEXT,
       fetched_at INTEGER NOT NULL
     );
+    -- Nutrition labels typed in by users for barcodes Open Food Facts does not know.
+    CREATE TABLE IF NOT EXISTS barcode_contrib (
+      code TEXT NOT NULL,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      data TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (code, user_id)
+    );
+    -- Family plan: emails the owner shares Pro with.
+    CREATE TABLE IF NOT EXISTS family_members (
+      owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      email TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (owner_id, email)
+    );
+    CREATE INDEX IF NOT EXISTS family_email ON family_members(email);
     CREATE TABLE IF NOT EXISTS daily_events (
       day TEXT NOT NULL,
       name TEXT NOT NULL,

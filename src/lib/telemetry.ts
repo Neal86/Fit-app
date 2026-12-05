@@ -4,9 +4,9 @@ import { API_BASE } from './api'
  * Anonymous product counters and crash reports. No personal data: event names only,
  * and error reports without query strings or app state.
  */
-export type EventName = 'paywall_view' | 'app_open' | 'onboarding_complete' | 'workout_complete' | 'food_logged' | 'weight_logged' | 'plan_regenerated' | 'health_connected' | 'lang_zh' | 'lang_en'
+export type EventName = 'paywall_view' | 'app_open' | 'onboarding_complete' | 'workout_complete' | 'food_logged' | 'weight_logged' | 'plan_regenerated' | 'health_connected' | 'lang_zh' | 'lang_en' | 'review_open' | 'insight_action' | 'checkin' | 'light_session' | 'meal_saved' | 'voice_used' | 'csv_export'
 
-const VERSION = '4.2.0'
+const VERSION = '4.3.0'
 let queue: EventName[] = []
 let timer: number | undefined
 let started = false

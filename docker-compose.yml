@@ -29,6 +29,7 @@ services:
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_PRICE_MONTHLY=${STRIPE_PRICE_MONTHLY:-}
       - STRIPE_PRICE_YEARLY=${STRIPE_PRICE_YEARLY:-}
+      - STRIPE_PRICE_FAMILY=${STRIPE_PRICE_FAMILY:-}
       # Free AI requests per user per week, and emails that get Pro for free
       - FREE_AI_WEEKLY=${FREE_AI_WEEKLY:-5}
       - PRO_EMAILS=${PRO_EMAILS:-}

@@ -1,7 +1,7 @@
 import type { AppState } from '../types'
 
 /** Record collections synced one item at a time. */
-export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat'] as const
+export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins'] as const
 export type Collection = (typeof COLLECTIONS)[number]
 type Item = { id: string }
 

@@ -23,7 +23,7 @@ Account data: your email address, whether it is verified, and a salted, hashed p
 - **AI features:** when you use the AI coach, AI plan builder or AI food estimates, the request is sent through our server to a third-party AI provider. For coaching and plans this includes a summary of your profile (goal, sex, age, height, weight, targets), training plan, this week's totals and your message. For food estimates it includes your description or the meal photo. Photos are not stored by FitFlow. The AI provider processes the request under its own terms; we do not use your data to train models.
 - **Payments:** if you subscribe to Pro, Stripe processes your payment. We receive your subscription status and a customer reference, never your card number.
 - **Barcode lookup:** the barcode number (only) is sent to Open Food Facts.
-- **Apple Health / Health Connect (optional):** if you turn it on, FitFlow reads your weight and daily step count from the last 30 days on your device. Imported weights are stored like weights you enter yourself; step counts stay on the device. FitFlow never writes to your health app and never uses health data for advertising.
+- **Apple Health / Health Connect (optional):** if you turn it on, FitFlow reads your weight and daily step count from the last 30 days, and sleep, resting heart rate and heart-rate variability from the last 21 days, on your device. Imported weights are stored like weights you enter yourself; steps, sleep and heart data stay on the device and are only used to work out your daily readiness. FitFlow never writes to your health app and never uses health data for advertising.
 - **Diagnostics:** the app sends anonymous usage counts (for example "a workout was completed") and crash reports (error message, code location, app version, page path without parameters). These contain no account, profile, food or health data.
 - **Backups:** the server keeps daily database snapshots for 14 days to recover from failures. Deleted accounts disappear from snapshots as they age out.
 
@@ -35,7 +35,10 @@ We do not sell or rent personal data, show ads, or share data with advertisers.
 - Notifications: only if you turn on workout reminders (native apps)
 - Network state and haptics: for connectivity status and feedback
 
-- Health data (weight, steps): only if you connect Apple Health or Health Connect, read-only
+- Health data (weight, steps, sleep, resting heart rate, heart-rate variability): only if you connect Apple Health or Health Connect, read-only
+- Daily check-ins (sleep, energy, soreness on a 3-point scale) and saved meals: synced with your account like your other logs
+- Barcode labels you add: the product name, brand and nutrition values are shared with every FitFlow user who scans that barcode. Your name and email are never shown with them
+- Voice logging: dictation uses your browser's or phone's built-in speech recognition, which may send the audio to that provider (for example Google or Apple). FitFlow only receives the resulting text
 
 FitFlow does not access contacts, location or microphone.
 

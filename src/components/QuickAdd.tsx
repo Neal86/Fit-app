@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, Droplets, Dumbbell, MessageSquareText, ScanBarcode, Scale, Search, Sparkles } from 'lucide-react'
+import { Camera, Droplets, Dumbbell, MessageSquareText, Repeat, ScanBarcode, Scale, Search, Sparkles, UtensilsCrossed } from 'lucide-react'
 import { Modal } from './ui'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { nextWorkout } from '../lib/training'
 import { today } from '../lib/dates'
+import type { FoodEntry, Meal } from '../types'
 import { track } from '../lib/telemetry'
 import { fromDisplayWeight, toDisplayWeight, wUnit } from '../lib/units'
 
@@ -20,6 +21,17 @@ export function QuickAdd({ onClose }: { onClose: () => void }) {
   const p = state.profile
   const next = nextWorkout(state.workouts, state.logs)
 
+  const h = new Date().getHours()
+  const slot: Meal = h < 10 ? 'breakfast' : h < 15 ? 'lunch' : h < 21 ? 'dinner' : 'snack'
+  // The most recent meal logged (same date and meal slot as the newest entry).
+  const latest = [...state.foodLog].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
+  const lastMeal = latest ? state.foodLog.filter((f) => f.date === latest.date && f.meal === latest.meal) : []
+  const logItems = (items: Pick<FoodEntry, 'name' | 'grams' | 'kcal' | 'protein' | 'carbs' | 'fat'>[], label: string) => {
+    const now = new Date().toISOString()
+    update((s) => ({ ...s, foodLog: [...s.foodLog, ...items.map((i) => ({ name: i.name, grams: i.grams, kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, source: 'library' as const, id: uid(), date: today(), meal: slot, createdAt: now }))] }), t('{name} added', { name: label }))
+    track('food_logged')
+    onClose()
+  }
   const food = (tab: FoodTab) => { onClose(); navigate('/nutrition', { state: { add: tab } }) }
   const water = () => {
     update((s) => ({ ...s, water: [...s.water, { id: uid(), date: today(), ml: 250 }] }), t('+250 ml water'))
@@ -47,6 +59,8 @@ export function QuickAdd({ onClose }: { onClose: () => void }) {
         <button className="quick-tile" onClick={() => food('search')}><Search /><strong>{t('Search food')}</strong><small>{t('Library & recents')}</small></button>
         <button className="quick-tile" onClick={() => food('barcode')}><ScanBarcode /><strong>{t('Scan barcode')}</strong><small>{t('Packaged food')}</small></button>
         <button className="quick-tile" onClick={water}><Droplets /><strong>{t('Water')}</strong><small>+250 ml</small></button>
+        {lastMeal.length > 0 && <button className="quick-tile" onClick={() => logItems(lastMeal, t('Last meal'))}><Repeat /><strong>{t('Repeat last meal')}</strong><small>{t(lastMeal.length === 1 ? '1 item · {kcal} kcal' : '{n} items · {kcal} kcal', { n: lastMeal.length, kcal: Math.round(lastMeal.reduce((s, f) => s + f.kcal, 0)) })}</small></button>}
+        {state.savedMeals.slice(0, 3).map((m) => <button key={m.id} className="quick-tile" onClick={() => logItems(m.items, m.name)}><UtensilsCrossed /><strong>{m.name}</strong><small>{Math.round(m.items.reduce((s, i) => s + i.kcal, 0))} kcal</small></button>)}
         {next && <button className="quick-tile" onClick={() => { onClose(); navigate(`/train/${next.id}`) }}><Dumbbell /><strong>{t('Start workout')}</strong><small>{tc(next.title)}</small></button>}
       </div>
       <form className="quick-weight" onSubmit={saveWeight}>

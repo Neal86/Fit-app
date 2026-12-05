@@ -42,6 +42,7 @@ const SERVING_WORDS: [RegExp, string][] = [
   [/\b(\d+) large\b/g, '$1 个大的'], [/\b(\d+) medium\b/g, '$1 个中等'], [/\bmedium\b/g, '中份'], [/\bcups?\b/g, '杯'], [/\bslices?\b/g, '片'], [/\bpieces?\b/g, '个'],
   [/\bbowl\b/g, '碗'], [/\bplate\b/g, '盘'], [/\bservings?\b/g, '份'], [/\bcan drained\b/g, '罐（沥干）'], [/\bcan\b/g, '罐'], [/\bscoop\b/g, '勺'],
   [/\btbsp\b/g, '汤匙'], [/\bhandful\b/g, '一把'], [/\bsquares\b/g, '块'], [/\bwhites\b/g, '个蛋清'], [/\bfruit\b/g, '个'], [/\bbun\b/g, '个'], [/\bstick\b/g, '根'],
+  [/\bregular bowl\b/g, '普通碗'], [/\blarge bowl\b/g, '大碗'], [/\bpack\b/g, '包'], [/\bsandwich\b/g, '个'], [/\btart\b/g, '个'], [/\brolls\b/g, '卷'], [/\bentrée\b/g, '份'], [/\bside\b/g, '小份'],
   [/\bburrito\b/g, '个'], [/\bburger\b/g, '个'], [/\bmeal\b/g, '餐'], [/\bear\b/g, '根'], [/\bedible\b/g, '可食部分'], [/\begg\b/g, '个'], [/\bcup\b/g, '杯'],
 ]
 

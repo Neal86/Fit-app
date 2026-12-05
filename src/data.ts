@@ -33,6 +33,8 @@ export function createInitialState(): AppState {
     customFoods: [],
     water: [],
     coachChat: [],
+    savedMeals: [],
+    checkins: [],
     deleted: [],
   }
 }

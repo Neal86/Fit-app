@@ -10,7 +10,7 @@ import { openDatabase, transaction } from './db.mjs'
 import { pull, push } from './sync.mjs'
 import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
-import { billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, freeAiWeekly, handleEvent, prices, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
+import { addFamilyMember, billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, FAMILY_EXTRA, familyConfigured, freeAiWeekly, handleEvent, prices, removeFamilyMember, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
 import { aiConfig, estimateFood, coachReply, buildPlan } from './ai.mjs'
 
 const scrypt = promisify(scryptCb)
@@ -27,7 +27,7 @@ mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
-const APP_VERSION = '4.2.0'
+const APP_VERSION = '4.3.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -308,19 +308,33 @@ route('POST', /^\/api\/ai\/coach$/, async (req, res) => {
 })
 
 route('GET', /^\/api\/billing\/config$/, async (_req, res) => {
-  json(res, 200, { enabled: billingConfigured(), prices: await prices(), trialDays: TRIAL_DAYS, freeAiWeekly: freeAiWeekly() })
+  json(res, 200, { enabled: billingConfigured(), family: familyConfigured(), familySize: FAMILY_EXTRA + 1, prices: await prices(), trialDays: TRIAL_DAYS, freeAiWeekly: freeAiWeekly() })
 })
 
 route('POST', /^\/api\/billing\/checkout$/, async (req, res) => {
   const user = requireUser(req)
   const { plan } = await readJson(req, 10_000)
-  countEvent(`checkout_${plan === 'monthly' ? 'monthly' : 'yearly'}`)
+  countEvent(`checkout_${plan === 'monthly' ? 'monthly' : plan === 'family' ? 'family' : 'yearly'}`)
   json(res, 200, { url: await createCheckout(db, user, plan, appUrl(req)) })
 })
 
 route('POST', /^\/api\/billing\/portal$/, async (req, res) => {
   const user = requireUser(req)
   json(res, 200, { url: await createPortal(db, user, appUrl(req)) })
+})
+
+route('POST', /^\/api\/family$/, async (req, res) => {
+  const user = requireUser(req)
+  const { email, lang } = await readJson(req, 10_000)
+  const members = addFamilyMember(db, user, email)
+  countEvent('family_invite')
+  if (mailLimit(user.id)) await sendMail('family', String(email).trim().toLowerCase(), appUrl(req), langOf(lang)).catch((err) => console.error('[mail] family failed:', err?.message))
+  json(res, 200, { members })
+})
+
+route('DELETE', /^\/api\/family\/([^/]+)$/, async (req, res, match) => {
+  const user = requireUser(req)
+  json(res, 200, { members: removeFamilyMember(db, user, decodeURIComponent(match[1])) })
 })
 
 route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
@@ -330,7 +344,7 @@ route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
   json(res, 200, { received: true })
 })
 
-const EVENT_NAMES = new Set(['paywall_view', 'app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
+const EVENT_NAMES = new Set(['review_open', 'insight_action', 'checkin', 'light_session', 'meal_saved', 'voice_used', 'csv_export', 'paywall_view', 'app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
 route('POST', /^\/api\/telemetry$/, async (req, res) => {
   if (!telemetryLimit(clientIp(req))) return json(res, 202, { ok: false })
   const body = await readJson(req, 50_000)
@@ -371,6 +385,8 @@ route('GET', /^\/api\/admin\/stats$/, async (req, res) => {
       active30d: count('SELECT COUNT(*) AS n FROM users WHERE last_seen > ?', now() - 30 * day),
     },
     records: count('SELECT COUNT(*) AS n FROM records WHERE deleted = 0'),
+    contributions: count('SELECT COUNT(DISTINCT code) AS n FROM barcode_contrib'),
+    family: count("SELECT COUNT(*) AS n FROM users WHERE sub_plan = 'family' AND pro_until > ?", now()),
     subscriptions: {
       pro: count('SELECT COUNT(*) AS n FROM users WHERE pro_until > ?', now()),
       trialing: count("SELECT COUNT(*) AS n FROM users WHERE sub_status = 'trialing' AND pro_until > ?", now()),
@@ -418,23 +434,59 @@ async function fetchProduct(code) {
   }
 }
 
+const NOT_FOUND = 'Product not found or has no nutrition data. Enter it manually.'
+
+/** Latest label a user typed in for this code (shared with everyone, marked as community data). */
+function communityProduct(code) {
+  const row = db.prepare('SELECT data FROM barcode_contrib WHERE code = ? ORDER BY created_at DESC LIMIT 1').get(code)
+  return row ? { ...JSON.parse(row.data), code, community: true } : undefined
+}
+
 route('GET', /^\/api\/food\/barcode\/(\d{8,14})$/, async (req, res, match) => {
   const code = match[1]
   const cached = db.prepare('SELECT data, fetched_at FROM barcode_cache WHERE code = ?').get(code)
   if (cached && cached.fetched_at > now() - (cached.data ? BARCODE_TTL : BARCODE_MISS_TTL)) {
-    if (!cached.data) throw new HttpError(404, 'Product not found or has no nutrition data. Enter it manually.')
+    if (!cached.data) { const c = communityProduct(code); if (c) return json(res, 200, { product: c }); throw new HttpError(404, NOT_FOUND) }
     return json(res, 200, { product: JSON.parse(cached.data) })
   }
   if (!barcodeLimit(clientIp(req))) throw new HttpError(429, 'Too many lookups. Try again later.')
   // UPC-A (12 digits) is stored as EAN-13 with a leading zero, and the reverse.
   const variants = [code, code.length === 12 ? `0${code}` : code.length === 13 && code.startsWith('0') ? code.slice(1) : undefined].filter(Boolean)
   let product = null
-  for (const v of variants) { product = await fetchProduct(v); if (product) break }
+  try {
+    for (const v of variants) { product = await fetchProduct(v); if (product) break }
+  } catch (err) {
+    // Food database down: a label typed in by a user is better than nothing.
+    const c = communityProduct(code)
+    if (c) return json(res, 200, { product: c })
+    throw err
+  }
   if (product) product.code = code
   db.prepare('INSERT INTO barcode_cache (code, data, fetched_at) VALUES (?, ?, ?) ON CONFLICT(code) DO UPDATE SET data = excluded.data, fetched_at = excluded.fetched_at').run(code, product ? JSON.stringify(product) : null, now())
   countEvent(product ? 'barcode_hit' : 'barcode_miss')
-  if (!product) throw new HttpError(404, 'Product not found or has no nutrition data. Enter it manually.')
+  if (!product) { const c = communityProduct(code); if (c) return json(res, 200, { product: c }); throw new HttpError(404, NOT_FOUND) }
   json(res, 200, { product })
+})
+
+const contribLimit = limiter(30, 24 * 60 * 60 * 1000)
+
+/** Add a product from its nutrition label, so the next person who scans it finds it. */
+route('POST', /^\/api\/food\/barcode\/(\d{8,14})$/, async (req, res, match) => {
+  const user = requireUser(req)
+  if (!contribLimit(user.id)) throw new HttpError(429, 'Too many products added today. Try again tomorrow.')
+  const body = await readJson(req, 10_000)
+  const name = String(body.name || '').trim().slice(0, 80)
+  const per = body.per100 || {}
+  const v = { kcal: Math.round(Number(per.kcal)), protein: r1(per.protein), carbs: r1(per.carbs), fat: r1(per.fat) }
+  if (!name) throw new HttpError(400, 'Enter the product name.')
+  if (!(v.kcal >= 0 && v.kcal <= 900) || [v.protein, v.carbs, v.fat].some((x) => !(x >= 0 && x <= 100)) || v.protein + v.carbs + v.fat > 100.5) throw new HttpError(400, 'Those numbers do not look like a per-100 g label. Check them and try again.')
+  const implied = v.protein * 4 + v.carbs * 4 + v.fat * 9
+  if (v.kcal >= 20 && Math.abs(implied - v.kcal) > Math.max(40, v.kcal * 0.35)) throw new HttpError(400, 'Calories and macros do not match. Check the label and try again.')
+  const servingGrams = Number(body.servingGrams) > 0 && Number(body.servingGrams) < 2000 ? Math.round(Number(body.servingGrams)) : undefined
+  const product = { code: match[1], name, brand: body.brand ? String(body.brand).trim().slice(0, 40) : undefined, servingGrams, per100: v }
+  db.prepare('INSERT INTO barcode_contrib (code, user_id, data, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(code, user_id) DO UPDATE SET data = excluded.data, created_at = excluded.created_at').run(match[1], user.id, JSON.stringify(product), now())
+  countEvent('barcode_contrib')
+  json(res, 200, { product: { ...product, community: true } })
 })
 const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10
 

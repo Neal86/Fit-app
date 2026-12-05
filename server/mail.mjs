@@ -27,10 +27,12 @@ const COPY = {
   en: {
     verify: { subject: 'Confirm your FitFlow email', title: 'Confirm your email', body: 'Tap the button to confirm this address. This unlocks the AI coach and lets you recover your account.', button: 'Confirm email' },
     reset: { subject: 'Reset your FitFlow password', title: 'Reset your password', body: 'Someone asked to reset the password for this account. The link works for 1 hour. If it was not you, ignore this email.', button: 'Choose a new password' },
+    family: { subject: 'You have been added to FitFlow Pro', title: 'You have FitFlow Pro', body: 'Someone added this email to their FitFlow Pro family plan. Sign in or create a free account with this address to start using Pro.', button: 'Open FitFlow' },
   },
   zh: {
     verify: { subject: '验证你的 FitFlow 邮箱', title: '验证邮箱', body: '点击下方按钮确认这个邮箱。验证后即可使用 AI 教练，也能在忘记密码时找回账号。', button: '验证邮箱' },
     reset: { subject: '重置 FitFlow 密码', title: '重置密码', body: '有人申请重置这个账号的密码，链接 1 小时内有效。如果不是你本人操作，请忽略这封邮件。', button: '设置新密码' },
+    family: { subject: '你已加入 FitFlow Pro', title: '你已获得 FitFlow Pro', body: '有人把这个邮箱加入了他的 FitFlow Pro 家庭方案。用这个邮箱登录或注册免费账号，即可使用 Pro。', button: '打开 FitFlow' },
   },
 }
 

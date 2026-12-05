@@ -6,6 +6,7 @@ export const PRO_FEATURES = [
   { key: 'coach', title: 'AI coach that knows your data', text: 'Ask anything; answers use your plan, targets and progress.' },
   { key: 'plan', title: 'AI-built training plans', text: 'Plans that work around injuries, schedule and equipment.' },
   { key: 'adapt', title: 'Smart calorie adjustments', text: 'Targets adapt weekly to your real weight trend.' },
+  { key: 'review', title: "A coach who checks in", text: 'A written weekly review and alerts when you stall, slip or need more fuel.' },
 ] as const
 
 export const COMPARE_ROWS: { label: string; free: string | boolean; pro: string | boolean }[] = [
@@ -14,10 +15,13 @@ export const COMPARE_ROWS: { label: string; free: string | boolean; pro: string 
   { label: 'Food search, barcode & manual logging', free: true, pro: true },
   { label: 'Calorie & macro targets', free: true, pro: true },
   { label: 'Weight trend & goal date', free: true, pro: true },
+  { label: 'Training & food connected (calorie cycling, recovery check)', free: true, pro: true },
+  { label: 'Weekly review & coach alerts', free: true, pro: true },
   { label: 'Cloud sync, no ads', free: true, pro: true },
   { label: 'AI photo & text meal logging', free: '{n} / week', pro: 'Unlimited' },
   { label: 'AI coach chat', free: '{n} / week', pro: 'Unlimited' },
   { label: 'AI-built training plans', free: '{n} / week', pro: 'Unlimited' },
+  { label: "AI-written weekly review", free: '{n} / week', pro: 'Unlimited' },
   { label: 'Smart calorie adjustments', free: false, pro: true },
 ]
 

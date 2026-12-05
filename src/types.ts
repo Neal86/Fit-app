@@ -52,6 +52,7 @@ export type WorkoutLog = {
   completedExerciseIds: string[]
   sets?: SetEntry[]
   notes?: string
+  light?: boolean
 }
 
 export type ActiveSession = {
@@ -62,6 +63,8 @@ export type ActiveSession = {
   sets: SetEntry[]
   notes: string
   restEndsAt?: number
+  /** Lighter version chosen because recovery looked low. */
+  light?: boolean
 }
 
 export type WeightEntry = { id: string; date: string; weightKg: number; source?: 'health' }
@@ -93,6 +96,15 @@ export type CustomFood = {
   fat: number
 }
 
+/** A meal the user saved to log again in one tap. */
+export type SavedMeal = { id: string; name: string; items: { name: string; grams?: number; kcal: number; protein: number; carbs: number; fat: number }[]; createdAt: string }
+
+/** Daily how-do-you-feel check-in, 1 (poor) – 3 (great). Soreness: 1 = very sore, 3 = fresh. */
+export type Checkin = { id: string; date: string; sleep: 1 | 2 | 3; energy: 1 | 2 | 3; soreness: 1 | 2 | 3 }
+
+/** Recovery data read from the health app (device only, not synced). */
+export type HealthDay = { date: string; sleepMin?: number; restingHr?: number; hrv?: number }
+
 export type WaterEntry = { id: string; date: string; ml: number }
 
 export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string }
@@ -113,6 +125,10 @@ export type Profile = {
   targetDate?: string
   /** Coach-applied or manual adjustment to the daily calorie target. */
   calorieAdjustment: number
+  /** More food on training days, less on rest days (same weekly total). Default on. */
+  cycleCalories?: boolean
+  /** Uses a GLP-1 medication: protein-first targets and muscle-preserving guidance. */
+  glp1?: boolean
   unit: Unit
   onboardingComplete: boolean
 }
@@ -132,6 +148,8 @@ export type Preferences = {
   checklistDismissed?: boolean
   /** Already shown the Pro offer after onboarding. */
   proOfferSeen?: boolean
+  /** Coach cards the user dismissed (ids include the week or day they apply to). */
+  dismissedInsights?: string[]
 }
 
 export type Theme = 'auto' | 'light' | 'dark'
@@ -154,9 +172,12 @@ export type AppState = {
   customFoods: CustomFood[]
   water: WaterEntry[]
   coachChat: ChatMessage[]
+  savedMeals: SavedMeal[]
+  checkins: Checkin[]
   activeSession?: ActiveSession
   /** Ids of deleted records, so a backup merge does not bring them back. */
   deleted: string[]
   /** Latest step counts read from the health app (device only, not synced). */
   healthSteps?: { date: string; steps: number }[]
+  healthDaily?: HealthDay[]
 }

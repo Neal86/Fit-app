@@ -139,7 +139,7 @@ export function coachContext(state: AppState, now = new Date()) {
   const p = state.profile
   const t = dailyTargets(p, now)
   return {
-    profile: { goal: p.goal, level: p.level, sex: p.sex, age: now.getFullYear() - p.birthYear, heightCm: p.heightCm, weightKg: p.weightKg, targetWeightKg: p.targetWeightKg, targetDate: p.targetDate, weeklyTarget: p.weeklyTarget, sessionMinutes: p.sessionMinutes, equipment: p.equipment },
+    profile: { goal: p.goal, level: p.level, sex: p.sex, age: now.getFullYear() - p.birthYear, heightCm: p.heightCm, weightKg: p.weightKg, targetWeightKg: p.targetWeightKg, targetDate: p.targetDate, weeklyTarget: p.weeklyTarget, sessionMinutes: p.sessionMinutes, equipment: p.equipment, glp1: p.glp1 || undefined },
     targets: { kcal: t.kcal, protein: t.protein, carbs: t.carbs, fat: t.fat },
     week: { sessions: r.sessions, target: r.target, minutes: r.minutes, volumeKg: r.volumeKg, daysFoodLogged: r.daysLogged, avgKcal: r.avgKcal, avgProtein: r.avgProtein },
     weightTrendKgPerWeek: r.trend?.kgPerWeek,

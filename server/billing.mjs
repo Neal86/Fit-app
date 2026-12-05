@@ -2,11 +2,15 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 const API = 'https://api.stripe.com/v1'
-const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' } }
+const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' }, family: { amount: 8999, currency: 'usd' } }
 export const TRIAL_DAYS = 7
+/** People a family plan covers besides the owner. */
+export const FAMILY_EXTRA = 5
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due'])
 
 export const billingConfigured = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY)
+export const familyConfigured = () => billingConfigured() && !!process.env.STRIPE_PRICE_FAMILY
+const PRICE_ENV = { monthly: 'STRIPE_PRICE_MONTHLY', yearly: 'STRIPE_PRICE_YEARLY', family: 'STRIPE_PRICE_FAMILY' }
 const proEmails = () => new Set((process.env.PRO_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
 export const freeAiWeekly = () => Math.max(0, Number(process.env.FREE_AI_WEEKLY ?? 5))
 
@@ -44,8 +48,11 @@ export async function prices() {
   if (!billingConfigured()) return DEFAULT_PRICES
   if (priceCache && priceCache.at > Date.now() - 3600_000) return priceCache.value
   try {
-    const [m, y] = await Promise.all([stripe('GET', `/prices/${process.env.STRIPE_PRICE_MONTHLY}`), stripe('GET', `/prices/${process.env.STRIPE_PRICE_YEARLY}`)])
-    const value = { monthly: { amount: m.unit_amount, currency: m.currency }, yearly: { amount: y.unit_amount, currency: y.currency } }
+    const [m, y, f] = await Promise.all([
+      stripe('GET', `/prices/${process.env.STRIPE_PRICE_MONTHLY}`), stripe('GET', `/prices/${process.env.STRIPE_PRICE_YEARLY}`),
+      familyConfigured() ? stripe('GET', `/prices/${process.env.STRIPE_PRICE_FAMILY}`) : undefined,
+    ])
+    const value = { monthly: { amount: m.unit_amount, currency: m.currency }, yearly: { amount: y.unit_amount, currency: y.currency }, family: f ? { amount: f.unit_amount, currency: f.currency } : DEFAULT_PRICES.family }
     priceCache = { at: Date.now(), value }
     return value
   } catch {
@@ -56,16 +63,30 @@ export async function prices() {
   }
 }
 
+/** The family plan owner sharing Pro with this email, if any. */
+function familyOwner(db, email, now) {
+  return db.prepare(`SELECT o.email FROM family_members f JOIN users o ON o.id = f.owner_id
+    WHERE f.email = ? AND o.sub_plan = 'family' AND o.pro_until > ? LIMIT 1`).get(email, now)?.email
+}
+
+export function familyMembers(db, ownerId) {
+  return db.prepare('SELECT email FROM family_members WHERE owner_id = ? ORDER BY created_at').all(ownerId).map((r) => r.email)
+}
+
 export function entitlement(db, user, now = Date.now()) {
   const row = db.prepare('SELECT email, pro_until, sub_status, sub_plan, cancel_at_period_end, trial_used, stripe_customer_id FROM users WHERE id = ?').get(user.id)
   const comp = proEmails().has(row.email)
-  const pro = comp || (row.pro_until ?? 0) > now
+  const own = (row.pro_until ?? 0) > now
+  const sharedBy = !comp && !own ? familyOwner(db, row.email, now) : undefined
+  const pro = comp || own || !!sharedBy
   const used = db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE user_id = ? AND ts > ?').get(user.id, now - 7 * 86400000).n
   return {
     pro,
-    status: comp ? 'comp' : row.sub_status || 'none',
+    status: comp ? 'comp' : sharedBy ? 'family' : row.sub_status || 'none',
+    familyOwner: sharedBy,
+    family: row.sub_plan === 'family' && own ? { members: familyMembers(db, user.id), max: FAMILY_EXTRA } : undefined,
     plan: row.sub_plan || undefined,
-    renews: pro && !comp ? row.pro_until : undefined,
+    renews: own && !comp ? row.pro_until : undefined,
     cancelAtPeriodEnd: !!row.cancel_at_period_end,
     trialAvailable: !row.trial_used,
     canManage: !!row.stripe_customer_id && billingConfigured(),
@@ -89,16 +110,16 @@ export function useAi(db, user, now = Date.now()) {
 
 export async function createCheckout(db, user, plan, origin) {
   if (!billingConfigured()) throw new BillingError('Subscriptions are not available yet.', 503)
-  if (plan !== 'monthly' && plan !== 'yearly') throw new BillingError('Unknown plan.', 400)
+  if (!Object.hasOwn(PRICE_ENV, plan) || (plan === 'family' && !familyConfigured())) throw new BillingError('Unknown plan.', 400)
   const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until FROM users WHERE id = ?').get(user.id)
   if ((row.pro_until ?? 0) > Date.now()) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
   const session = await stripe('POST', '/checkout/sessions', {
     mode: 'subscription',
-    line_items: { 0: { price: plan === 'monthly' ? process.env.STRIPE_PRICE_MONTHLY : process.env.STRIPE_PRICE_YEARLY, quantity: 1 } },
+    line_items: { 0: { price: process.env[PRICE_ENV[plan]], quantity: 1 } },
     ...(row.stripe_customer_id ? { customer: row.stripe_customer_id } : { customer_email: row.email }),
     client_reference_id: user.id,
     allow_promotion_codes: 'true',
-    subscription_data: { metadata: { user_id: user.id }, ...(plan === 'yearly' && !row.trial_used ? { trial_period_days: TRIAL_DAYS } : {}) },
+    subscription_data: { metadata: { user_id: user.id }, ...(plan !== 'monthly' && !row.trial_used ? { trial_period_days: TRIAL_DAYS } : {}) },
     metadata: { user_id: user.id },
     success_url: `${origin}/pro?checkout=success`,
     cancel_url: `${origin}/pro?checkout=cancel`,
@@ -139,10 +160,11 @@ function applySubscription(db, userId, sub) {
   const graceMs = status === 'past_due' ? 3 * 86400000 : 0
   const proUntil = PRO_STATUSES.has(status) ? periodEnd * 1000 + graceMs : 0
   const interval = item?.price?.recurring?.interval
+  const family = !!process.env.STRIPE_PRICE_FAMILY && item?.price?.id === process.env.STRIPE_PRICE_FAMILY
   db.prepare(`UPDATE users SET stripe_customer_id = COALESCE(?, stripe_customer_id), sub_id = ?, sub_status = ?, sub_plan = ?, pro_until = ?,
     cancel_at_period_end = ?, trial_used = CASE WHEN ? THEN 1 ELSE trial_used END WHERE id = ?`).run(
     typeof sub.customer === 'string' ? sub.customer : sub.customer?.id ?? null, sub.id, status,
-    interval === 'year' ? 'yearly' : interval === 'month' ? 'monthly' : null, proUntil,
+    family ? 'family' : interval === 'year' ? 'yearly' : interval === 'month' ? 'monthly' : null, proUntil,
     sub.cancel_at_period_end ? 1 : 0, sub.trial_end ? 1 : 0, userId)
 }
 
@@ -162,4 +184,25 @@ export async function handleEvent(db, event) {
     applySubscription(db, userId, obj)
     return event.type === 'customer.subscription.created' ? 'subscribed' : event.type === 'customer.subscription.deleted' ? 'churned' : undefined
   }
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+/** Owner adds someone to their family plan by email. They get Pro as soon as they sign in with it. */
+export function addFamilyMember(db, user, email, now = Date.now()) {
+  const owner = db.prepare('SELECT email, sub_plan, pro_until FROM users WHERE id = ?').get(user.id)
+  if (owner.sub_plan !== 'family' || !(owner.pro_until > now)) throw new BillingError('Only the owner of an active family plan can add people.', 403)
+  const clean = String(email || '').trim().toLowerCase()
+  if (!EMAIL_RE.test(clean) || clean.length > 254) throw new BillingError('Enter a valid email address.', 400)
+  if (clean === owner.email) throw new BillingError('You are already on the plan.', 400)
+  const members = familyMembers(db, user.id)
+  if (members.includes(clean)) return members
+  if (members.length >= FAMILY_EXTRA) throw new BillingError('Your family plan is full. Remove someone to add another person.', 409)
+  db.prepare('INSERT INTO family_members (owner_id, email, created_at) VALUES (?, ?, ?)').run(user.id, clean, now)
+  return familyMembers(db, user.id)
+}
+
+export function removeFamilyMember(db, user, email) {
+  db.prepare('DELETE FROM family_members WHERE owner_id = ? AND email = ?').run(user.id, String(email || '').trim().toLowerCase())
+  return familyMembers(db, user.id)
 }

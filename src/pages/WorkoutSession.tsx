@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, CheckCircle2, Flame, Info, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
+import { ArrowLeft, Check, CheckCircle2, Feather, Flame, Info, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { ExerciseGuide } from '../components/ExerciseGuide'
 import { track } from '../lib/telemetry'
 import { PageHeader } from '../components/ui'
 import { estimateCalories, overloadSuggestion, parseRepRange } from '../lib/training'
-import { formatTime } from '../lib/dates'
+import { formatTime, today } from '../lib/dates'
+import { LIGHT_LOAD, lighten, readiness } from '../lib/coach'
 import { fmtWeight, fromDisplayWeight, toDisplayWeight, wUnit } from '../lib/units'
 import { nativeSuccessFeedback } from '../native'
 import type { ActiveSession, Exercise, SetEntry } from '../types'
@@ -33,17 +34,24 @@ function elapsedSeconds(s: ActiveSession, now = Date.now()) {
   return Math.max(0, Math.floor((now - s.startedAt - s.pausedMs - pausedNow) / 1000))
 }
 
-function initialSets(exercises: Exercise[], suggestions: Map<string, ReturnType<typeof overloadSuggestion>>): SetEntry[] {
+/** Round a load to the nearest 2.5 kg plate step. */
+const plate = (kg: number) => Math.round(kg / 2.5) * 2.5
+
+function initialSets(exercises: Exercise[], suggestions: Map<string, ReturnType<typeof overloadSuggestion>>, light = false): SetEntry[] {
   return exercises.flatMap((e) => {
     const sug = suggestions.get(e.id)
     const range = parseRepRange(e.reps)
-    return Array.from({ length: e.sets }, (_, i) => ({
-      exerciseId: e.id,
-      setIndex: i,
-      weightKg: e.weighted ? sug?.weightKg ?? sug?.last?.[i]?.weightKg : undefined,
-      reps: sug?.reps ?? range?.max,
-      done: false,
-    }))
+    const count = light ? lighten(e.sets) : e.sets
+    return Array.from({ length: count }, (_, i) => {
+      const w = e.weighted ? sug?.weightKg ?? sug?.last?.[i]?.weightKg : undefined
+      return {
+        exerciseId: e.id,
+        setIndex: i,
+        weightKg: w !== undefined && light ? plate(w * LIGHT_LOAD) : w,
+        reps: light ? range?.min ?? sug?.reps : sug?.reps ?? range?.max,
+        done: false,
+      }
+    })
   })
 }
 
@@ -81,9 +89,10 @@ export default function WorkoutSession() {
 
   const setSession = (fn: (s: ActiveSession) => ActiveSession) => update((s) => (s.activeSession ? { ...s, activeSession: fn(s.activeSession) } : s))
 
-  const start = () => {
+  const start = (light = false) => {
     if (other && !confirm(t('Discard the unfinished "{title}" session and start this one?', { title: tc(other.title) }))) return
-    update((s) => ({ ...s, activeSession: { workoutId: workout.id, startedAt: Date.now(), pausedMs: 0, sets: initialSets(workout.exercises, suggestions), notes: '' } }))
+    update((s) => ({ ...s, activeSession: { workoutId: workout.id, startedAt: Date.now(), pausedMs: 0, sets: initialSets(workout.exercises, suggestions, light), notes: '', light: light || undefined } }))
+    if (light) track('light_session')
   }
 
   const togglePause = () => setSession((s) => (s.pausedAt ? { ...s, pausedMs: s.pausedMs + (Date.now() - s.pausedAt), pausedAt: undefined } : { ...s, pausedAt: Date.now() }))
@@ -122,7 +131,7 @@ export default function WorkoutSession() {
         id: logId, workoutId: workout.id, title: workout.title,
         startedAt: new Date(session.startedAt).toISOString(), completedAt: new Date().toISOString(),
         duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, s.profile.weightKg),
-        completedExerciseIds, sets: done, notes: session.notes.trim() || undefined,
+        completedExerciseIds, sets: done, notes: session.notes.trim() || undefined, light: session.light,
       }, ...s.logs],
     }), t('Workout saved — {sets} sets in {min} min', { sets: done.length, min: minutes }))
     track('workout_complete')
@@ -134,6 +143,8 @@ export default function WorkoutSession() {
     update((s) => ({ ...s, activeSession: undefined }), t('Session discarded'))
   }
 
+  const ready = readiness(state, today())
+  const suggestLight = !session && ready && ready.level !== 'green' && (workout.kind ?? 'strength') !== 'mobility'
   const doneCount = session?.sets.filter((x) => x.done).length ?? 0
   const totalSets = session?.sets.length ?? workout.exercises.reduce((n, e) => n + e.sets, 0)
 
@@ -147,13 +158,22 @@ export default function WorkoutSession() {
           <div><span>{t('Time')}</span><strong>{formatTime(elapsedSeconds(session, now))}</strong></div>
           <button className="secondary-button" onClick={togglePause}>{session.pausedAt ? <><Play />{t('Resume')}</> : <><Pause />{t('Pause')}</>}</button>
           <div><span>{t('Sets')}</span><strong>{doneCount}/{totalSets}</strong></div>
+          {session.light && <span className="light-pill"><Feather size={13} />{t('Lighter session')}</span>}
         </div>
       ) : (
         <div className="session-start panel">
           <div><Timer /><span>{t('{n} min', { n: workout.duration })}</span></div>
           <div><Flame /><span>~{estimateCalories(workout.kind ?? 'strength', workout.duration, state.profile.weightKg)} kcal</span></div>
           <div><CheckCircle2 /><span>{t('{n} sets', { n: totalSets })}</span></div>
-          <button className="primary-button" onClick={start}><Play size={17} fill="currentColor" />{t('Start workout')}</button>
+          {suggestLight ? <>
+            <div className="light-offer">
+              <Feather size={18} />
+              <div><strong>{t(ready.level === 'red' ? 'Recovery is low today ({n}/100)' : 'Recovery is so-so today ({n}/100)', { n: ready.score })}</strong>
+                <small>{ready.reasons.slice(0, 2).map((m) => tm(m)).join(' ')} {t('The lighter version does one set less per exercise at about 90% of the load.')}</small></div>
+            </div>
+            <button className={ready.level === 'red' ? 'primary-button' : 'secondary-button'} onClick={() => start(true)}><Feather size={17} />{t('Start lighter version')}</button>
+            <button className={ready.level === 'red' ? 'secondary-button' : 'primary-button'} onClick={() => start()}><Play size={17} fill="currentColor" />{t('Start as planned')}</button>
+          </> : <button className="primary-button" onClick={() => start()}><Play size={17} fill="currentColor" />{t('Start workout')}</button>}
           {other && <p className="form-note warn">{t('You have an unfinished "{title}" session. Starting this one will discard it.', { title: tc(other.title) })}</p>}
         </div>
       )}

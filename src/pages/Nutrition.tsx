@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Copy, Droplets, Info, Plus, Trash2 } from 'lucide-react'
+import { BookmarkPlus, ChevronLeft, ChevronRight, Copy, Droplets, Info, Plus, Trash2 } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { track } from '../lib/telemetry'
 import { MacroBar, PageHeader, Ring, SectionTitle } from '../components/ui'
 import { AddFood, type AddTab } from '../components/AddFood'
-import { dailyTargets, sumFoods } from '../lib/nutrition'
+import { sumFoods } from '../lib/nutrition'
+import { dayTargets } from '../lib/coach'
+import { DayTypeChip } from '../components/CoachCards'
 import { addDays, parseLocal, today } from '../lib/dates'
 import type { FoodEntry, Meal } from '../types'
 
@@ -35,7 +37,7 @@ export default function Nutrition() {
     navigate('.', { replace: true, state: null })
   }, [location.state, navigate])
   const [showMath, setShowMath] = useState(false)
-  const targets = dailyTargets(state.profile)
+  const targets = dayTargets(state, date)
   const entries = useMemo(() => state.foodLog.filter((f) => f.date === date), [state.foodLog, date])
   const totals = sumFoods(entries)
   const water = state.water.filter((w) => w.date === date).reduce((s, w) => s + w.ml, 0)
@@ -47,6 +49,12 @@ export default function Nutrition() {
   const undoWater = () => {
     const last = [...state.water].reverse().find((w) => w.date === date)
     if (last) update((s) => ({ ...s, water: s.water.filter((w) => w.id !== last.id), deleted: [...s.deleted, last.id] }))
+  }
+  const saveMeal = (meal: Meal, items: FoodEntry[]) => {
+    const name = prompt(t('Name this meal so you can log it again in one tap:'), `${t(MEALS.find((m) => m.key === meal)!.label)} · ${items.map((i) => i.name).slice(0, 2).join(', ')}`.slice(0, 60))
+    if (!name?.trim()) return
+    update((s) => ({ ...s, savedMeals: [{ id: uid(), name: name.trim().slice(0, 60), items: items.map(({ name, grams, kcal, protein, carbs, fat }) => ({ name, grams, kcal, protein, carbs, fat })), createdAt: new Date().toISOString() }, ...s.savedMeals].slice(0, 50) }), t('Saved to My meals'))
+    track('meal_saved')
   }
   const addEntries = (items: Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>[], meal: Meal) => {
     const now = new Date().toISOString()
@@ -70,12 +78,13 @@ export default function Nutrition() {
           <MacroBar label={t('Protein')} value={totals.protein} target={targets.protein} color="#3b82f6" />
           <MacroBar label={t('Carbs')} value={totals.carbs} target={targets.carbs} color="#f59e0b" />
           <MacroBar label={t('Fat')} value={totals.fat} target={targets.fat} color="#ec4899" />
+          <DayTypeChip trainingDay={targets.trainingDay} cycleKcal={targets.cycleKcal} />
           <button className="link-button" onClick={() => setShowMath(!showMath)}><Info size={14} />{t('How targets are set')}</button>
           {showMath && <p className="form-note">{t('Resting rate (Mifflin–St Jeor) {bmr} kcal × activity = {tdee} kcal maintenance. Adjusted for your goal ({goal}){adj}: about {rate} kg/week. Protein is set from body weight; fat ≥25% of calories; carbs fill the rest.', {
             bmr: targets.bmr, tdee: targets.tdee, goal: t(state.profile.goal),
             adj: state.profile.calorieAdjustment ? t(' and a {n} kcal coach adjustment', { n: `${state.profile.calorieAdjustment > 0 ? '+' : ''}${state.profile.calorieAdjustment}` }) : '',
             rate: `${targets.weeklyChangeKg > 0 ? '+' : ''}${targets.weeklyChangeKg}`,
-          })}</p>}
+          })}{targets.cycleKcal ? ` ${t(targets.trainingDay ? 'Training day: {n} kcal more, mostly carbs, to fuel the session.' : 'Rest day: {n} kcal less, from carbs.', { n: Math.abs(targets.cycleKcal) })} ${t('Your weekly average stays at {base} kcal a day. Turn this off in Profile.', { base: targets.base })}` : ''}</p>}
         </div>
       </div>
       {targets.warnings.map((w) => <p key={w.text} className="form-note warn">{t(w.text, w.params)}</p>)}
@@ -98,7 +107,7 @@ export default function Nutrition() {
         const yesterday = items.length ? [] : state.foodLog.filter((f) => f.date === prevDay && f.meal === m.key)
         return (
           <div className="panel meal-card" key={m.key}>
-            <SectionTitle title={t(m.label)} subtitle={items.length ? t('{kcal} kcal · P {p} · C {c} · F {f}', { kcal: sum.kcal, p: Math.round(sum.protein), c: Math.round(sum.carbs), f: Math.round(sum.fat) }) : t('Nothing logged')} action={<button className="secondary-button small" onClick={() => setAdding(m.key)}><Plus size={16} />{t('Add')}</button>} />
+            <SectionTitle title={t(m.label)} subtitle={items.length ? t('{kcal} kcal · P {p} · C {c} · F {f}', { kcal: sum.kcal, p: Math.round(sum.protein), c: Math.round(sum.carbs), f: Math.round(sum.fat) }) : t('Nothing logged')} action={<div className="header-actions">{items.length > 0 && <button className="icon-button" aria-label={t('Save as a meal')} title={t('Save as a meal')} onClick={() => saveMeal(m.key, items)}><BookmarkPlus size={17} /></button>}<button className="secondary-button small" onClick={() => setAdding(m.key)}><Plus size={16} />{t('Add')}</button></div>} />
             {items.length > 0 && <ul className="food-list">
               {items.map((f) => (
                 <li key={f.id}>

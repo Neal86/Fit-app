@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Camera, Check, CheckCircle2, Circle, Droplets, Flame, Footprints, Lightbulb, Lock, MailWarning, Play, Plus, Scale, Sparkles, Timer, X, Zap } from 'lucide-react'
+import { Camera, Check, CheckCircle2, Circle, Droplets, Feather, Flame, Footprints, Lightbulb, MailWarning, Play, Plus, Scale, Sparkles, Timer, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { Ring } from '../components/ui'
 import { estimateCalories, nextWorkout, WEEKDAYS } from '../lib/training'
-import { dailyTargets, dayTotals } from '../lib/nutrition'
+import { dayTotals } from '../lib/nutrition'
+import { dayTargets, proactiveInsights, readiness } from '../lib/coach'
+import { DayTypeChip, InsightList, ReadinessCard } from '../components/CoachCards'
 import { streak, weeklyReport } from '../lib/progress'
 import { addDays, localDate, parseLocal, shortDate, startOfWeek, today } from '../lib/dates'
 import { track } from '../lib/telemetry'
@@ -24,7 +26,9 @@ export default function Dashboard() {
   const todayKey = today()
   const next = nextWorkout(state.workouts, state.logs)
   const report = useMemo(() => weeklyReport(state), [state])
-  const targets = dailyTargets(p)
+  const targets = dayTargets(state, todayKey)
+  const ready = readiness(state, todayKey)
+  const hasInsights = proactiveInsights(state).length > 0
   const eaten = dayTotals(state.foodLog, todayKey)
   const days = streak(state)
   const water = state.water.filter((w) => w.date === todayKey).reduce((s, w) => s + w.ml, 0)
@@ -77,12 +81,6 @@ export default function Dashboard() {
     }), t('Weight logged'))
     track('weight_logged')
     setWeighing(false)
-  }
-
-  const applyAdjustment = () => {
-    if (!report.adjustment) return
-    const delta = report.adjustment.kcal
-    update((s) => ({ ...s, profile: { ...s.profile, calorieAdjustment: s.profile.calorieAdjustment + delta } }), t(delta > 0 ? 'Daily target raised by {n} kcal' : 'Daily target lowered by {n} kcal', { n: Math.abs(delta) }))
   }
 
   const macro = (label: string, value: number, target: number, color: string) => (
@@ -145,6 +143,7 @@ export default function Dashboard() {
               <span>{t('Target')} <b>{targets.kcal.toLocaleString()}</b></span>
               {burned > 0 && <span>{t('Workout')} <b>−{burned}</b></span>}
             </div>
+            <DayTypeChip trainingDay={targets.trainingDay} cycleKcal={targets.cycleKcal} />
           </div>
           <Ring value={eaten.kcal} max={targets.kcal} label="kcal" size={112} sub={`${Math.round((eaten.kcal / targets.kcal) * 100)}%`} />
         </div>
@@ -168,6 +167,7 @@ export default function Dashboard() {
             <span className="pill">{doneToday.length ? t('Done today · up next') : isToday ? t("Today's workout") : t('Up next · {day}', { day: t(next.day) })}</span>
             <h2>{tc(next.title)}</h2>
             <div className="hero-meta"><span><Timer /> {t('{n} min', { n: next.duration })}</span><span><Flame /> ~{estimateCalories(next.kind ?? 'strength', next.duration, p.weightKg)} kcal</span><span>{t('{n} exercises', { n: next.exercises.length })}</span></div>
+            {isToday && !doneToday.length && ready && ready.level !== 'green' && <p className="light-hint"><Feather size={14} />{t(ready.level === 'red' ? 'Recovery is low: the lighter version is suggested.' : 'Recovery is so-so: keep 1–2 reps in reserve.')}</p>}
           </div>
           <Link className="primary-button" to={`/train/${next.id}`}><Play size={17} fill="currentColor" />{t('Start')}</Link>
         </> : <><h2>{t('No plan yet')}</h2><Link className="primary-button" to="/train">{t('Build a plan')}</Link></>}
@@ -177,23 +177,12 @@ export default function Dashboard() {
         </div>
       </div>
 
+      {(state.logs.length > 0 || state.checkins.length > 0 || (state.healthDaily ?? []).length > 0) && <ReadinessCard compact />}
+
       <div className="dash-grid">
         <div className="panel coach-card">
-          <div className="coach-card-head"><Lightbulb size={18} /><h2>{t('Coach says')}</h2><Link to="/coach">{t('Ask coach')}</Link></div>
-          <ul className="insights">{report.insights.slice(0, 2).map((i) => <li key={i.text}>{tm(i)}</li>)}</ul>
-          {report.adjustment && (isPro ? (
-            <div className="adjust-card">
-              <Zap size={18} />
-              <div><strong>{t('Suggested: {n} kcal/day', { n: `${report.adjustment.kcal > 0 ? '+' : ''}${report.adjustment.kcal}` })}</strong><small>{tm(report.adjustment.reason)}</small></div>
-              <button className="secondary-button small" onClick={applyAdjustment}>{t('Apply')}</button>
-            </div>
-          ) : (
-            <Link to="/pro" className="adjust-card locked">
-              <Lock size={18} />
-              <div><strong>{t('Your target needs a tune-up')}</strong><small>{t('Pro adjusts your calories to your real weight trend.')}</small></div>
-              <Sparkles size={16} />
-            </Link>
-          ))}
+          <div className="coach-card-head"><Lightbulb size={18} /><h2>{t('Coach says')}</h2><Link to="/review">{t('Weekly review')}</Link></div>
+          {hasInsights ? <InsightList limit={3} onWeigh={() => setWeighing(true)} /> : <ul className="insights">{report.insights.slice(0, 2).map((i) => <li key={i.text}>{tm(i)}</li>)}</ul>}
         </div>
 
         <div className="panel weight-goal">

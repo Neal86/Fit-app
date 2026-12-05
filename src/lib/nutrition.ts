@@ -72,7 +72,12 @@ export function dailyTargets(p: Profile, now = new Date()): Targets {
   kcal = Math.round(kcal / 10) * 10
 
   const ref = referenceWeight(p)
-  const proteinPerKg = p.goal === 'Lose fat' ? 2.0 : p.goal === 'Build muscle' ? 1.8 : 1.4
+  let proteinPerKg = p.goal === 'Lose fat' ? 2.0 : p.goal === 'Build muscle' ? 1.8 : 1.4
+  // GLP-1 users eat less and risk losing muscle: protein comes first.
+  if (p.glp1) {
+    proteinPerKg = Math.max(proteinPerKg, 1.6)
+    warnings.push({ text: 'GLP-1 mode: protein is set higher to protect muscle, and the target is a ceiling, not a quota. Follow your prescriber on eating and dosing.' })
+  }
   const protein = Math.round(ref * proteinPerKg)
   const fat = Math.round(Math.max(0.8 * ref, (kcal * 0.25) / 9))
   const carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4))

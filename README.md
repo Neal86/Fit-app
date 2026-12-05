@@ -87,6 +87,7 @@ See `.env.example`. All variables are optional.
 | `BACKUP_KEEP` | Daily snapshots kept in `/data/backups` (default 14) |
 | `STRIPE_SECRET_KEY` | Stripe secret key. With the two price IDs it enables Pro checkout |
 | `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY` | Stripe recurring Price IDs (e.g. $9.99/month, $59.99/year). The app shows the real amounts from Stripe |
+| `STRIPE_PRICE_FAMILY` | Optional yearly family Price ID (e.g. $89.99/year for up to 6 people). The owner adds members by email in Profile |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint `https://<domain>/api/stripe/webhook` |
 | `FREE_AI_WEEKLY` | Free AI requests per user per week (default 5) |
 | `PRO_EMAILS` | Emails that get Pro without paying (team, testers) |

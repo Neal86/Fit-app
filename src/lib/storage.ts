@@ -34,9 +34,12 @@ export function migrate(value: unknown): AppState | undefined {
     customFoods: arr(value.customFoods),
     water: arr(value.water),
     coachChat: arr(value.coachChat),
+    savedMeals: arr(value.savedMeals),
+    checkins: arr(value.checkins),
     activeSession: isObj(value.activeSession) ? (value.activeSession as AppState['activeSession']) : undefined,
     deleted: arr<string>(value.deleted),
     healthSteps: arr(value.healthSteps),
+    healthDaily: arr(value.healthDaily),
   }
 }
 
@@ -97,6 +100,8 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
     foodLog: unionById(local.foodLog, remote.foodLog, deleted, remoteNewer),
     customFoods: unionById(local.customFoods, remote.customFoods, deleted, remoteNewer),
     water: unionById(local.water, remote.water, deleted, remoteNewer),
+    savedMeals: unionById(local.savedMeals, remote.savedMeals, deleted, remoteNewer),
+    checkins: unionById(local.checkins, remote.checkins, deleted, remoteNewer),
     coachChat: unionById(local.coachChat, remote.coachChat, deleted, remoteNewer).sort((p, q) => p.createdAt.localeCompare(q.createdAt)).slice(-80),
     deleted: [...deleted].slice(-2000),
   }

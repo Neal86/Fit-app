@@ -52,7 +52,7 @@ export const api = {
   login: (email: string, password: string) => request<AuthResult>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   me: (token: string) => request<{ id: string; email: string; verified: boolean; admin: boolean; mail: boolean; plan: Plan }>('/api/me', { token, timeoutMs: 8000 }),
   billingConfig: () => request<BillingConfig>('/api/billing/config', { timeoutMs: 8000 }),
-  checkout: (token: string, plan: 'monthly' | 'yearly') => request<{ url: string }>('/api/billing/checkout', { method: 'POST', token, body: JSON.stringify({ plan }) }),
+  checkout: (token: string, plan: 'monthly' | 'yearly' | 'family') => request<{ url: string }>('/api/billing/checkout', { method: 'POST', token, body: JSON.stringify({ plan }) }),
   portal: (token: string) => request<{ url: string }>('/api/billing/portal', { method: 'POST', token, body: '{}' }),
   forgot: (email: string, lang: string) => request<{ ok: true; mail: boolean }>('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email, lang }) }),
   reset: (token: string, password: string) => request<AuthResult>('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
@@ -67,17 +67,24 @@ export const api = {
   aiPlan: (token: string, context: unknown, request_: string, lang: string) => request<{ workouts: Workout[]; summary?: string }>('/api/ai/plan', { method: 'POST', token, body: JSON.stringify({ context, request: request_, lang }), timeoutMs: 90000 }),
   aiFood: (token: string, input: { text?: string; image?: string; lang: string }) => request<{ items: AiFoodItem[] }>('/api/ai/food', { method: 'POST', token, body: JSON.stringify(input), timeoutMs: 90000 }),
   aiCoach: (token: string, context: unknown, messages: { role: string; content: string }[]) => request<{ reply: string }>('/api/ai/coach', { method: 'POST', token, body: JSON.stringify({ context, messages }), timeoutMs: 90000 }),
+  familyAdd: (token: string, email: string, lang: string) => request<{ members: string[] }>('/api/family', { method: 'POST', token, body: JSON.stringify({ email, lang }) }),
+  familyRemove: (token: string, email: string) => request<{ members: string[] }>(`/api/family/${encodeURIComponent(email)}`, { method: 'DELETE', token }),
+  barcodeContribute: (token: string, code: string, product: Omit<BarcodeProduct, 'code' | 'community'>) => request<{ product: BarcodeProduct }>(`/api/food/barcode/${encodeURIComponent(code)}`, { method: 'POST', token, body: JSON.stringify(product) }),
   barcode: (code: string) => request<{ product: BarcodeProduct }>(`/api/food/barcode/${encodeURIComponent(code)}`, { timeoutMs: 15000 }),
 }
 
-export type AiFoodItem = { name: string; grams?: number; kcal: number; protein: number; carbs: number; fat: number }
-export type BarcodeProduct = { code: string; name: string; brand?: string; servingGrams?: number; per100: { kcal: number; protein: number; carbs: number; fat: number } }
+export type AiFoodItem = { name: string; grams?: number; kcal: number; protein: number; carbs: number; fat: number; confidence?: 'high' | 'medium' | 'low'; note?: string }
+export type BarcodeProduct = { code: string; name: string; brand?: string; servingGrams?: number; per100: { kcal: number; protein: number; carbs: number; fat: number }; community?: boolean }
 
 export type Plan = {
   pro: boolean
   status: string
-  plan?: 'monthly' | 'yearly'
+  plan?: 'monthly' | 'yearly' | 'family'
   renews?: number
+  /** Email of the family plan owner sharing Pro with this account. */
+  familyOwner?: string
+  /** Present for the owner of an active family plan. */
+  family?: { members: string[]; max: number }
   cancelAtPeriodEnd: boolean
   trialAvailable: boolean
   canManage: boolean
@@ -85,7 +92,7 @@ export type Plan = {
   aiUsed?: number
 }
 export type Price = { amount: number; currency: string }
-export type BillingConfig = { enabled: boolean; prices: { monthly: Price; yearly: Price }; trialDays: number; freeAiWeekly: number }
+export type BillingConfig = { enabled: boolean; family?: boolean; familySize?: number; prices: { monthly: Price; yearly: Price; family?: Price }; trialDays: number; freeAiWeekly: number }
 
 /** Format a Stripe amount (minor units) for display. */
 export const formatPrice = (p: Price, locale?: string, divisor = 1) =>
@@ -96,6 +103,8 @@ export type AdminStats = {
   version: string
   users: { total: number; verified: number; new7d: number; active1d: number; active7d: number; active30d: number }
   records: number
+  contributions?: number
+  family?: number
   subscriptions: { pro: number; trialing: number; monthly: number; yearly: number; canceling: number; prices: BillingConfig['prices'] }
   billing: boolean
   events: { day: string; name: string; count: number }[]

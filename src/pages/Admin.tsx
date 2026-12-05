@@ -10,7 +10,7 @@ const EVENT_LABEL: Record<string, string> = {
   app_open: 'App opens', signup: 'Sign-ups', onboarding_complete: 'Onboarding completed', workout_complete: 'Workouts completed', food_logged: 'Food entries',
   weight_logged: 'Weigh-ins', plan_regenerated: 'Plans regenerated', health_connected: 'Health connected', ai_plan: 'AI plans', ai_food: 'AI food estimates',
   ai_photo: 'AI photo estimates', ai_coach: 'AI coach messages', paywall_view: 'Paywall views', checkout_monthly: 'Monthly checkouts started', checkout_yearly: 'Yearly checkouts started',
-  pro_checkout: 'Checkouts completed', barcode_hit: 'Barcode lookups found', barcode_miss: 'Barcode lookups not found', pro_subscribed: 'New subscriptions', pro_churned: 'Cancellations', client_error: 'App errors', server_error: 'Server errors', lang_zh: 'Switched to Chinese', lang_en: 'Switched to English',
+  pro_checkout: 'Checkouts completed', barcode_hit: 'Barcode lookups found', barcode_miss: 'Barcode lookups not found', pro_subscribed: 'New subscriptions', pro_churned: 'Cancellations', client_error: 'App errors', server_error: 'Server errors', lang_zh: 'Switched to Chinese', lang_en: 'Switched to English', checkout_family: 'Family checkouts started', family_invite: 'Family members added', barcode_contrib: 'Barcodes added by users', review_open: 'Weekly reviews opened', insight_action: 'Coach card actions', checkin: 'Daily check-ins', light_session: 'Lighter sessions started', meal_saved: 'Meals saved', voice_used: 'Voice logging used', csv_export: 'CSV exports',
 }
 
 export default function Admin() {
@@ -42,11 +42,11 @@ export default function Admin() {
           <Stat icon={<Users />} label={t('Users')} value={String(stats.users.total)} hint={t('{n} verified', { n: stats.users.verified })} />
           <Stat icon={<Users />} label={t('Active today')} value={String(stats.users.active1d)} hint={t('{n} this week', { n: stats.users.active7d })} />
           <Stat icon={<Users />} label={t('New this week')} value={String(stats.users.new7d)} hint={t('{n} active in 30 days', { n: stats.users.active30d })} />
-          <Stat icon={<Database />} label={t('Synced records')} value={stats.records.toLocaleString()} />
+          <Stat icon={<Database />} label={t('Synced records')} value={stats.records.toLocaleString()} hint={stats.contributions ? t('{n} barcodes added by users', { n: stats.contributions }) : undefined} />
         </div>
         <div className="stats-grid">
           <Stat icon={<Sparkles />} label={t('Pro users')} value={String(stats.subscriptions.pro)} hint={t('{n} in trial', { n: stats.subscriptions.trialing })} />
-          <Stat icon={<CreditCard />} label={t('Monthly revenue (est.)')} value={formatPrice({ currency: stats.subscriptions.prices.monthly.currency, amount: stats.subscriptions.monthly * stats.subscriptions.prices.monthly.amount + Math.round((stats.subscriptions.yearly * stats.subscriptions.prices.yearly.amount) / 12) })} hint={t('{m} monthly · {y} yearly', { m: stats.subscriptions.monthly, y: stats.subscriptions.yearly })} />
+          <Stat icon={<CreditCard />} label={t('Monthly revenue (est.)')} value={formatPrice({ currency: stats.subscriptions.prices.monthly.currency, amount: stats.subscriptions.monthly * stats.subscriptions.prices.monthly.amount + Math.round((stats.subscriptions.yearly * stats.subscriptions.prices.yearly.amount + (stats.family ?? 0) * (stats.subscriptions.prices.family?.amount ?? 0)) / 12) })} hint={t('{m} monthly · {y} yearly', { m: stats.subscriptions.monthly, y: stats.subscriptions.yearly }) + (stats.family ? ` · ${t('{n} family', { n: stats.family })}` : '')} />
           <Stat icon={<Users />} label={t('Canceling')} value={String(stats.subscriptions.canceling)} />
           <Stat icon={<CreditCard />} label={t('Payments')} value={stats.billing ? t('on') : t('off')} hint={stats.billing ? 'Stripe' : t('Set STRIPE_* variables')} />
         </div>

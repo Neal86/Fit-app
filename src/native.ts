@@ -53,7 +53,13 @@ export async function scheduleReminders(enabled: boolean, workouts: Workout[], t
       title: lang === 'zh' ? `该练「${w.title}」了` : `Time for ${w.title}`,
       body: lang === 'zh' ? `${w.duration} 分钟 · ${w.exercises.length} 个动作，计划已准备好。` : `${w.duration} min · ${w.exercises.length} exercises. Your plan is ready.`,
       schedule: { on: { weekday: WEEKDAY_NUMBER[w.day] ?? 2, hour, minute }, allowWhileIdle: true },
-    })),
+    })).concat({
+      // Sunday evening: the weekly review.
+      id: 2000,
+      title: lang === 'zh' ? '本周复盘已生成' : 'Your weekly review is ready',
+      body: lang === 'zh' ? '训练、饮食和体重一页看完，还有下周该调整什么。' : 'Training, food and weight in one place, with what to change next week.',
+      schedule: { on: { weekday: 1, hour: 19, minute: 0 }, allowWhileIdle: true },
+    }),
   })
   return true
 }

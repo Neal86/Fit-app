@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, RefreshCw, ScanBarcode, Search, Sparkles, X } from 'lucide-react'
+import { Camera, Mic, MicOff, PackagePlus, RefreshCw, ScanBarcode, Search, Sparkles, Users, UtensilsCrossed, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { AiQuota } from './AiQuota'
@@ -10,7 +10,8 @@ import { macroKcal, round1, scaleFood } from '../lib/nutrition'
 import { api, type AiFoodItem, type ApiError, type BarcodeProduct } from '../lib/api'
 import { canScan, nativeScanAvailable, scanNative, startWebScan } from '../lib/barcode'
 import { nativeSuccessFeedback } from '../native'
-import type { CustomFood, FoodEntry, Meal } from '../types'
+import { track } from '../lib/telemetry'
+import type { CustomFood, FoodEntry, Meal, SavedMeal } from '../types'
 
 type NewItem = Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>
 type Tab = 'search' | 'ai' | 'photo' | 'barcode' | 'manual'
@@ -35,7 +36,7 @@ export function AddFood({ meal, onClose, onAdd, initialTab = 'search' }: { meal:
           { value: 'search', label: t('Search') }, { value: 'ai', label: t('Describe') }, { value: 'photo', label: t('Photo') }, { value: 'barcode', label: t('Barcode') }, { value: 'manual', label: t('Manual') },
         ]} />
       </div>
-      {tab === 'search' && <SearchTab custom={state.customFoods} recent={state.foodLog} onAdd={add} />}
+      {tab === 'search' && <SearchTab custom={state.customFoods} recent={state.foodLog} saved={state.savedMeals} onAdd={add} />}
       {tab === 'ai' && (aiReady ? <AiTab token={session!.token} onAdd={add} /> : <AiNotice signedIn={!!session} />)}
       {tab === 'photo' && (aiReady && ai.vision ? <PhotoTab token={session!.token} onAdd={add} /> : <AiNotice signedIn={!!session} vision />)}
       {tab === 'barcode' && <BarcodeTab onAdd={add} autoStart={initialTab === 'barcode'} onSwitch={setTab} />}
@@ -49,8 +50,9 @@ function AiNotice({ signedIn, vision }: { signedIn: boolean; vision?: boolean })
   return <p className="form-note">{t(!signedIn ? 'Sign in from Profile to use AI food estimates.' : vision ? 'Photo recognition is not enabled on this server.' : 'The AI coach is not configured on this server yet.')} {t('You can still search, scan a barcode, or enter food manually.')}</p>
 }
 
-function SearchTab({ custom, recent, onAdd }: { custom: CustomFood[]; recent: FoodEntry[]; onAdd: (i: NewItem[]) => void }) {
+function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; recent: FoodEntry[]; saved: SavedMeal[]; onAdd: (i: NewItem[]) => void }) {
   const { t, ts, lang } = useI18n()
+  const { update } = useStore()
   const fname = (f: CustomFood) => (lang === 'zh' && f.zh ? f.zh : f.name)
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<CustomFood>()
@@ -79,6 +81,15 @@ function SearchTab({ custom, recent, onAdd }: { custom: CustomFood[]; recent: Fo
   return (
     <div>
       <div className="toolbar"><Search size={18} /><input autoFocus aria-label={t('Search foods')} placeholder={t('Search chicken, rice, banana…')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
+      {!q && saved.length > 0 && <>
+        <h4 className="list-heading">{t('My meals')}</h4>
+        <ul className="pick-list saved-meals">{saved.map((m) => (
+          <li key={m.id}>
+            <button onClick={() => onAdd(m.items.map((i) => ({ ...i, source: 'library' as const })))}><span><UtensilsCrossed size={14} /> {m.name}<small>{t('{n} items', { n: m.items.length })}</small></span><small>{Math.round(m.items.reduce((s, i) => s + i.kcal, 0))} kcal</small><b>+</b></button>
+            <button className="icon-button" aria-label={t('Delete {name}', { name: m.name })} onClick={() => { if (confirm(t('Delete the saved meal "{name}"?', { name: m.name }))) update((s) => ({ ...s, savedMeals: s.savedMeals.filter((x) => x.id !== m.id), deleted: [...s.deleted, m.id] })) }}><X size={14} /></button>
+          </li>
+        ))}</ul>
+      </>}
       {!q && recents.length > 0 && <>
         <h4 className="list-heading">{t('Recent')}</h4>
         <ul className="pick-list">{recents.map((f) => <li key={f.id}><button onClick={() => onAdd([{ name: f.name, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, source: f.source }])}><span>{f.name}</span><small>{f.kcal} kcal</small><b>+</b></button></li>)}</ul>
@@ -90,28 +101,75 @@ function SearchTab({ custom, recent, onAdd }: { custom: CustomFood[]; recent: Fo
   )
 }
 
+type Row = AiFoodItem & { on: boolean; base: AiFoodItem }
+
 function EstimateList({ items, onAdd, source }: { items: AiFoodItem[]; onAdd: (i: NewItem[]) => void; source: 'ai' | 'photo' }) {
   const { t } = useI18n()
-  const [rows, setRows] = useState(items.map((i) => ({ ...i, on: true })))
-  useEffect(() => setRows(items.map((i) => ({ ...i, on: true }))), [items])
+  const init = (list: AiFoodItem[]): Row[] => list.map((i) => ({ ...i, on: true, base: i }))
+  const [rows, setRows] = useState(() => init(items))
+  useEffect(() => setRows(init(items)), [items])
   const chosen = rows.filter((r) => r.on)
-  const set = (i: number, patch: Partial<(typeof rows)[number]>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  const set = (i: number, patch: Partial<Row>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  // Changing the portion scales calories and macros from the original estimate.
+  const setGrams = (i: number, grams: number) => {
+    const r = rows[i]
+    const f = r.base.grams ? grams / r.base.grams : 1
+    set(i, { grams, kcal: Math.round(r.base.kcal * f), protein: round1(r.base.protein * f), carbs: round1(r.base.carbs * f), fat: round1(r.base.fat * f) })
+  }
+  const total = chosen.reduce((s, r) => s + r.kcal, 0)
+  const unsure = rows.some((r) => r.confidence === 'low')
   return (
     <div className="estimate-list">
       {rows.map((r, i) => (
         <div key={i} className={`estimate-row${r.on ? '' : ' off'}`}>
           <input type="checkbox" aria-label={t('Include {name}', { name: r.name })} checked={r.on} onChange={(e) => set(i, { on: e.target.checked })} />
-          <input className="name" aria-label={t('Food name')} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+          <div className="estimate-name">
+            <input className="name" aria-label={t('Food name')} value={r.name} onChange={(e) => set(i, { name: e.target.value })} />
+            <span className="estimate-meta">
+              {r.confidence && <em className={`conf ${r.confidence}`}>{t(r.confidence === 'high' ? 'Sure' : r.confidence === 'medium' ? 'Likely' : 'Check this')}</em>}
+              {r.note && <small>{r.note}</small>}
+            </span>
+          </div>
+          {r.base.grams ? <label>g<input type="number" min={1} value={r.grams ?? ''} onChange={(e) => setGrams(i, Math.max(1, Number(e.target.value)))} /></label> : <span />}
           <label>kcal<input type="number" min={0} value={r.kcal} onChange={(e) => set(i, { kcal: Number(e.target.value) })} /></label>
           <label>P<input type="number" min={0} value={r.protein} onChange={(e) => set(i, { protein: Number(e.target.value) })} /></label>
           <label>C<input type="number" min={0} value={r.carbs} onChange={(e) => set(i, { carbs: Number(e.target.value) })} /></label>
           <label>F<input type="number" min={0} value={r.fat} onChange={(e) => set(i, { fat: Number(e.target.value) })} /></label>
         </div>
       ))}
-      <p className="form-note">{t('AI estimates can be off by 20% or more, especially for oils and sauces. Adjust if you know better.')}</p>
-      <div className="modal-actions"><button className="primary-button" disabled={!chosen.length} onClick={() => onAdd(chosen.map(({ on: _on, ...r }) => ({ ...r, name: r.name.slice(0, 80), source })))}>{t(chosen.length === 1 ? 'Add 1 item' : 'Add {n} items', { n: chosen.length })}</button></div>
+      <p className="form-note">{unsure ? t('Items marked "Check this" are guesses. Fix the name or portion before adding.') : t('Change the grams and the numbers follow. Oils and sauces are the usual source of error.')}</p>
+      <div className="modal-actions"><button className="primary-button" disabled={!chosen.length} onClick={() => onAdd(chosen.map(({ on: _on, base: _base, confidence: _c, note: _n, ...r }) => ({ ...r, name: r.name.slice(0, 80), source })))}>{t(chosen.length === 1 ? 'Add 1 item' : 'Add {n} items', { n: chosen.length })} · {total} kcal</button></div>
     </div>
   )
+}
+
+type Recognition = { lang: string; interimResults: boolean; continuous: boolean; start: () => void; stop: () => void; onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null }
+
+/** Browser speech-to-text, where available (Chrome, Edge, Safari). */
+function useDictation(lang: string, onText: (text: string) => void) {
+  const Ctor = (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }).SpeechRecognition
+    ?? (window as unknown as { webkitSpeechRecognition?: new () => Recognition }).webkitSpeechRecognition
+  const [listening, setListening] = useState(false)
+  const [error, setError] = useState('')
+  const rec = useRef<Recognition>(undefined)
+  const start = () => {
+    if (!Ctor) return
+    if (listening) { rec.current?.stop(); return }
+    const r = new Ctor()
+    r.lang = lang === 'zh' ? 'zh-CN' : 'en-US'
+    r.interimResults = true
+    r.continuous = false
+    r.onresult = (e) => onText(Array.from(e.results).map((x) => x[0].transcript).join(''))
+    r.onend = () => setListening(false)
+    r.onerror = (e) => { setListening(false); setError(e.error === 'not-allowed' ? 'Microphone access was blocked.' : 'Could not hear that. Try again or type it.') }
+    rec.current = r
+    setError('')
+    setListening(true)
+    track('voice_used')
+    r.start()
+  }
+  useEffect(() => () => rec.current?.stop(), [])
+  return { supported: !!Ctor, listening, start, error }
 }
 
 function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void }) {
@@ -121,6 +179,7 @@ function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [items, setItems] = useState<AiFoodItem[]>()
+  const voice = useDictation(lang, setText)
   const run = async () => {
     setBusy(true); setError(''); setItems(undefined)
     try { const res = await api.aiFood(token, { text: text.trim(), lang }); if (!res.items.length) throw new Error('Nothing recognised. Try describing portions, e.g. "1 cup rice".'); setItems(res.items) }
@@ -129,7 +188,12 @@ function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void 
   return (
     <div>
       <AiQuota />
-      <textarea className="ai-input" rows={3} maxLength={500} placeholder={t('Describe what you ate, e.g. "a bowl of beef noodle soup and a can of coke" or "2 eggs, toast with butter"')} value={text} onChange={(e) => setText(e.target.value)} />
+      <div className="ai-input-wrap">
+        <textarea className="ai-input" rows={3} maxLength={500} placeholder={t('Describe what you ate, e.g. "a bowl of beef noodle soup and a can of coke" or "2 eggs, toast with butter"')} value={text} onChange={(e) => setText(e.target.value)} />
+        {voice.supported && <button type="button" className={`mic-button${voice.listening ? ' on' : ''}`} onClick={voice.start} aria-label={t(voice.listening ? 'Stop dictation' : 'Say what you ate')}>{voice.listening ? <MicOff size={18} /> : <Mic size={18} />}</button>}
+      </div>
+      {voice.listening && <p className="form-note ok">{t('Listening… say what you ate and how much.')}</p>}
+      {voice.error && <p className="form-note warn">{t(voice.error)}</p>}
       <div className="modal-actions"><button className="primary-button" disabled={busy || text.trim().length < 2} onClick={run}>{busy ? <><RefreshCw className="spin" size={16} />{t('Estimating…')}</> : <><Sparkles size={16} />{t('Estimate')}</>}</button></div>
       {error && <p className="form-note warn" role="alert">{error}</p>}
       {items && <EstimateList items={items} onAdd={onAdd} source="ai" />}
@@ -185,6 +249,8 @@ function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => vo
 
 function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => void; autoStart?: boolean; onSwitch: (tab: Tab) => void }) {
   const { t } = useI18n()
+  const { session } = useStore()
+  const [contributing, setContributing] = useState(false)
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -200,7 +266,7 @@ function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => v
   const lookup = async (value = code) => {
     const clean = value.replace(/\D/g, '')
     if (clean.length < 8) { setError(t('Enter the 8–14 digit number under the barcode.')); return }
-    setBusy(true); setError(''); setNotFound(false); setProduct(undefined)
+    setBusy(true); setError(''); setNotFound(false); setProduct(undefined); setContributing(false)
     try { const res = await api.barcode(clean); setProduct(res.product); setGrams(res.product.servingGrams ?? 100) }
     catch (err) { setNotFound((err as ApiError).status === 404); setError(t((err as Error).message)) } finally { setBusy(false) }
   }
@@ -262,15 +328,18 @@ function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => v
         <button className="primary-button" disabled={busy}>{busy ? t('Looking up…') : t('Look up')}</button>
       </form>
       {error && <p className="form-note warn" role="alert">{error}</p>}
-      {notFound && (
+      {notFound && !contributing && (
         <div className="modal-actions start">
+          {session && <button className="primary-button small" onClick={() => setContributing(true)}><PackagePlus size={15} />{t('Add it from the label')}</button>}
           <button className="secondary-button small" onClick={() => onSwitch('ai')}><Sparkles size={15} />{t('Describe it instead')}</button>
-          <button className="secondary-button small" onClick={() => onSwitch('manual')}>{t('Enter from the label')}</button>
+          {!session && <button className="secondary-button small" onClick={() => onSwitch('manual')}>{t('Enter from the label')}</button>}
         </div>
       )}
+      {notFound && contributing && session && <ContributeForm token={session.token} code={code.replace(/\D/g, '')} onCancel={() => setContributing(false)} onDone={(p) => { setContributing(false); setNotFound(false); setError(''); setProduct(p); setGrams(p.servingGrams ?? 100) }} />}
       {product && portion && (
         <div className="food-detail">
           <h3>{product.name}{product.brand ? <small> · {product.brand}</small> : null}</h3>
+          {product.community && <p className="community-tag"><Users size={13} />{t('Added by a FitFlow user from the label')}</p>}
           <p className="muted">{t('Per 100 g:')} {product.per100.kcal} kcal · P {product.per100.protein} · C {product.per100.carbs} · F {product.per100.fat}</p>
           <label className="inline-field">{t('Amount (g)')}<input type="number" min={1} value={grams} onChange={(e) => setGrams(Number(e.target.value))} /></label>
           <p><strong>{portion.kcal} kcal</strong> · P {portion.protein} g · C {portion.carbs} g · F {portion.fat} g</p>
@@ -282,6 +351,40 @@ function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => v
       )}
       <p className="form-note">{t('Product data from Open Food Facts (open database, may contain errors).')}</p>
     </div>
+  )
+}
+
+/** Type in a nutrition label once, so everyone who scans this barcode finds it. */
+function ContributeForm({ token, code, onDone, onCancel }: { token: string; code: string; onDone: (p: BarcodeProduct) => void; onCancel: () => void }) {
+  const { t } = useI18n()
+  const [f, setF] = useState({ name: '', brand: '', servingGrams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0 })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const num = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Math.max(0, Number(e.target.value)) })
+  const implied = Math.round(macroKcal(f))
+  const mismatch = f.kcal >= 20 && implied > 0 && Math.abs(implied - f.kcal) > Math.max(40, f.kcal * 0.35)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setBusy(true); setError('')
+    try {
+      const res = await api.barcodeContribute(token, code, { name: f.name.trim(), brand: f.brand.trim() || undefined, servingGrams: f.servingGrams || undefined, per100: { kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat } })
+      onDone(res.product)
+    } catch (err) { setError(t((err as Error).message)) } finally { setBusy(false) }
+  }
+  return (
+    <form className="form contribute-form" onSubmit={(e) => void submit(e)}>
+      <p className="form-note span-2">{t('Copy the "per 100 g" column from the nutrition label. Everyone who scans this barcode after you will find it.')}</p>
+      <label>{t('Product name')}<input required maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
+      <label>{t('Brand (optional)')}<input maxLength={40} value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} /></label>
+      <label>{t('Calories per 100 g')}<input type="number" min={0} max={900} required value={f.kcal || ''} onChange={num('kcal')} /></label>
+      <label>{t('Serving size (g, optional)')}<input type="number" min={0} value={f.servingGrams || ''} onChange={num('servingGrams')} /></label>
+      <label>{t('Protein (g)')}<input type="number" min={0} max={100} step=".1" value={f.protein || ''} onChange={num('protein')} /></label>
+      <label>{t('Carbs (g)')}<input type="number" min={0} max={100} step=".1" value={f.carbs || ''} onChange={num('carbs')} /></label>
+      <label>{t('Fat (g)')}<input type="number" min={0} max={100} step=".1" value={f.fat || ''} onChange={num('fat')} /></label>
+      {mismatch && <p className="form-note warn span-2">{t('These macros add up to about {n} kcal. Double-check the label.', { n: implied })}</p>}
+      {error && <p className="form-note warn span-2" role="alert">{error}</p>}
+      <div className="modal-actions span-2"><button type="button" className="secondary-button" onClick={onCancel}>{t('Cancel')}</button><button className="primary-button" disabled={busy || !f.name.trim()}>{busy ? t('Saving…') : t('Save and use')}</button></div>
+    </form>
   )
 }
 

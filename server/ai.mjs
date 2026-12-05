@@ -51,7 +51,8 @@ const SAFETY = `Safety rules you must always follow:
 - If the user mentions pain, injury, chest pain, dizziness, pregnancy, a medical condition or medication, advise them to consult a qualified professional, and keep suggestions conservative.
 - Never recommend eating below 1200 kcal/day (women) or 1500 kcal/day (men), extreme fasting, purging, or losing more than 1% of body weight per week.
 - If the user shows signs of disordered eating or extreme distress, respond with care, avoid numbers, and encourage them to reach out to a professional or someone they trust.
-- Do not recommend supplements beyond basic ones (protein powder, creatine, vitamin D, caffeine) and never prescription drugs or anabolic steroids.`
+- Do not recommend supplements beyond basic ones (protein powder, creatine, vitamin D, caffeine) and never prescription drugs or anabolic steroids.
+- If the user data says glp1 is true, the user takes a GLP-1 medication: focus on protein at every meal, hydration, fibre, smaller meals and strength training to keep muscle. Never comment on doses, timing or whether to take it; refer those questions to their prescriber.`
 
 function contextBlock(context) {
   const raw = JSON.stringify(context ?? {})
@@ -76,15 +77,23 @@ ${request ? `Additional request from the user: ${request}` : 'No additional requ
 
 const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >= 0 ? Math.min(max, Math.round(n * 10) / 10) : 0 }
 
+const CONFIDENCE = new Set(['high', 'medium', 'low'])
+
 export async function estimateFood({ text, image, lang = 'en' }) {
   const cfg = aiConfig()
-  const system = `You are a nutrition analyst. Estimate the foods and portions, then the calories and macronutrients for each item, using typical recipes and USDA-style reference values.
-Reply with ONLY a JSON object: {"items":[{"name":"short food name in ${lang === 'zh' ? 'Simplified Chinese' : 'English'}","grams":250,"kcal":420,"protein":25,"carbs":40,"fat":15}]}
-Rules: one item per distinct food or drink; include cooking oil and sauces you can reasonably infer; grams is the estimated edible portion weight; numbers only, no ranges. If there is no food, return {"items":[]}.`
+  const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
+  const system = `You are a nutrition analyst who knows home cooking and restaurant food from every cuisine, especially Chinese (all regional styles), Japanese, Korean, Southeast Asian and Indian food as well as Western food. Estimate the foods and portions, then the calories and macronutrients for each item, using typical recipes and USDA / China Food Composition style reference values.
+Reply with ONLY a JSON object: {"items":[{"name":"short food name in ${langName}","grams":250,"kcal":420,"protein":25,"carbs":40,"fat":15,"confidence":"high|medium|low","note":"optional, max 12 words, the main assumption in ${langName}"}]}
+Rules:
+- One item per distinct dish, food or drink. For a shared dish (e.g. family-style Chinese plates) estimate one person's portion and say so in note.
+- Include cooking oil the way the dish is normally cooked: Chinese stir-fries and braises typically use 10-20 g oil per plate, deep-fried items absorb more. Count sauces, sugar in drinks and rice or noodles served with the meal as their own items.
+- grams is the estimated edible portion weight. Numbers only, no ranges.
+- confidence: high when the food and portion are clear, medium when the portion or recipe is uncertain, low when you are guessing what the food is. Never leave out an item because you are unsure; mark it low instead.
+- If there is no food, return {"items":[]}.`
   const content = image
     ? [{ type: 'text', text: text ? `Meal photo. Extra context from the user: ${text}` : 'Meal photo. Estimate everything visible.' }, { type: 'image_url', image_url: { url: image } }]
     : `Meal description: ${text}`
-  const reply = await chat([{ role: 'system', content: system }, { role: 'user', content }], { model: image ? cfg.visionModel : cfg.model, maxTokens: 900, temperature: 0.2 })
+  const reply = await chat([{ role: 'system', content: system }, { role: 'user', content }], { model: image ? cfg.visionModel : cfg.model, maxTokens: 1200, temperature: 0.2 })
   const parsed = extractJson(reply)
   if (!parsed || !Array.isArray(parsed.items)) throw new AiError('Could not read the estimate. Try again.')
   return parsed.items.slice(0, 15).map((i) => {
@@ -93,6 +102,8 @@ Rules: one item per distinct food or drink; include cooking oil and sauces you c
       grams: num(i?.grams, 3000) || undefined,
       protein: num(i?.protein, 300), carbs: num(i?.carbs, 600), fat: num(i?.fat, 300),
       kcal: Math.round(num(i?.kcal, 5000)),
+      confidence: CONFIDENCE.has(i?.confidence) ? i.confidence : 'medium',
+      note: i?.note ? String(i.note).slice(0, 120) : undefined,
     }
     // If calories are missing or inconsistent with the macros, trust the macros.
     const implied = Math.round(item.protein * 4 + item.carbs * 4 + item.fat * 9)

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, CheckCircle2, Minus, RefreshCw, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { Check, CheckCircle2, Dumbbell, Minus, RefreshCw, ShieldCheck, Sparkles, Users, Utensils, X } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { AuthForm } from '../components/AuthForm'
@@ -8,7 +8,7 @@ import { api, formatPrice } from '../lib/api'
 import { COMPARE_ROWS, PRO_FEATURES } from '../lib/pro'
 import { track } from '../lib/telemetry'
 
-type Billing = 'monthly' | 'yearly'
+type Billing = 'monthly' | 'yearly' | 'family'
 
 export default function Pro() {
   const { session, account, isPro, billing, refreshAccount, notify, update, state } = useStore()
@@ -38,8 +38,12 @@ export default function Pro() {
   const yearly = formatPrice(prices.yearly, locale)
   const yearlyPerMonth = formatPrice(prices.yearly, locale, 12)
   const saving = Math.round((1 - prices.yearly.amount / (prices.monthly.amount * 12)) * 100)
+  const familyPrice = prices.family ? formatPrice(prices.family, locale) : undefined
+  const familySize = billing?.familySize ?? 6
+  const familyPerPerson = prices.family ? formatPrice({ ...prices.family, amount: prices.family.amount / familySize }, locale, 12) : undefined
   const freeN = billing?.freeAiWeekly ?? 5
-  const trial = plan === 'yearly' && (account?.plan?.trialAvailable ?? true) && (billing?.trialDays ?? 0) > 0
+  const trial = plan !== 'monthly' && (account?.plan?.trialAvailable ?? true) && (billing?.trialDays ?? 0) > 0
+  const planPrice = plan === 'yearly' ? yearly : plan === 'family' ? familyPrice ?? yearly : monthly
   const enabled = !!billing?.enabled
 
   const checkout = async (which: Billing) => {
@@ -64,7 +68,7 @@ export default function Pro() {
         <div className="pro-hero owned">
           <span className="pro-badge"><Sparkles size={14} />PRO</span>
           <h1>{t("You're on FitFlow Pro")}</h1>
-          <p>{p?.status === 'comp' ? t('Complimentary access.') : p?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: new Date(p.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })
+          <p>{p?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: p.familyOwner ?? '' }) : p?.status === 'comp' ? t('Complimentary access.') : p?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: new Date(p.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })
             : p?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: new Date(p.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })
               : t('Renews on {date}.', { date: new Date(p?.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })}</p>
           <div className="hero-actions">
@@ -91,6 +95,11 @@ export default function Pro() {
 
       <ul className="pro-list">{PRO_FEATURES.map((f) => <li key={f.key}><Sparkles size={18} /><span><strong>{t(f.title)}</strong><small>{t(f.text)}</small></span></li>)}</ul>
 
+      <div className="two-in-one">
+        <span><Dumbbell size={18} />{t('Workout app')}</span><b>+</b><span><Utensils size={18} />{t('Nutrition app')}</span><b>+</b><span><Sparkles size={18} />{t('AI coach')}</span>
+        <small>{t('One subscription instead of two or three, and they finally talk to each other: your food follows your training, and your training follows your recovery.')}</small>
+      </div>
+
       <div className="plan-picker" role="radiogroup" aria-label={t('Billing period')}>
         <button role="radio" aria-checked={plan === 'yearly'} className={`plan-option${plan === 'yearly' ? ' active' : ''}`} onClick={() => setPlan('yearly')}>
           {saving > 0 && <em className="plan-tag">{t('Save {n}%', { n: saving })}</em>}
@@ -103,6 +112,14 @@ export default function Pro() {
           <span className="plan-price">{monthly}<small>{t('/month')}</small></span>
           <small>{t('Billed monthly')}</small>
         </button>
+        {billing?.family && familyPrice && (
+          <button role="radio" aria-checked={plan === 'family'} className={`plan-option family${plan === 'family' ? ' active' : ''}`} onClick={() => setPlan('family')}>
+            <em className="plan-tag">{t('Up to {n} people', { n: familySize })}</em>
+            <strong><Users size={15} /> {t('Family')}</strong>
+            <span className="plan-price">{familyPerPerson}<small>{t('/person/month')}</small></span>
+            <small>{t('{price} billed yearly', { price: familyPrice })}</small>
+          </button>
+        )}
       </div>
 
       {!enabled && <button className="primary-button wide pro-cta" disabled><Sparkles size={18} />{t('Coming soon')}</button>}
@@ -113,15 +130,16 @@ export default function Pro() {
       {enabled && session && <>
         <button className="primary-button wide pro-cta" disabled={busy} onClick={() => void checkout(plan)}>
           {busy ? <RefreshCw className="spin" size={18} /> : <Sparkles size={18} />}
-          {trial ? t('Start {n}-day free trial', { n: billing?.trialDays ?? 7 }) : t('Subscribe for {price}', { price: plan === 'yearly' ? yearly : monthly })}
+          {trial ? t('Start {n}-day free trial', { n: billing?.trialDays ?? 7 }) : t('Subscribe for {price}', { price: planPrice })}
         </button>
         {error && <p className="form-note warn" role="alert">{error}</p>}
       </>}
       <p className="billing-terms">
         <ShieldCheck size={14} />
         {trial
-          ? t('Free for {n} days, then {price} per year. Cancel any time before the trial ends and you will not be charged.', { n: billing?.trialDays ?? 7, price: yearly })
-          : t('{price} per {period}, renews automatically. Cancel any time in Manage subscription.', { price: plan === 'yearly' ? yearly : monthly, period: t(plan === 'yearly' ? 'year' : 'month') })}
+          ? t('Free for {n} days, then {price} per year. Cancel any time before the trial ends and you will not be charged.', { n: billing?.trialDays ?? 7, price: planPrice })
+          : t('{price} per {period}, renews automatically. Cancel any time in Manage subscription.', { price: planPrice, period: t(plan === 'monthly' ? 'month' : 'year') })}
+        {plan === 'family' && <> {t('Add up to {n} people by email from your profile after you subscribe.', { n: familySize - 1 })}</>}
         {' '}<a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a>
       </p>
 
@@ -133,6 +151,7 @@ export default function Pro() {
       <div className="faq">
         <details><summary>{t('What happens to my data if I cancel?')}</summary><p>{t('Nothing is deleted. You keep every log and your plan, and go back to the free plan with {n} AI uses a week.', { n: freeN })}</p></details>
         <details><summary>{t('Is the free plan really free?')}</summary><p>{t('Yes. Logging, plans, barcode scanning, sync and progress tracking are free forever, with no ads.')}</p></details>
+        {billing?.family && <details><summary>{t('How does the family plan work?')}</summary><p>{t('One payment covers you and up to {n} other people. Add their email in your profile; they get Pro as soon as they sign in with it, and each person keeps their own private data.', { n: familySize - 1 })}</p></details>}
         <details><summary>{t('How does the trial work?')}</summary><p>{t('The yearly plan includes a {n}-day free trial for new subscribers. You are only charged if you keep Pro after the trial, and you can cancel from your profile at any time.', { n: billing?.trialDays ?? 7 })}</p></details>
       </div>
     </section>
