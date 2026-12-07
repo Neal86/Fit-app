@@ -87,6 +87,7 @@ See `.env.example`. All variables are optional.
 | `BACKUP_KEEP` | Daily snapshots kept in `/data/backups` (default 14) |
 | `STRIPE_SECRET_KEY` | Stripe secret key. With the two price IDs it enables Pro checkout |
 | `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY` | Stripe recurring Price IDs (e.g. $9.99/month, $59.99/year). The app shows the real amounts from Stripe |
+| `STRIPE_AUTOMATIC_TAX` | `1` to let Stripe Tax add sales tax / VAT at checkout |
 | `STRIPE_PRICE_FAMILY` | Optional yearly family Price ID (e.g. $89.99/year for up to 4 people). The owner adds members by email in Profile |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint `https://<domain>/api/stripe/webhook` |
 | `FREE_AI_WEEKLY` | Free AI requests per user per week (default 5) |
@@ -96,6 +97,8 @@ See `.env.example`. All variables are optional.
 | `AI_IMAGE_DETAIL` | Image detail for photo recognition: `auto` (default), `low` (cheapest), `high` |
 | `AI_REASONING_EFFORT` | For gpt-5 / o-series models only, e.g. `minimal` or `low` |
 | `AI_PRICE_IN` / `AI_PRICE_OUT` | USD per 1M tokens for the admin cost estimate when the model is not built in |
+
+**Stripe in one step.** `STRIPE_SECRET_KEY=sk_test_... APP_URL=https://your-domain node scripts/stripe-setup.mjs` creates the product, the three prices, the webhook and the customer portal, and prints the variables for Coolify. Run it again with the `sk_live_` key when going live.
 
 **Choosing a cheaper photo model.** Before changing `AI_VISION_MODEL`, measure it on your own photos:
 put meal photos and a `labels.csv` (`file,kcal,protein`) with the real values in a folder and run

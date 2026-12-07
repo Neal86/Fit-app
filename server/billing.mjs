@@ -128,6 +128,8 @@ export async function createCheckout(db, user, plan, origin) {
     ...(row.stripe_customer_id ? { customer: row.stripe_customer_id } : { customer_email: row.email }),
     client_reference_id: user.id,
     allow_promotion_codes: 'true',
+    // Optional: let Stripe Tax add sales tax / VAT (needs Stripe Tax set up in the dashboard).
+    ...(process.env.STRIPE_AUTOMATIC_TAX === '1' ? { automatic_tax: { enabled: 'true' }, ...(row.stripe_customer_id ? { customer_update: { address: 'auto' } } : {}) } : {}),
     subscription_data: { metadata: { user_id: user.id }, ...(plan !== 'monthly' && !row.trial_used ? { trial_period_days: TRIAL_DAYS } : {}) },
     metadata: { user_id: user.id },
     success_url: `${origin}/pro?checkout=success`,
