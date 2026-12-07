@@ -11,12 +11,24 @@ export function aiConfig() {
 
 class AiError extends Error { constructor(message, status = 502) { super(message); this.status = status; this.expose = true } }
 
+let usageRecorder = () => {}
+/** Called after every AI response with { model, input, output } token counts. */
+export function setUsageRecorder(fn) { usageRecorder = fn }
+
+/** OpenAI reasoning models (gpt-5 family, o-series) take different parameters. */
+const isReasoning = (model) => /^(gpt-5|o\d)/i.test(model.replace(/^openai\//, ''))
+
 async function chat(messages, { model, maxTokens = 1200, temperature = 0.4 } = {}) {
   const cfg = aiConfig()
+  const m = model || cfg.model
+  const params = isReasoning(m)
+    // Reasoning tokens count against the limit, so allow more; effort is configurable.
+    ? { max_completion_tokens: maxTokens * 4, ...(process.env.AI_REASONING_EFFORT ? { reasoning_effort: process.env.AI_REASONING_EFFORT } : {}) }
+    : { temperature, max_tokens: maxTokens }
   const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
-    body: JSON.stringify({ model: model || cfg.model, messages, temperature, max_tokens: maxTokens }),
+    body: JSON.stringify({ model: m, messages, ...params }),
     signal: AbortSignal.timeout(80_000),
   }).catch((err) => { throw new AiError(err?.name === 'TimeoutError' ? 'The AI took too long to respond. Try again.' : 'Could not reach the AI service.') })
   const body = await res.json().catch(() => ({}))
@@ -24,6 +36,7 @@ async function chat(messages, { model, maxTokens = 1200, temperature = 0.4 } = {
     console.error('AI provider error', res.status, JSON.stringify(body).slice(0, 400))
     throw new AiError(res.status === 429 ? 'The AI service is busy. Try again in a minute.' : 'The AI service returned an error. Try again.')
   }
+  try { usageRecorder({ model: m, input: Number(body?.usage?.prompt_tokens) || 0, output: Number(body?.usage?.completion_tokens) || 0 }) } catch { /* never block a reply on accounting */ }
   const content = body?.choices?.[0]?.message?.content
   const text = Array.isArray(content) ? content.map((c) => c?.text || '').join('') : String(content || '')
   if (!text.trim()) throw new AiError('The AI returned an empty answer. Try again.')
@@ -79,7 +92,7 @@ const num = (v, max) => { const n = Number(v); return Number.isFinite(n) && n >=
 
 const CONFIDENCE = new Set(['high', 'medium', 'low'])
 
-export async function estimateFood({ text, image, lang = 'en' }) {
+export async function estimateFood({ text, image, lang = 'en', model, detail = process.env.AI_IMAGE_DETAIL || 'auto' }) {
   const cfg = aiConfig()
   const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
   const system = `You are a nutrition analyst who knows home cooking and restaurant food from every cuisine, especially Chinese (all regional styles), Japanese, Korean, Southeast Asian and Indian food as well as Western food. Estimate the foods and portions, then the calories and macronutrients for each item, using typical recipes and USDA / China Food Composition style reference values.
@@ -91,9 +104,9 @@ Rules:
 - confidence: high when the food and portion are clear, medium when the portion or recipe is uncertain, low when you are guessing what the food is. Never leave out an item because you are unsure; mark it low instead.
 - If there is no food, return {"items":[]}.`
   const content = image
-    ? [{ type: 'text', text: text ? `Meal photo. Extra context from the user: ${text}` : 'Meal photo. Estimate everything visible.' }, { type: 'image_url', image_url: { url: image } }]
+    ? [{ type: 'text', text: text ? `Meal photo. Extra context from the user: ${text}` : 'Meal photo. Estimate everything visible.' }, { type: 'image_url', image_url: { url: image, detail } }]
     : `Meal description: ${text}`
-  const reply = await chat([{ role: 'system', content: system }, { role: 'user', content }], { model: image ? cfg.visionModel : cfg.model, maxTokens: 1200, temperature: 0.2 })
+  const reply = await chat([{ role: 'system', content: system }, { role: 'user', content }], { model: model || (image ? cfg.visionModel : cfg.model), maxTokens: 1200, temperature: 0.2 })
   const parsed = extractJson(reply)
   if (!parsed || !Array.isArray(parsed.items)) throw new AiError('Could not read the estimate. Try again.')
   return parsed.items.slice(0, 15).map((i) => {

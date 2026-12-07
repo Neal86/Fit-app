@@ -11,7 +11,8 @@ import { pull, push } from './sync.mjs'
 import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
 import { addFamilyMember, billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, FAMILY_EXTRA, familyConfigured, freeAiWeekly, handleEvent, prices, removeFamilyMember, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
-import { aiConfig, estimateFood, coachReply, buildPlan } from './ai.mjs'
+import { aiConfig, estimateFood, coachReply, buildPlan, setUsageRecorder } from './ai.mjs'
+import { aiSpend } from './costs.mjs'
 
 const scrypt = promisify(scryptCb)
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -75,7 +76,7 @@ function limiter(max, windowMs) {
     return entry.count <= max
   }
 }
-const authLimit = limiter(10, 15 * 60 * 1000)
+const authLimit = limiter(Number(process.env.AUTH_RATE_LIMIT || 10), 15 * 60 * 1000)
 const aiLimit = limiter(Number(process.env.AI_HOURLY_LIMIT || 40), 60 * 60 * 1000)
 const barcodeLimit = limiter(60, 60 * 60 * 1000)
 const mailLimit = limiter(5, 60 * 60 * 1000)
@@ -264,6 +265,11 @@ route('GET', /^\/api\/ai\/status$/, (_req, res) => {
   json(res, 200, { enabled: cfg.enabled, vision: cfg.vision })
 })
 
+setUsageRecorder(({ model, input, output }) => {
+  db.prepare(`INSERT INTO ai_tokens (day, model, calls, input, output) VALUES (?, ?, 1, ?, ?)
+    ON CONFLICT(day, model) DO UPDATE SET calls = calls + 1, input = input + excluded.input, output = output + excluded.output`).run(new Date().toISOString().slice(0, 10), String(model).slice(0, 80), input, output)
+})
+
 function aiGuard(req) {
   const user = requireUser(req)
   if (!aiConfig().enabled) throw new HttpError(503, 'The AI coach is not configured on this server.')
@@ -387,6 +393,7 @@ route('GET', /^\/api\/admin\/stats$/, async (req, res) => {
     records: count('SELECT COUNT(*) AS n FROM records WHERE deleted = 0'),
     contributions: count('SELECT COUNT(DISTINCT code) AS n FROM barcode_contrib'),
     family: count("SELECT COUNT(*) AS n FROM users WHERE sub_plan = 'family' AND pro_until > ?", now()),
+    aiSpend: aiSpend(db.prepare('SELECT model, SUM(calls) AS calls, SUM(input) AS input, SUM(output) AS output FROM ai_tokens WHERE day >= ? GROUP BY model').all(new Date(now() - 30 * 86400000).toISOString().slice(0, 10))),
     subscriptions: {
       pro: count('SELECT COUNT(*) AS n FROM users WHERE pro_until > ?', now()),
       trialing: count("SELECT COUNT(*) AS n FROM users WHERE sub_status = 'trialing' AND pro_until > ?", now()),

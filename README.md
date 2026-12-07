@@ -91,6 +91,17 @@ See `.env.example`. All variables are optional.
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint `https://<domain>/api/stripe/webhook` |
 | `FREE_AI_WEEKLY` | Free AI requests per user per week (default 5) |
 | `PRO_EMAILS` | Emails that get Pro without paying (team, testers) |
+| `PRO_AI_DAILY` | Pro fair-use ceiling: AI requests per user per 24 h (default 50, 0 = none) |
+| `FAMILY_SIZE` | People on a family plan, owner included (default 6) |
+| `AI_IMAGE_DETAIL` | Image detail for photo recognition: `auto` (default), `low` (cheapest), `high` |
+| `AI_REASONING_EFFORT` | For gpt-5 / o-series models only, e.g. `minimal` or `low` |
+| `AI_PRICE_IN` / `AI_PRICE_OUT` | USD per 1M tokens for the admin cost estimate when the model is not built in |
+
+**Choosing a cheaper photo model.** Before changing `AI_VISION_MODEL`, measure it on your own photos:
+put meal photos and a `labels.csv` (`file,kcal,protein`) with the real values in a folder and run
+`AI_API_KEY=... node server/eval-food.mjs ./photos`. It prints the average calorie error, how many
+photos were within 20%, speed and cost per photo for each model and detail level. The admin page
+shows the actual AI spend of the last 30 days.
 | `VITE_API_BASE` | Build-time, native apps only: the deployed server URL |
 
 ## Docker / Coolify

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
-import { AlertTriangle, CreditCard, Database, Download, Sparkles, Users } from 'lucide-react'
+import { AlertTriangle, Bot, CreditCard, Database, Download, Sparkles, Users } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { api, API_BASE, formatPrice, type AdminStats } from '../lib/api'
@@ -48,6 +48,8 @@ export default function Admin() {
           <Stat icon={<Sparkles />} label={t('Pro users')} value={String(stats.subscriptions.pro)} hint={t('{n} in trial', { n: stats.subscriptions.trialing })} />
           <Stat icon={<CreditCard />} label={t('Monthly revenue (est.)')} value={formatPrice({ currency: stats.subscriptions.prices.monthly.currency, amount: stats.subscriptions.monthly * stats.subscriptions.prices.monthly.amount + Math.round((stats.subscriptions.yearly * stats.subscriptions.prices.yearly.amount + (stats.family ?? 0) * (stats.subscriptions.prices.family?.amount ?? 0)) / 12) })} hint={t('{m} monthly · {y} yearly', { m: stats.subscriptions.monthly, y: stats.subscriptions.yearly }) + (stats.family ? ` · ${t('{n} family', { n: stats.family })}` : '')} />
           <Stat icon={<Users />} label={t('Canceling')} value={String(stats.subscriptions.canceling)} />
+          {stats.aiSpend && <Stat icon={<Bot />} label={t('AI cost, last 30 days (est.)')} value={`$${stats.aiSpend.usd.toFixed(2)}${stats.aiSpend.unpriced ? '+' : ''}`}
+            hint={t('{n} calls', { n: stats.aiSpend.calls.toLocaleString() }) + (stats.subscriptions.pro ? ` · ${t('${v} per Pro user', { v: (stats.aiSpend.usd / stats.subscriptions.pro).toFixed(2) })}` : '')} />}
           <Stat icon={<CreditCard />} label={t('Payments')} value={stats.billing ? t('on') : t('off')} hint={stats.billing ? 'Stripe' : t('Set STRIPE_* variables')} />
         </div>
         <div className="progress-layout">

@@ -83,6 +83,8 @@ export type Plan = {
   renews?: number
   /** Email of the family plan owner sharing Pro with this account. */
   familyOwner?: string
+  /** Pro fair-use ceiling per 24 hours. */
+  aiDailyLimit?: number
   /** Present for the owner of an active family plan. */
   family?: { members: string[]; max: number }
   cancelAtPeriodEnd: boolean
@@ -104,6 +106,7 @@ export type AdminStats = {
   users: { total: number; verified: number; new7d: number; active1d: number; active7d: number; active30d: number }
   records: number
   contributions?: number
+  aiSpend?: { days: number; usd: number; calls: number; unpriced: boolean; models: { model: string; calls: number; input: number; output: number; usd?: number }[] }
   family?: number
   subscriptions: { pro: number; trialing: number; monthly: number; yearly: number; canceling: number; prices: BillingConfig['prices'] }
   billing: boolean

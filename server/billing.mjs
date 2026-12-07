@@ -5,7 +5,7 @@ const API = 'https://api.stripe.com/v1'
 const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' }, family: { amount: 8999, currency: 'usd' } }
 export const TRIAL_DAYS = 7
 /** People a family plan covers besides the owner. */
-export const FAMILY_EXTRA = 5
+export const FAMILY_EXTRA = Math.min(9, Math.max(1, Number(process.env.FAMILY_SIZE ?? 6) - 1))
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due'])
 
 export const billingConfigured = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY)
@@ -13,6 +13,8 @@ export const familyConfigured = () => billingConfigured() && !!process.env.STRIP
 const PRICE_ENV = { monthly: 'STRIPE_PRICE_MONTHLY', yearly: 'STRIPE_PRICE_YEARLY', family: 'STRIPE_PRICE_FAMILY' }
 const proEmails = () => new Set((process.env.PRO_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
 export const freeAiWeekly = () => Math.max(0, Number(process.env.FREE_AI_WEEKLY ?? 5))
+/** Fair-use ceiling for Pro: AI requests per rolling 24 hours (0 = no ceiling). Normal use never reaches it. */
+export const proAiDaily = () => Math.max(0, Number(process.env.PRO_AI_DAILY ?? 50))
 
 class BillingError extends Error { constructor(message, status = 502) { super(message); this.status = status; this.expose = true } }
 
@@ -91,6 +93,7 @@ export function entitlement(db, user, now = Date.now()) {
     trialAvailable: !row.trial_used,
     canManage: !!row.stripe_customer_id && billingConfigured(),
     aiLimit: pro ? undefined : freeAiWeekly(),
+    aiDailyLimit: pro && proAiDaily() ? proAiDaily() : undefined,
     aiUsed: pro ? undefined : used,
   }
 }
@@ -101,6 +104,12 @@ export function useAi(db, user, now = Date.now()) {
   if (!ent.pro && ent.aiUsed >= ent.aiLimit) {
     const err = new BillingError("You've used your free AI requests for this week. Upgrade to Pro for unlimited AI.", 402)
     err.code = 'ai_quota'
+    throw err
+  }
+  const daily = proAiDaily()
+  if (ent.pro && daily && db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE user_id = ? AND ts > ?').get(user.id, now - 86400000).n >= daily) {
+    const err = new BillingError("You've reached today's fair-use limit for AI. It resets within 24 hours.", 429)
+    err.code = 'ai_fair_use'
     throw err
   }
   const { lastInsertRowid } = db.prepare('INSERT INTO ai_usage (user_id, ts) VALUES (?, ?)').run(user.id, now)

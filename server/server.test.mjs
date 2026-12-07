@@ -15,7 +15,7 @@ let server, mockAi, base
 let serverOut = ''
 const port = 34000 + Math.floor(Math.random() * 1000)
 
-const reply = (content) => JSON.stringify({ choices: [{ message: { content } }] })
+const reply = (content) => JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 1000, completion_tokens: 200 } })
 
 before(async () => {
   mockAi = http.createServer((req, res) => {
@@ -31,7 +31,7 @@ before(async () => {
   }).listen(0)
   await new Promise((r) => mockAi.once('listening', r))
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./index.mjs', import.meta.url))], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', STRIPE_PRICE_FAMILY: 'price_family', PRO_EMAILS: 'comp@example.com', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', STRIPE_PRICE_FAMILY: 'price_family', PRO_EMAILS: 'comp@example.com', PRO_AI_DAILY: '4', AUTH_RATE_LIMIT: '100', AI_PRICE_IN: '1', AI_PRICE_OUT: '2', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((resolve) => server.stdout.on('data', (d) => { serverOut += String(d); if (String(d).includes('listening')) resolve() }))
@@ -171,7 +171,22 @@ test('free AI quota, Pro via webhook, comp accounts', async () => {
   assert.equal((await call('/api/me', { token })).body.plan.pro, false)
 
   const comp = await call('/api/auth/register', { method: 'POST', body: { email: 'comp@example.com', password: 'password123' } })
-  assert.equal((await call('/api/me', { token: comp.body.token })).body.plan.status, 'comp')
+  const plan = (await call('/api/me', { token: comp.body.token })).body.plan
+  assert.deepEqual([plan.status, plan.aiLimit, plan.aiDailyLimit], ['comp', undefined, 4])
+  // Pro is unlimited within the fair-use ceiling.
+  for (let i = 0; i < 4; i++) assert.equal((await call('/api/ai/coach', { method: 'POST', token: comp.body.token, body: { context: {}, messages: [{ role: 'user', content: 'hi' }] } })).status, 200)
+  const capped = await call('/api/ai/coach', { method: 'POST', token: comp.body.token, body: { context: {}, messages: [{ role: 'user', content: 'hi' }] } })
+  assert.deepEqual([capped.status, capped.body.code], [429, 'ai_fair_use'])
+})
+
+test('admin sees estimated AI spend', async () => {
+  const admin = await call('/api/auth/register', { method: 'POST', body: { email: 'admin@example.com', password: 'password123' } })
+  const token = admin.body?.token ?? (await call('/api/auth/login', { method: 'POST', body: { email: 'admin@example.com', password: 'password123' } })).body.token
+  const { body } = await call('/api/admin/stats', { token })
+  const mock = body.aiSpend.models.find((m) => m.model === 'mock')
+  assert.ok(mock.calls >= 4)
+  // 1000 in + 200 out per call at $1 / $2 per 1M tokens = $0.0014 per call
+  assert.equal(mock.usd, Math.round(mock.calls * 0.0014 * 100) / 100)
 })
 
 test('family plan shares Pro by email', async () => {

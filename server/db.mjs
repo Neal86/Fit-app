@@ -81,6 +81,14 @@ export function openDatabase(path) {
       PRIMARY KEY (owner_id, email)
     );
     CREATE INDEX IF NOT EXISTS family_email ON family_members(email);
+    CREATE TABLE IF NOT EXISTS ai_tokens (
+      day TEXT NOT NULL,
+      model TEXT NOT NULL,
+      calls INTEGER NOT NULL,
+      input INTEGER NOT NULL,
+      output INTEGER NOT NULL,
+      PRIMARY KEY (day, model)
+    );
     CREATE TABLE IF NOT EXISTS daily_events (
       day TEXT NOT NULL,
       name TEXT NOT NULL,

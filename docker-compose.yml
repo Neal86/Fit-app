@@ -32,6 +32,12 @@ services:
       - STRIPE_PRICE_FAMILY=${STRIPE_PRICE_FAMILY:-}
       # Free AI requests per user per week, and emails that get Pro for free
       - FREE_AI_WEEKLY=${FREE_AI_WEEKLY:-5}
+      - PRO_AI_DAILY=${PRO_AI_DAILY:-50}
+      - FAMILY_SIZE=${FAMILY_SIZE:-6}
+      - AI_IMAGE_DETAIL=${AI_IMAGE_DETAIL:-auto}
+      - AI_REASONING_EFFORT=${AI_REASONING_EFFORT:-}
+      - AI_PRICE_IN=${AI_PRICE_IN:-}
+      - AI_PRICE_OUT=${AI_PRICE_OUT:-}
       - PRO_EMAILS=${PRO_EMAILS:-}
     volumes:
       - fitflow-data:/data

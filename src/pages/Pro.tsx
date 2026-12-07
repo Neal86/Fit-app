@@ -152,6 +152,7 @@ export default function Pro() {
         <details><summary>{t('What happens to my data if I cancel?')}</summary><p>{t('Nothing is deleted. You keep every log and your plan, and go back to the free plan with {n} AI uses a week.', { n: freeN })}</p></details>
         <details><summary>{t('Is the free plan really free?')}</summary><p>{t('Yes. Logging, plans, barcode scanning, sync and progress tracking are free forever, with no ads.')}</p></details>
         {billing?.family && <details><summary>{t('How does the family plan work?')}</summary><p>{t('One payment covers you and up to {n} other people. Add their email in your profile; they get Pro as soon as they sign in with it, and each person keeps their own private data.', { n: familySize - 1 })}</p></details>}
+        <details><summary>{t('What does "unlimited" mean?')}</summary><p>{t('Use the AI as much as you like for your own logging and coaching. To keep it fast for everyone, there is a fair-use ceiling of {n} AI requests in 24 hours, far above normal use.', { n: account?.plan?.aiDailyLimit ?? 50 })}</p></details>
         <details><summary>{t('How does the trial work?')}</summary><p>{t('The yearly plan includes a {n}-day free trial for new subscribers. You are only charged if you keep Pro after the trial, and you can cancel from your profile at any time.', { n: billing?.trialDays ?? 7 })}</p></details>
       </div>
     </section>
