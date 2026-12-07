@@ -579,7 +579,7 @@ setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(no
 server.requestTimeout = 120_000
 server.listen(PORT, () => {
   const cfg = aiConfig()
-  console.log(`FitFlow ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · admins ${ADMIN_EMAILS.size}`)
+  console.log(`FitFlow ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · family ${FAMILY_EXTRA + 1} · admins ${ADMIN_EMAILS.size}`)
 })
 
 const shutdown = () => { server.close(() => { db.close(); process.exit(0) }); setTimeout(() => process.exit(0), 5000).unref() }

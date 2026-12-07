@@ -33,7 +33,7 @@ services:
       # Free AI requests per user per week, and emails that get Pro for free
       - FREE_AI_WEEKLY=${FREE_AI_WEEKLY:-5}
       - PRO_AI_DAILY=${PRO_AI_DAILY:-50}
-      - FAMILY_SIZE=${FAMILY_SIZE:-6}
+      - FAMILY_SIZE=${FAMILY_SIZE:-4}
       - AI_IMAGE_DETAIL=${AI_IMAGE_DETAIL:-auto}
       - AI_REASONING_EFFORT=${AI_REASONING_EFFORT:-}
       - AI_PRICE_IN=${AI_PRICE_IN:-}

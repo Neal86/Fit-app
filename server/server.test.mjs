@@ -199,7 +199,7 @@ test('family plan shares Pro by email', async () => {
   const sub = { id: 'evt_f', type: 'customer.subscription.created', data: { object: { id: 'sub_f', customer: 'cus_f', status: 'active', metadata: { user_id: ownerMe.id }, cancel_at_period_end: false, items: { data: [{ current_period_end: end, price: { id: 'price_family', recurring: { interval: 'year' } } }] } } } }
   assert.equal((await webhook(signed(sub))).status, 200)
   const plan = (await call('/api/me', { token: owner.token })).body.plan
-  assert.deepEqual([plan.pro, plan.plan, plan.family.members, plan.family.max], [true, 'family', [], 5])
+  assert.deepEqual([plan.pro, plan.plan, plan.family.members, plan.family.max], [true, 'family', [], 3])
   assert.equal((await call('/api/family', { method: 'POST', token: owner.token, body: { email: 'nope' } })).status, 400)
   const added = await call('/api/family', { method: 'POST', token: owner.token, body: { email: memberEmail.toUpperCase() } })
   assert.deepEqual(added.body.members, [memberEmail])

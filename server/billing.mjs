@@ -5,7 +5,7 @@ const API = 'https://api.stripe.com/v1'
 const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' }, family: { amount: 8999, currency: 'usd' } }
 export const TRIAL_DAYS = 7
 /** People a family plan covers besides the owner. */
-export const FAMILY_EXTRA = Math.min(9, Math.max(1, Number(process.env.FAMILY_SIZE ?? 6) - 1))
+export const FAMILY_EXTRA = Math.min(9, Math.max(1, Number(process.env.FAMILY_SIZE || 4) - 1))
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due'])
 
 export const billingConfigured = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY)

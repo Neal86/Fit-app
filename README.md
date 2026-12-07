@@ -87,12 +87,12 @@ See `.env.example`. All variables are optional.
 | `BACKUP_KEEP` | Daily snapshots kept in `/data/backups` (default 14) |
 | `STRIPE_SECRET_KEY` | Stripe secret key. With the two price IDs it enables Pro checkout |
 | `STRIPE_PRICE_MONTHLY` / `STRIPE_PRICE_YEARLY` | Stripe recurring Price IDs (e.g. $9.99/month, $59.99/year). The app shows the real amounts from Stripe |
-| `STRIPE_PRICE_FAMILY` | Optional yearly family Price ID (e.g. $89.99/year for up to 6 people). The owner adds members by email in Profile |
+| `STRIPE_PRICE_FAMILY` | Optional yearly family Price ID (e.g. $89.99/year for up to 4 people). The owner adds members by email in Profile |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint `https://<domain>/api/stripe/webhook` |
 | `FREE_AI_WEEKLY` | Free AI requests per user per week (default 5) |
 | `PRO_EMAILS` | Emails that get Pro without paying (team, testers) |
 | `PRO_AI_DAILY` | Pro fair-use ceiling: AI requests per user per 24 h (default 50, 0 = none) |
-| `FAMILY_SIZE` | People on a family plan, owner included (default 6) |
+| `FAMILY_SIZE` | People on a family plan, owner included (default 4) |
 | `AI_IMAGE_DETAIL` | Image detail for photo recognition: `auto` (default), `low` (cheapest), `high` |
 | `AI_REASONING_EFFORT` | For gpt-5 / o-series models only, e.g. `minimal` or `low` |
 | `AI_PRICE_IN` / `AI_PRICE_OUT` | USD per 1M tokens for the admin cost estimate when the model is not built in |

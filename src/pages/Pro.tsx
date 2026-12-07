@@ -39,7 +39,7 @@ export default function Pro() {
   const yearlyPerMonth = formatPrice(prices.yearly, locale, 12)
   const saving = Math.round((1 - prices.yearly.amount / (prices.monthly.amount * 12)) * 100)
   const familyPrice = prices.family ? formatPrice(prices.family, locale) : undefined
-  const familySize = billing?.familySize ?? 6
+  const familySize = billing?.familySize ?? 4
   const familyPerPerson = prices.family ? formatPrice({ ...prices.family, amount: prices.family.amount / familySize }, locale, 12) : undefined
   const freeN = billing?.freeAiWeekly ?? 5
   const trial = plan !== 'monthly' && (account?.plan?.trialAvailable ?? true) && (billing?.trialDays ?? 0) > 0
