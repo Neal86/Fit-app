@@ -109,7 +109,7 @@ function Sidebar({ onAdd }: { onAdd: () => void }) {
   const { t } = useI18n()
   return (
     <aside className="sidebar">
-      <Link className="brand" to="/"><span className="brand-mark"><Activity /></span><span>FitFlow</span></Link>
+      <Link className="brand" to="/"><span className="brand-mark"><Activity /></span><span>Oaki Fit</span></Link>
       <button className="sidebar-add" onClick={onAdd}><Plus size={18} />{t('Log something')}</button>
       <nav>
         {sideNav.map(({ to, label, icon: Icon }) => (
@@ -126,7 +126,7 @@ function MobileTopBar() {
   const { t } = useI18n()
   return (
     <div className="mobile-topbar">
-      <Link className="brand small" to="/"><span className="brand-mark"><Activity /></span><span>FitFlow</span></Link>
+      <Link className="brand small" to="/"><span className="brand-mark"><Activity /></span><span>Oaki Fit</span></Link>
       <div className="topbar-actions">
         <SyncBadge status={syncStatus} />
         <ProLink compact />

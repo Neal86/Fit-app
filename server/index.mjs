@@ -1,4 +1,4 @@
-// FitFlow API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
+// Oaki Fit API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
 import http from 'node:http'
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, randomUUID } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -28,7 +28,7 @@ mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
-const APP_VERSION = '4.3.0'
+const APP_VERSION = '4.4.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -424,7 +424,7 @@ const BARCODE_MISS_TTL = 86400000
 /** Open Food Facts lookup for one code. Returns the product, null if unknown, or throws if the service is down. */
 async function fetchProduct(code) {
   const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_en,product_name_zh,brands,serving_quantity,nutriments`, {
-    headers: { 'User-Agent': 'FitFlow/4.2 (fitness tracker)' }, signal: AbortSignal.timeout(10000),
+    headers: { 'User-Agent': 'OakiFit/4.4 (fitness tracker)' }, signal: AbortSignal.timeout(10000),
   }).catch(() => undefined)
   if (!r || r.status >= 500) throw new HttpError(502, 'The food database is not responding. Try again or enter it manually.')
   const body = await r.json().catch(() => ({}))
@@ -498,6 +498,13 @@ route('POST', /^\/api\/food\/barcode\/(\d{8,14})$/, async (req, res, match) => {
 const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10
 
 // ---------- static files ----------
+const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+/** Operator details shown in the terms and privacy policy (LEGAL_NAME, SUPPORT_EMAIL, LEGAL_ADDRESS). */
+const LEGAL_CONTACT = (() => {
+  const { LEGAL_NAME: name, SUPPORT_EMAIL: email, LEGAL_ADDRESS: address } = process.env
+  if (!name && !email) return ''
+  return [name && esc(name), address && esc(address), email && `<a href="mailto:${esc(email)}">${esc(email)}</a>`].filter(Boolean).join(' · ')
+})()
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' }
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest', '.txt'])
 const fileCache = new Map()
@@ -506,8 +513,9 @@ function loadFile(path) {
   const stat = statSync(path)
   const cached = fileCache.get(path)
   if (cached && cached.mtime === stat.mtimeMs) return cached
-  const body = readFileSync(path)
   const ext = extname(path)
+  let body = readFileSync(path)
+  if (ext === '.html' && LEGAL_CONTACT) body = Buffer.from(body.toString('utf8').replace(/<!--LEGAL-->[\s\S]*?<!--\/LEGAL-->/g, LEGAL_CONTACT))
   const entry = { body, gz: COMPRESSIBLE.has(ext) && body.length > 1024 ? gzipSync(body) : undefined, type: MIME[ext] || 'application/octet-stream', mtime: stat.mtimeMs, etag: `"${sha256(body).slice(0, 16)}"` }
   fileCache.set(path, entry)
   return entry
@@ -579,7 +587,7 @@ setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(no
 server.requestTimeout = 120_000
 server.listen(PORT, () => {
   const cfg = aiConfig()
-  console.log(`FitFlow ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · family ${FAMILY_EXTRA + 1} · admins ${ADMIN_EMAILS.size}`)
+  console.log(`Oaki Fit ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · family ${FAMILY_EXTRA + 1} · legal ${LEGAL_CONTACT ? 'set' : 'NOT SET'} · admins ${ADMIN_EMAILS.size}`)
 })
 
 const shutdown = () => { server.close(() => { db.close(); process.exit(0) }); setTimeout(() => process.exit(0), 5000).unref() }

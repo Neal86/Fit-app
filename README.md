@@ -1,6 +1,6 @@
-# FitFlow
+# Oaki Fit
 
-FitFlow is an all-in-one fitness app for Web, iOS and Android: a personalised training plan, set-by-set workout logging with progressive overload, nutrition tracking with AI meal recognition, weight trends, and an AI coach that closes the loop every week. One React/TypeScript codebase, packaged for mobile with Capacitor, served by a small Node API.
+Oaki Fit is an all-in-one fitness app for Web, iOS and Android: a personalised training plan, set-by-set workout logging with progressive overload, nutrition tracking with AI meal recognition, weight trends, and an AI coach that closes the loop every week. One React/TypeScript codebase, packaged for mobile with Capacitor, served by a small Node API.
 
 ## Features
 
@@ -81,7 +81,7 @@ See `.env.example`. All variables are optional.
 | `DATA_DIR` | Where the SQLite database lives (`/data` in Docker — mount a volume) |
 | `CORS_ORIGINS` | Extra web origins allowed to call the API |
 | `SMTP_URL` | SMTP connection for account emails, e.g. `smtps://user:pass@smtp.example.com:465`. Without it, reset links are written to the server log and verification is skipped |
-| `MAIL_FROM` | Sender, e.g. `FitFlow <no-reply@example.com>` |
+| `MAIL_FROM` | Sender, e.g. `Oaki Fit <no-reply@example.com>` |
 | `APP_URL` | Public URL used in email links (defaults to the request host) |
 | `ADMIN_EMAILS` | Comma-separated account emails that can open the admin dashboard |
 | `BACKUP_KEEP` | Daily snapshots kept in `/data/backups` (default 14) |
@@ -91,6 +91,7 @@ See `.env.example`. All variables are optional.
 | `STRIPE_PRICE_FAMILY` | Optional yearly family Price ID (e.g. $89.99/year for up to 4 people). The owner adds members by email in Profile |
 | `STRIPE_WEBHOOK_SECRET` | Signing secret of the webhook endpoint `https://<domain>/api/stripe/webhook` |
 | `FREE_AI_WEEKLY` | Free AI requests per user per week (default 5) |
+| `LEGAL_NAME` / `LEGAL_ADDRESS` / `SUPPORT_EMAIL` | Operator details shown in the terms and privacy policy. Set before public launch |
 | `PRO_EMAILS` | Emails that get Pro without paying (team, testers) |
 | `PRO_AI_DAILY` | Pro fair-use ceiling: AI requests per user per 24 h (default 50, 0 = none) |
 | `FAMILY_SIZE` | People on a family plan, owner included (default 4) |
@@ -120,15 +121,15 @@ VITE_API_BASE=https://your-domain npm run native:sync
 npm run native:open:ios       # or native:open:android
 ```
 
-`native:add:ios` / `native:add:android` create the native folders the first time. App ID: `com.fitflow.app`. See `STORE_RELEASE.md`.
+`native:add:ios` / `native:add:android` create the native folders the first time. App ID: `com.oakifit.app`. See `STORE_RELEASE.md`.
 
 ## Health disclaimer
 
-FitFlow is not a medical device. Calorie targets, BMI, AI estimates and coaching are general information, not medical advice. Targets include safety floors (1,200 kcal women / 1,500 kcal men, no faster than ~1% body weight per week).
+Oaki Fit is not a medical device. Calorie targets, BMI, AI estimates and coaching are general information, not medical advice. Targets include safety floors (1,200 kcal women / 1,500 kcal men, no faster than ~1% body weight per week).
 
 ## Payments (Stripe)
 
-1. In Stripe, create a product "FitFlow Pro" with two recurring prices: $9.99/month and $59.99/year. Copy their Price IDs.
+1. In Stripe, create a product "Oaki Fit Pro" with two recurring prices: $9.99/month and $59.99/year. Copy their Price IDs.
 2. Add a webhook endpoint `https://<your-domain>/api/stripe/webhook` with events `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`. Copy the signing secret.
 3. Enable the Customer Portal (Settings → Billing → Customer portal) so users can cancel and update cards, and turn on trial-ending reminder emails.
 4. Set the `STRIPE_*` variables and redeploy. Test with Stripe test mode keys first.

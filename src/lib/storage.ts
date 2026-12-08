@@ -9,7 +9,7 @@ const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
 /**
  * Convert any supported saved shape (v2 or v3) into a valid v3 state.
- * Returns `undefined` for data that is not a FitFlow state, so callers never
+ * Returns `undefined` for data that is not a Oaki Fit state, so callers never
  * silently replace real data with defaults.
  */
 export function migrate(value: unknown): AppState | undefined {

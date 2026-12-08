@@ -67,7 +67,7 @@ export default function Pro() {
       <section className="pro-page">
         <div className="pro-hero owned">
           <span className="pro-badge"><Sparkles size={14} />PRO</span>
-          <h1>{t("You're on FitFlow Pro")}</h1>
+          <h1>{t("You're on Oaki Fit Pro")}</h1>
           <p>{p?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: p.familyOwner ?? '' }) : p?.status === 'comp' ? t('Complimentary access.') : p?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: new Date(p.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })
             : p?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: new Date(p.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })
               : t('Renews on {date}.', { date: new Date(p?.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })}</p>

@@ -1,14 +1,14 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
-  appId: 'com.fitflow.app',
-  appName: 'FitFlow',
+  appId: 'com.oakifit.app',
+  appName: 'Oaki Fit',
   webDir: 'dist',
   backgroundColor: '#0f172a',
   ios: {
     contentInset: 'automatic',
     preferredContentMode: 'mobile',
-    scheme: 'FitFlow',
+    scheme: 'OakiFit',
   },
   android: {
     backgroundColor: '#0f172a',

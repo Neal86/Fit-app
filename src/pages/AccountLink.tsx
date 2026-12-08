@@ -13,7 +13,7 @@ export default function AccountLink() {
   return (
     <main className="onboarding">
       <div className="onboarding-card narrow">
-        <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>FitFlow</span></div>
+        <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>Oaki Fit</span></div>
         {isReset ? <ResetForm token={token} /> : <VerifyResult token={token} />}
       </div>
     </main>
@@ -66,6 +66,6 @@ function VerifyResult({ token }: { token: string }) {
     {status === 'working' && <p>{t('Verifying…')}</p>}
     {status === 'ok' && <><CheckCircle2 className="ok" size={40} /><h1>{t('Email verified')}</h1><p>{t('The AI coach is now unlocked.')}</p></>}
     {status === 'error' && <><XCircle className="bad" size={40} /><h1>{t('Link not valid')}</h1><p>{t(error)}</p></>}
-    {status !== 'working' && <Link className="primary-button" to="/">{t('Open FitFlow')}</Link>}
+    {status !== 'working' && <Link className="primary-button" to="/">{t('Open Oaki Fit')}</Link>}
   </div>
 }

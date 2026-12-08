@@ -1,4 +1,4 @@
-/* FitFlow v4 components. Builds on the tokens in styles.css. */
+/* Oaki Fit v4 components. Builds on the tokens in styles.css. */
 :root{--blue:#3b82f6;--amber:#f59e0b;--pink:#ec4899;--warn-bg:#fff7ed;--warn:#b45309;--warn-text:#7c2d12;
   --bg:#f5f7fb;--surface:#fff;--input:#fbfcfe;--soft:#eef2f7;--soft-2:#e2e8f0;--text:#0f172a;--text-2:#475569;--muted:#6f7c8f;
   --input-line:#dce3eb;--line:#e8edf3;--tint-green:#effcf4;--tint-blue:#f0f7ff;--shadow:0 12px 30px #0f172a0f;color-scheme:light}

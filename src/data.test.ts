@@ -107,7 +107,7 @@ describe('progress analytics', () => {
 })
 
 describe('storage', () => {
-  it('rejects non-FitFlow data instead of resetting', () => {
+  it('rejects non-Oaki Fit data instead of resetting', () => {
     expect(migrate({ hello: 'world' })).toBeUndefined()
     expect(migrate(null)).toBeUndefined()
   })

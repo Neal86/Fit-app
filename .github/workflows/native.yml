@@ -66,7 +66,7 @@ jobs:
         run: ./gradlew assembleDebug --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: fitflow-android-debug-apk
+          name: oakifit-android-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 14
 
@@ -89,11 +89,11 @@ jobs:
             mkdir -p smoke
             adb install -r android/app/build/outputs/apk/debug/app-debug.apk
             adb logcat -c
-            adb shell am start -W -n com.fitflow.app/.MainActivity
+            adb shell am start -W -n com.oakifit.app/.MainActivity
             sleep 20
             adb exec-out screencap -p > smoke/android-launch.png
             adb logcat -d > smoke/android-logcat.txt
-            adb shell pidof com.fitflow.app || (echo "::error::App is not running after launch" && exit 1)
+            adb shell pidof com.oakifit.app || (echo "::error::App is not running after launch" && exit 1)
             if grep -q "FATAL EXCEPTION" smoke/android-logcat.txt; then echo "::error::App crashed on launch" && exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always() && inputs.smoke_test
@@ -135,10 +135,10 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID"
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/App.app
-          xcrun simctl launch "$UDID" com.fitflow.app
+          xcrun simctl launch "$UDID" com.oakifit.app
           sleep 20
           xcrun simctl io "$UDID" screenshot smoke/ios-launch.png
-          xcrun simctl spawn "$UDID" launchctl list | grep -q com.fitflow.app || (echo "::error::App is not running after launch" && exit 1)
+          xcrun simctl spawn "$UDID" launchctl list | grep -q com.oakifit.app || (echo "::error::App is not running after launch" && exit 1)
       - uses: actions/upload-artifact@v4
         if: always() && inputs.smoke_test
         with:

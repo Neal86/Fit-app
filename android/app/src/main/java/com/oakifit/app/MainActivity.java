@@ -1,4 +1,4 @@
-package com.fitflow.app;
+package com.oakifit.app;
 
 import com.getcapacitor.BridgeActivity;
 
