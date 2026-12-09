@@ -101,6 +101,8 @@ See `.env.example`. All variables are optional.
 
 **Stripe in one step.** `STRIPE_SECRET_KEY=sk_test_... APP_URL=https://your-domain node scripts/stripe-setup.mjs` creates the product, the three prices, the webhook and the customer portal, and prints the variables for Coolify. Run it again with the `sk_live_` key when going live.
 
+**End-to-end tests.** `node e2e/mocks.mjs &` starts local stand-ins for the AI, Stripe and SMTP; `bash e2e/server.sh &` starts the app wired to them; `python3 e2e/run.py` (needs Playwright for Python) then walks through 23 flows in a real browser: onboarding, workouts, food logging, sync between two devices, email verification and password reset, AI and quota, checkout, family plan, barcode, admin, layout at 360 px in Chinese, offline. `E2E_BASE=https://your-domain python3 e2e/run.py guest` runs the account-free flows against a live site.
+
 **Choosing a cheaper photo model.** Before changing `AI_VISION_MODEL`, measure it on your own photos:
 put meal photos and a `labels.csv` (`file,kcal,protein`) with the real values in a folder and run
 `AI_API_KEY=... node server/eval-food.mjs ./photos`. It prints the average calorie error, how many

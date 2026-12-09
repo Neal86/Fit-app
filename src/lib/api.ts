@@ -98,7 +98,7 @@ export type BillingConfig = { enabled: boolean; family?: boolean; familySize?: n
 
 /** Format a Stripe amount (minor units) for display. */
 export const formatPrice = (p: Price, locale?: string, divisor = 1) =>
-  new Intl.NumberFormat(locale ?? 'en-US', { style: 'currency', currency: p.currency.toUpperCase() }).format(p.amount / 100 / divisor)
+  new Intl.NumberFormat(locale ?? 'en-US', { style: 'currency', currency: p.currency.toUpperCase(), currencyDisplay: 'narrowSymbol' }).format(p.amount / 100 / divisor)
 
 export type AuthResult = { token: string; email: string; verified: boolean; admin: boolean }
 export type AdminStats = {

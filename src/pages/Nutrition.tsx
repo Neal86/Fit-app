@@ -20,7 +20,7 @@ const MEALS: { key: Meal; label: string }[] = [
 ]
 
 export default function Nutrition() {
-  const { state, update } = useStore()
+  const { state, update, notify } = useStore()
   const { t, locale } = useI18n()
   const [date, setDate] = useState(today())
   const [adding, setAdding] = useState<Meal>()
@@ -44,7 +44,12 @@ export default function Nutrition() {
   const isToday = date === today()
   const label = isToday ? t('Today') : date === addDays(today(), -1) ? t('Yesterday') : parseLocal(date).toLocaleDateString(locale, { weekday: 'short', month: 'short', day: 'numeric' })
 
-  const remove = (id: string) => update((s) => ({ ...s, foodLog: s.foodLog.filter((f) => f.id !== id), deleted: [...s.deleted, id] }), t('Entry removed'))
+  const remove = (id: string) => {
+    const entry = state.foodLog.find((f) => f.id === id)
+    update((s) => ({ ...s, foodLog: s.foodLog.filter((f) => f.id !== id), deleted: [...s.deleted, id] }))
+    // Undo restores it under a new id, so the deletion that may already have synced stays valid.
+    if (entry) notify('Entry removed', { label: 'Undo', run: () => update((s) => ({ ...s, foodLog: [...s.foodLog, { ...entry, id: uid() }] })) })
+  }
   const addWater = (ml: number) => update((s) => ({ ...s, water: [...s.water, { id: uid(), date, ml }] }))
   const undoWater = () => {
     const last = [...state.water].reverse().find((w) => w.date === date)

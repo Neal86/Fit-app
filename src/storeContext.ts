@@ -10,7 +10,9 @@ export type Store = {
   update: (fn: (s: AppState) => AppState, message?: string) => void
   replace: (next: AppState, message?: string) => void
   toast: string
-  notify: (message: string) => void
+  /** Action offered on the current toast (e.g. Undo). */
+  toastAction?: { label: string; run: () => void }
+  notify: (message: string, action?: { label: string; run: () => void }) => void
   session?: Session
   signIn: (mode: 'login' | 'register', email: string, password: string) => Promise<void>
   signOut: () => Promise<void>

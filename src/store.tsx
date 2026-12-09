@@ -11,6 +11,8 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const [state, setState] = useState<AppState>(loadState)
   const stateRef = useRef(state)
   const [toast, setToast] = useState('')
+  const [toastAction, setToastAction] = useState<{ label: string; run: () => void }>()
+  const notify = useCallback((message: string, action?: { label: string; run: () => void }) => { setToastAction(action); setToast(message) }, [])
   const [session, setSession] = useState<Session | undefined>(loadSession)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(session ? 'syncing' : 'local')
   const [syncError, setSyncError] = useState<string>()
@@ -48,11 +50,11 @@ export function StoreProvider({ children }: PropsWithChildren) {
     }
     stateRef.current = stamped
     setState(stamped)
-    if (!saveState(stamped)) setToast('Storage is full — export a backup and clear old data.')
-    else if (message) setToast(message)
+    if (!saveState(stamped)) notify('Storage is full — export a backup and clear old data.')
+    else if (message) notify(message)
     // No network chatter during a workout; the session's end triggers a sync.
     if (!fromSync && !stamped.activeSession) schedulePush()
-  }, [schedulePush])
+  }, [schedulePush, notify])
 
   const update = useCallback((fn: (s: AppState) => AppState, message?: string) => commit(fn(stateRef.current), message), [commit])
   const replace = useCallback((next: AppState, message?: string) => commit(next, message), [commit])
@@ -85,12 +87,12 @@ export function StoreProvider({ children }: PropsWithChildren) {
       setSyncError(undefined)
     } catch (err) {
       const e = err as ApiError
-      if (e.status === 401) { saveSession(undefined); setSession(undefined); setAccount(undefined); setSyncStatus('local'); setToast('Signed out — please sign in again.') }
+      if (e.status === 401) { saveSession(undefined); setSession(undefined); setAccount(undefined); setSyncStatus('local'); notify('Signed out — please sign in again.') }
       else { setSyncStatus(e.status === 0 ? 'offline' : 'error'); setSyncError(e.message) }
     } finally {
       syncing.current = false
     }
-  }, [commit, schedulePush])
+  }, [commit, schedulePush, notify])
 
   useEffect(() => { syncRef.current = sync }, [sync])
 
@@ -135,7 +137,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
   }, [theme])
   useEffect(() => { initTelemetry(); track('app_open') }, [])
 
-  useEffect(() => { if (!toast) return; const t = window.setTimeout(() => setToast(''), 2600); return () => clearTimeout(t) }, [toast])
+  useEffect(() => { if (!toast) return; const t = window.setTimeout(() => { setToast(''); setToastAction(undefined) }, toastAction ? 6000 : 2600); return () => clearTimeout(t) }, [toast, toastAction])
   useEffect(() => { document.documentElement.dataset.motion = state.preferences.reducedMotion ? 'reduced' : 'full' }, [state.preferences.reducedMotion])
 
   /** First sign-in on a device: upload everything it already holds, then download the rest. */
@@ -158,8 +160,8 @@ export function StoreProvider({ children }: PropsWithChildren) {
     startSession({ token: res.token, email: res.email })
     setAccount({ verified: res.verified, admin: res.admin, mail: !res.verified })
     void refreshAccount()
-    setToast(mode === 'login' ? 'Signed in — syncing your data' : 'Account created — your data is backed up')
-  }, [startSession, refreshAccount])
+    notify(mode === 'login' ? 'Signed in — syncing your data' : 'Account created — your data is backed up')
+  }, [startSession, refreshAccount, notify])
 
   const adoptSession = useCallback((s: Session) => startSession(s), [startSession])
 
@@ -177,24 +179,24 @@ export function StoreProvider({ children }: PropsWithChildren) {
     const s = loadSession()
     if (s) await api.logout(s.token).catch(() => undefined)
     endSession()
-    setToast('Signed out. Data stays on this device.')
-  }, [endSession])
+    notify('Signed out. Data stays on this device.')
+  }, [endSession, notify])
 
   const deleteAccount = useCallback(async (password: string) => {
     const s = loadSession()
     if (!s) return
     await api.deleteAccount(s.token, password)
     endSession()
-    setToast('Account and cloud data deleted')
-  }, [endSession])
+    notify('Account and cloud data deleted')
+  }, [endSession, notify])
 
   const showUpgrade = useCallback((reason?: string) => setUpgradeReason(reason ?? ''), [])
   const isPro = !!session && !!account?.plan?.pro
 
   const value = useMemo<Store>(() => ({
-    state, update, replace, toast, notify: setToast, session, signIn, signOut, deleteAccount,
+    state, update, replace, toast, toastAction, notify, session, signIn, signOut, deleteAccount,
     syncStatus, syncError, syncNow: () => sync(), ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade,
-  }), [state, update, replace, toast, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade])
+  }), [state, update, replace, toast, toastAction, notify, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade])
 
   return <StoreContext.Provider value={value}>{children}{upgradeReason !== undefined && <UpgradeSheet reason={upgradeReason} onClose={() => setUpgradeReason(undefined)} />}</StoreContext.Provider>
 }

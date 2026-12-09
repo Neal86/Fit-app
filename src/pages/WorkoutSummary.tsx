@@ -50,7 +50,7 @@ export default function WorkoutSummary() {
         <p>{prs.length ? t('{n} new personal records. Great session!', { n: prs.length }) : t('Another one done. Consistency is what moves the needle.')}</p>
       </div>
       <div className="summary-stats">
-        <div><Timer /><strong>{log.duration}</strong><span>{t('minutes')}</span></div>
+        <div><Timer /><strong>{log.duration}</strong><span>{t(log.duration === 1 ? 'minute' : 'minutes')}</span></div>
         <div><Repeat /><strong>{sets}</strong><span>{t('sets')}</span></div>
         <div><Dumbbell /><strong>{volume ? vol(volume) : reps}</strong><span>{volume ? t('volume') : t('reps')}</span></div>
         <div><Flame /><strong>{log.calories}</strong><span>kcal</span></div>

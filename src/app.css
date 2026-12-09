@@ -676,3 +676,13 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 @media(max-width:740px){.session-start .light-offer~button{width:100%}}
 .estimate-list{display:grid;gap:14px}
 .weight-goal-head .secondary-button{white-space:nowrap;flex:none}
+.toast.with-action{pointer-events:auto}
+.toast-action{margin-left:12px;border:0;background:none;color:#7ee2a8;font-weight:800;font-size:14px;cursor:pointer;padding:4px 2px}
+.legal-links{font-size:13px;color:var(--muted);margin:12px 0 0}
+.legal-links a{color:var(--text-2);text-decoration:underline}
+.meal-card .header-actions{flex-wrap:nowrap;flex:none}
+.plan-price{white-space:nowrap}
+@media(max-width:740px){.workout-card p{min-height:0}.plan-price{font-size:23px}}
+.saved-meals li>button:first-child{flex:1;min-width:0;width:auto}
+.saved-meals li>.icon-button{width:auto;display:inline-grid;grid-template-columns:none;flex:none;border-bottom:0;padding:8px}
+@media(max-width:740px){.session-bar{grid-template-columns:1fr auto auto;gap:14px}.session-bar>div:last-child{display:block}.session-bar.sticky strong{font-size:20px}}

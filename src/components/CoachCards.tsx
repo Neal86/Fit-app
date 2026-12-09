@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, BatteryMedium, CalendarCheck, Dumbbell, Lightbulb, Lock, Moon, Sparkles, X, Zap } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
@@ -69,8 +69,12 @@ export function ReadinessCard({ compact }: { compact?: boolean }) {
   const date = today()
   const existing = state.checkins.find((c) => c.date === date)
   const r = readiness(state, date)
+  // Compact card: keep the three questions open until all are answered, then collapse.
+  const [answered, setAnswered] = useState<string[]>([])
+  const answering = answered.length > 0 && answered.length < 3
 
   const set = (key: 'sleep' | 'energy' | 'soreness', value: 1 | 2 | 3) => {
+    setAnswered((a) => (a.includes(key) ? a : [...a, key]))
     update((s) => {
       const cur = s.checkins.find((c) => c.date === date)
       const next: Checkin = cur ? { ...cur, [key]: value } : { id: uid(), date, sleep: 2, energy: 2, soreness: 2, [key]: value }
@@ -89,7 +93,7 @@ export function ReadinessCard({ compact }: { compact?: boolean }) {
         </div>
         {r && <span className="readiness-score" aria-label={t('Readiness {n}/100', { n: r.score })}>{r.score}</span>}
       </div>
-      {!(compact && existing) && (
+      {(!(compact && existing) || answering) && (
         <div className="checkin-rows">
           {LEVELS.map(({ key, label, icon: Icon, options }) => (
             <div key={key} className="checkin-row" role="radiogroup" aria-label={t(label)}>
@@ -103,7 +107,7 @@ export function ReadinessCard({ compact }: { compact?: boolean }) {
         </div>
       )}
       {r && r.reasons.length > 0 && <ul className="readiness-reasons">{r.reasons.slice(0, 3).map((m) => <li key={m.text}>{tm(m)}</li>)}</ul>}
-      {compact && existing && <button className="link-button" onClick={() => update((s) => ({ ...s, checkins: s.checkins.filter((c) => c.date !== date), deleted: [...s.deleted, existing.id] }))}>{t('Redo check-in')}</button>}
+      {compact && existing && !answering && <button className="link-button" onClick={() => { setAnswered([]); update((s) => ({ ...s, checkins: s.checkins.filter((c) => c.date !== date), deleted: [...s.deleted, existing.id] })) }}>{t('Redo check-in')}</button>}
     </div>
   )
 }

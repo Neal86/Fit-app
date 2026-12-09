@@ -13,7 +13,7 @@ import { today } from '../lib/dates'
 import { toCsv } from '../lib/csv'
 import { api } from '../lib/api'
 import { connectHealth, healthAvailable } from '../lib/health'
-import { track } from '../lib/telemetry'
+import { track, VERSION } from '../lib/telemetry'
 import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import { isNativeApp, scheduleReminders } from '../native'
 import type { ActivityLevel, Equipment, Goal, Language, Level, Profile, Theme } from '../types'
@@ -205,7 +205,7 @@ export default function ProfilePage() {
         <div className="panel">
           <SectionTitle title={t('Subscription')} subtitle={isPro ? 'Oaki Fit Pro' : t('Free plan')} />
           {isPro ? <>
-            <p className="sub-line"><Sparkles size={16} />{plan?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: plan.familyOwner ?? '' }) : plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
+            <p className="sub-line"><Sparkles size={16} />{plan?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: plan.familyOwner ?? '' }) : plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' && plan.cancelAtPeriodEnd ? t('Trial ends on {date}. You will not be charged.', { date: fmtDate(plan.renews) }) : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
             {plan?.canManage && <button className="secondary-button" onClick={() => void manage()}>{t('Manage subscription')}</button>}
             {plan?.family && <div className="family-box">
               <strong>{t('Family plan · {n} of {max} spots used', { n: plan.family.members.length, max: plan.family.max })}</strong>
@@ -259,6 +259,7 @@ export default function ProfilePage() {
             <button className="link-button" onClick={() => exportCsv('weight')}>{t('Weight')}</button>
           </div>
           <p className="form-note privacy-promise"><EyeOff size={14} /> {t('No ads, no data selling, no trackers. Your logs are used only to coach you. Export or delete everything at any time.')}</p>
+          <p className="legal-links"><a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a> · Oaki Fit v{VERSION}</p>
           {!session && <p className="form-note"><CloudUpload size={14} /> {t('Without an account, data lives only in this browser or app. Export backups regularly.')}</p>}
         </div>
       </div>

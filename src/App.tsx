@@ -32,7 +32,7 @@ const sideNav = [
 const isActive = (pathname: string, to: string) => pathname === to || (to !== '/' && pathname.startsWith(to))
 
 export default function App() {
-  const { state, toast } = useStore()
+  const { state, toast, toastAction } = useStore()
   const { t } = useI18n()
   const { pathname } = useLocation()
   const [quickAdd, setQuickAdd] = useState(false)
@@ -41,9 +41,9 @@ export default function App() {
 
   // Email links and the paywall work before and after onboarding.
   if (pathname === '/reset-password' || pathname === '/verify-email') {
-    return <Suspense fallback={loading}><AccountLink />{toast && <Toast text={t(toast)} />}</Suspense>
+    return <Suspense fallback={loading}><AccountLink />{toast && <Toast text={t(toast)} action={toastAction && { label: t(toastAction.label), run: toastAction.run }} />}</Suspense>
   }
-  if (!state.profile.onboardingComplete) return <><Onboarding />{toast && <Toast text={t(toast)} />}</>
+  if (!state.profile.onboardingComplete) return <><Onboarding />{toast && <Toast text={t(toast)} action={toastAction && { label: t(toastAction.label), run: toastAction.run }} />}</>
   return (
     <div className="app-shell">
       <Sidebar onAdd={() => setQuickAdd(true)} />
@@ -69,7 +69,7 @@ export default function App() {
       </main>
       <MobileNav onAdd={() => setQuickAdd(true)} />
       {quickAdd && <QuickAdd onClose={() => setQuickAdd(false)} />}
-      {toast && <Toast text={t(toast)} />}
+      {toast && <Toast text={t(toast)} action={toastAction && { label: t(toastAction.label), run: toastAction.run }} />}
     </div>
   )
 }
@@ -79,8 +79,9 @@ function LegacyWorkoutRedirect() {
   return <Navigate to={pathname.replace('/workouts/', '/train/')} replace />
 }
 
-function Toast({ text }: { text: string }) {
-  return <div className="toast" role="status"><CheckCircle2 size={18} />{text}</div>
+function Toast({ text, action }: { text: string; action?: { label: string; run: () => void } }) {
+  const { notify } = useStore()
+  return <div className={`toast${action ? ' with-action' : ''}`} role="status"><CheckCircle2 size={18} />{text}{action && <button className="toast-action" onClick={() => { action.run(); notify('') }}>{action.label}</button>}</div>
 }
 
 function SyncBadge({ status }: { status: SyncStatus }) {

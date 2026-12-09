@@ -1,7 +1,7 @@
 // Pro subscriptions via Stripe Checkout + webhooks, using the REST API directly (no SDK).
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
-const API = 'https://api.stripe.com/v1'
+const API = process.env.STRIPE_API_BASE || 'https://api.stripe.com/v1'
 const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' }, family: { amount: 8999, currency: 'usd' } }
 export const TRIAL_DAYS = 7
 /** People a family plan covers besides the owner. */

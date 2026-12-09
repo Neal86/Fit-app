@@ -514,7 +514,7 @@ export const ZH: Record<string, string> = {
   'this week': '本周',
   'unknown error': '未知错误',
   'volume {v}': '训练量 {v}',
-  '{kcal} kcal · P {p} · C {c} · F {f}': '{kcal} 千卡 · 蛋白质 {p} · 碳水 {c} · 脂肪 {f}',
+  '{kcal} kcal · P {p} · C {c} · F {f}': '{kcal} 千卡 · 蛋 {p} · 碳 {c} · 脂 {f}',
   '{name} added': '已添加 {name}',
   '{name} sets': '{name} 各组',
   '{n} active in 30 days': '30 天内活跃 {n}',
@@ -700,6 +700,9 @@ export const ZH: Record<string, string> = {
   "Barcode lookups found": "条码查到",
   "Barcode lookups not found": "条码未查到",
   // v4.3 connected coach
+  'Week of {date} · {done}/{target} sessions · food logged 1 day': '{date} 这一周 · 训练 {done}/{target} 次 · 记录饮食 1 天',
+  'minute': '分钟',
+  'Trial ends on {date}. You will not be charged.': '试用将于 {date} 结束，不会扣费。',
   'You\'ve reached today\'s fair-use limit for AI. It resets within 24 hours.': '今天的 AI 使用已达到合理使用上限，24 小时内会恢复。',
   'Unlimited*': '不限次*',
   'Unlimited AI photo and text meal logging (fair use).': 'AI 拍照和文字记录饮食不限次（合理使用）。',

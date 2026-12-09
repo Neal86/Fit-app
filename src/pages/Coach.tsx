@@ -65,7 +65,7 @@ export default function Coach() {
       <Link to="/review" className="review-link panel"><CalendarCheck size={20} /><span><strong>{t('Weekly review')}</strong><small>{t('Training, food and weight together, and what to change next.')}</small></span><b>›</b></Link>
 
       <div className="panel">
-        <SectionTitle title={t('Weekly check-in')} subtitle={t('Week of {date} · {done}/{target} sessions · food logged {n} days', { date: shortDate(report.weekStart), done: report.sessions, target: report.target, n: report.daysLogged })} />
+        <SectionTitle title={t('Weekly check-in')} subtitle={t(report.daysLogged === 1 ? 'Week of {date} · {done}/{target} sessions · food logged 1 day' : 'Week of {date} · {done}/{target} sessions · food logged {n} days', { date: shortDate(report.weekStart), done: report.sessions, target: report.target, n: report.daysLogged })} />
         <ul className="insights">{report.insights.map((i) => <li key={i.text}><Lightbulb size={16} />{tm(i)}</li>)}</ul>
         {report.adjustment && (isPro
           ? <div className="adjust-card"><Zap size={18} /><div><strong>{t('Suggested: {n} kcal/day', { n: `${report.adjustment.kcal > 0 ? '+' : ''}${report.adjustment.kcal}` })}</strong><small>{tm(report.adjustment.reason)}</small></div><button className="secondary-button small" onClick={apply}>{t('Apply')}</button></div>
