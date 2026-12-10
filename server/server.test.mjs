@@ -242,3 +242,22 @@ test('extractJson handles fences and prose', () => {
   assert.deepEqual(extractJson('Here you go:\n```json\n{"a":{"b":"}"}}\n```'), { a: { b: '}' } })
   assert.equal(extractJson('no json'), undefined)
 })
+
+test('social API authentication, invite attribution, opt-in and deletion', async () => {
+  assert.equal((await call('/api/social')).status,401)
+  const a=await call('/api/auth/register',{method:'POST',body:{email:'social-a@example.com',password:'correct horse'}})
+  const token=a.body.token
+  const before=await call('/api/social',{token})
+  assert.equal(before.body.optedIn,false)
+  const b=await call('/api/auth/register',{method:'POST',body:{email:'social-b@example.com',password:'correct horse',referral:before.body.inviteCode}})
+  assert.equal((await call('/api/social',{token})).body.invited,1)
+  assert.equal((await call('/api/social',{method:'PUT',token,body:{nickname:'Runner',optedIn:true}})).status,200)
+  const record={coll:'logs',id:'social-session',data:{completedAt:new Date().toISOString(),duration:20,completedExerciseIds:['squat']}}
+  await call('/api/sync',{method:'POST',token,body:{records:[record]}})
+  const board=(await call('/api/social',{token})).body.leaderboard
+  assert.equal(board.mine.days,1)
+  await call('/api/account',{method:'DELETE',token,body:{password:'correct horse'}})
+  assert.equal((await call('/api/social',{token:b.body.token})).body.leaderboard.entries.some(x=>x.nickname==='Runner'),false)
+  assert.equal((await call('/api/native-billing/sync',{method:'POST',body:{pro:true,userId:'other'}})).status,401)
+  assert.equal((await call('/api/revenuecat/webhook',{method:'POST',body:{event:{app_user_id:'other'}}})).status,503)
+})

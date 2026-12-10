@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+import NativePro from './NativePro'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Check, CheckCircle2, Dumbbell, Minus, RefreshCw, ShieldCheck, Sparkles, Users, Utensils, X } from 'lucide-react'
@@ -11,6 +13,10 @@ import { track } from '../lib/telemetry'
 type Billing = 'monthly' | 'yearly' | 'family'
 
 export default function Pro() {
+  return Capacitor.isNativePlatform() ? <NativePro /> : <WebPro />
+}
+
+function WebPro() {
   const { session, account, isPro, billing, refreshAccount, notify, update, state } = useStore()
   const { t, locale } = useI18n()
   const navigate = useNavigate()
@@ -73,6 +79,7 @@ export default function Pro() {
               : t('Renews on {date}.', { date: new Date(p?.renews ?? 0).toLocaleDateString(locale, { dateStyle: 'medium' }) })}</p>
           <div className="hero-actions">
             <Link className="primary-button" to="/">{t('Back to today')}</Link>
+            {p?.status === 'native' && <a className="secondary-button" href={p.store === 'play_store' ? 'https://play.google.com/store/account/subscriptions' : 'https://apps.apple.com/account/subscriptions'}>{t('Manage subscription')}</a>}
             {p?.canManage && <button className="secondary-button" disabled={busy} onClick={() => void manage()}>{t('Manage subscription')}</button>}
           </div>
         </div>

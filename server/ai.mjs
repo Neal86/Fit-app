@@ -1,7 +1,7 @@
 // OpenAI-compatible chat completions client (works with OpenAI, LiteLLM, DeepSeek, Qwen, OpenRouter, etc.).
 
 export function aiConfig() {
-  const baseUrl = (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/+$/, '')
+  const baseUrl = (process.env.AI_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/+$/, '')
   const apiKey = process.env.AI_API_KEY || ''
   const model = process.env.AI_MODEL || ''
   const visionModel = process.env.AI_VISION_MODEL === 'none' ? '' : process.env.AI_VISION_MODEL || model
@@ -27,13 +27,13 @@ async function chat(messages, { model, maxTokens = 1200, temperature = 0.4 } = {
     : { temperature, max_tokens: maxTokens }
   const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}` },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.apiKey}`, ...(new URL(cfg.baseUrl).hostname === 'openrouter.ai' ? { 'HTTP-Referer': process.env.APP_URL || 'https://okifit.okimonkey.com', 'X-OpenRouter-Title': 'OkiFit' } : {}) },
     body: JSON.stringify({ model: m, messages, ...params }),
     signal: AbortSignal.timeout(80_000),
   }).catch((err) => { throw new AiError(err?.name === 'TimeoutError' ? 'The AI took too long to respond. Try again.' : 'Could not reach the AI service.') })
   const body = await res.json().catch(() => ({}))
   if (!res.ok) {
-    console.error('AI provider error', res.status, JSON.stringify(body).slice(0, 400))
+    console.error('AI provider error', res.status)
     throw new AiError(res.status === 429 ? 'The AI service is busy. Try again in a minute.' : 'The AI service returned an error. Try again.')
   }
   try { usageRecorder({ model: m, input: Number(body?.usage?.prompt_tokens) || 0, output: Number(body?.usage?.completion_tokens) || 0 }) } catch { /* never block a reply on accounting */ }

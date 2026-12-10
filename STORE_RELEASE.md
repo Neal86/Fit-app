@@ -79,3 +79,14 @@ Use the included Dockerfile, expose port `3000`, use `/healthz` as the health en
 - Android: `minSdkVersion 26` (Health Connect), camera permission, cleartext traffic disabled, Health Connect privacy policy page at `assets/public/privacypolicy.html` (served from `public/privacypolicy.html`, also at `/privacypolicy.html` on the web).
 - Google Play: declare Health Connect read access for Weight and Steps in the Play Console health apps declaration.
 - Native builds must point at an **HTTPS** server: `VITE_API_BASE=https://… npm run native:sync`.
+
+## Store subscription setup (4.5)
+
+1. Create monthly and yearly subscriptions in App Store Connect and Google Play for `com.oakifit.app`. Set pricing and territories in the stores.
+2. Add both apps to RevenueCat, connect store credentials, and attach the products to entitlement `pro` and the current offering. Use the “keep with original App User ID” restore-transfer policy for this account-based app.
+3. Put v1 server secret and iOS/Android public SDK keys in the server environment; never bundle the secret. Configure webhook `/api/revenuecat/webhook` with `Authorization: Bearer <REVENUECAT_WEBHOOK_SECRET>`.
+4. Test sandbox purchases on an isolated staging backend with `REVENUECAT_ALLOW_SANDBOX=1`. Verify purchase, restore on another device, cancellation, expiry, refund, logout/account switching and double-subscription prevention. Production keeps sandbox disabled.
+5. Native builds use `VITE_API_BASE=https://okifit.okimonkey.com`; CI now sets this when building the shared bundle.
+6. Account deletion does not cancel store subscriptions; the UI reminds users to cancel in their Apple/Google account first.
+
+Local web/API checks do not prove store sandbox transactions, physical-device HealthKit/Health Connect access, signing, or App Store approval. These require the connected developer accounts and device testing.

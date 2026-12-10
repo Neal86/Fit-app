@@ -19,6 +19,7 @@ const Admin = lazy(() => import('./pages/Admin'))
 const DeleteAccount = lazy(() => import('./pages/DeleteAccount'))
 const AccountLink = lazy(() => import('./pages/AccountLink'))
 const Pro = lazy(() => import('./pages/Pro'))
+const Community = lazy(() => import('./pages/Community'))
 const Review = lazy(() => import('./pages/Review'))
 
 const sideNav = [
@@ -27,6 +28,7 @@ const sideNav = [
   { to: '/nutrition', label: 'Food', icon: Apple },
   { to: '/progress', label: 'Progress', icon: TrendingUp },
   { to: '/coach', label: 'Coach', icon: Bot },
+  { to: '/community', label: 'Achievements & friends', icon: Sparkles },
   { to: '/profile', label: 'Profile', icon: UserRound },
 ]
 
@@ -66,6 +68,7 @@ export default function App() {
             <Route path="/coach" element={<Coach />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/pro" element={<Pro />} />
+            <Route path="/community" element={<Community />} />
             <Route path="/review" element={<Review />} />
             <Route path="/admin" element={<Admin />} />
             <Route path="*" element={<Navigate to="/" replace />} />

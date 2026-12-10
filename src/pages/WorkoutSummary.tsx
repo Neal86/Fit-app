@@ -1,3 +1,4 @@
+import { shareText } from '../lib/share'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { Award, Dumbbell, Flame, Repeat, Timer, TrendingDown, TrendingUp } from 'lucide-react'
 import { useStore } from '../storeContext'
@@ -18,8 +19,8 @@ function bestByExercise(logs: WorkoutLog[]) {
 
 export default function WorkoutSummary() {
   const { logId } = useParams()
-  const { state } = useStore()
-  const { t, tc, exName } = useI18n()
+  const { state, notify } = useStore()
+  const { t, tc, exName, lang } = useI18n()
   const unit = state.profile.unit
   const index = state.logs.findIndex((l) => l.id === logId)
   if (index < 0) return <Navigate to="/progress" replace />
@@ -70,6 +71,8 @@ export default function WorkoutSummary() {
         </div>
       )}
       <div className="summary-actions">
+        <button className="secondary-button" onClick={() => { void shareText('OkiFit', lang === 'zh' ? `我完成了 ${log.duration} 分钟训练！一起坚持。` : `I completed a ${log.duration}-minute workout! Join me.`).then(result => { if (result === 'copied') notify(t('Copied')) }).catch(() => notify(t('Sharing is unavailable.'))) }}>{t('Share workout')}</button>
+        <Link className="secondary-button" to="/community">{t('Achievements & friends')}</Link>
         <Link className="secondary-button" to="/progress">{t('See progress')}</Link>
         <Link className="primary-button" to="/">{t('Done')}</Link>
       </div>

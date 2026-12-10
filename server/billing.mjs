@@ -1,3 +1,4 @@
+import { nativeEntitlement } from './native-billing.mjs'
 // Pro subscriptions via Stripe Checkout + webhooks, using the REST API directly (no SDK).
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
@@ -80,16 +81,18 @@ export function entitlement(db, user, now = Date.now()) {
   const comp = proEmails().has(row.email)
   const own = (row.pro_until ?? 0) > now
   const sharedBy = !comp && !own ? familyOwner(db, row.email, now) : undefined
-  const pro = comp || own || !!sharedBy
+  const native = nativeEntitlement(db, user.id, now)
+  const pro = comp || own || !!sharedBy || !!native
   const used = db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE user_id = ? AND ts > ?').get(user.id, now - 7 * 86400000).n
   return {
     pro,
-    status: comp ? 'comp' : sharedBy ? 'family' : row.sub_status || 'none',
+    status: comp ? 'comp' : sharedBy ? 'family' : own ? row.sub_status : native ? 'native' : row.sub_status || 'none',
+    store: native?.store,
     familyOwner: sharedBy,
     family: row.sub_plan === 'family' && own ? { members: familyMembers(db, user.id), max: FAMILY_EXTRA } : undefined,
     plan: row.sub_plan || undefined,
-    renews: own && !comp ? row.pro_until : undefined,
-    cancelAtPeriodEnd: !!row.cancel_at_period_end,
+    renews: own && !comp ? row.pro_until : native?.renews,
+    cancelAtPeriodEnd: own ? !!row.cancel_at_period_end : !!native?.cancelled,
     trialAvailable: !row.trial_used,
     canManage: !!row.stripe_customer_id && billingConfigured(),
     aiLimit: pro ? undefined : freeAiWeekly(),
@@ -121,7 +124,7 @@ export async function createCheckout(db, user, plan, origin) {
   if (!billingConfigured()) throw new BillingError('Subscriptions are not available yet.', 503)
   if (!Object.hasOwn(PRICE_ENV, plan) || (plan === 'family' && !familyConfigured())) throw new BillingError('Unknown plan.', 400)
   const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until FROM users WHERE id = ?').get(user.id)
-  if ((row.pro_until ?? 0) > Date.now()) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
+  if ((row.pro_until ?? 0) > Date.now() || nativeEntitlement(db, user.id)) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
   const session = await stripe('POST', '/checkout/sessions', {
     mode: 'subscription',
     line_items: { 0: { price: process.env[PRICE_ENV[plan]], quantity: 1 } },
@@ -141,7 +144,7 @@ export async function createCheckout(db, user, plan, origin) {
 export async function createPortal(db, user, origin) {
   const row = db.prepare('SELECT stripe_customer_id FROM users WHERE id = ?').get(user.id)
   if (!billingConfigured() || !row?.stripe_customer_id) throw new BillingError('No subscription to manage.', 400)
-  const session = await stripe('POST', '/billing_portal/sessions', { customer: row.stripe_customer_id, return_url: `${origin}/profile` })
+  const session = await stripe('POST', '/billing_portal/sessions', { customer: row.stripe_customer_id, configuration: process.env.STRIPE_PORTAL_CONFIGURATION || undefined, return_url: `${origin}/profile` })
   return session.url
 }
 

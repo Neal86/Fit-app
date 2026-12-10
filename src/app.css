@@ -686,3 +686,14 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 .saved-meals li>button:first-child{flex:1;min-width:0;width:auto}
 .saved-meals li>.icon-button{width:auto;display:inline-grid;grid-template-columns:none;flex:none;border-bottom:0;padding:8px}
 @media(max-width:740px){.session-bar{grid-template-columns:1fr auto auto;gap:14px}.session-bar>div:last-child{display:block}.session-bar.sticky strong{font-size:20px}}
+
+.community-page { max-width: 900px; margin: 0 auto; display: grid; gap: 20px; }
+.achievement-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 14px; }
+.community-page .panel { padding: 20px; }
+.community-page label { display: block; margin: 14px 0; }
+.community-page input:not([type=checkbox]) { width: 100%; min-height: 44px; margin: 8px 0; padding: 10px; border: 1px solid #999; border-radius: 8px; }
+.community-page progress { width: 100%; }
+.leaderboard { list-style: none; padding: 0; }
+.leaderboard li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
+.summary-actions { flex-wrap: wrap; }
+.summary-actions > * { max-width: 100%; white-space: normal; text-align: center; }
