@@ -3,6 +3,7 @@ import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,7 +39,15 @@ before(async () => {
   base = `http://127.0.0.1:${port}`
 })
 
-after(() => { server?.kill(); mockAi?.close(); rmSync(dataDir, { recursive: true, force: true }) })
+after(async () => {
+  if (server && server.exitCode === null && server.signalCode === null) {
+    const exited = once(server, 'exit')
+    server.kill()
+    await exited
+  }
+  mockAi?.close()
+  rmSync(dataDir, { recursive: true, force: true, maxRetries: 3 })
+})
 
 const call = async (path, { method = 'GET', token, body } = {}) => {
   const res = await fetch(base + path, { method, headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined })
