@@ -354,7 +354,8 @@ with sync_playwright() as pw:
         with p.expect_download() as d:
             p.click('text=Export backup')
         backup = d.value.path()
-        data = json.load(open(backup))
+        with open(backup, encoding='utf-8') as backup_file:
+            data = json.load(backup_file)
         assert data['logs'] and data['foodLog'], 'backup missing data'
         with p.expect_download() as d:
             p.click('.data-actions.csv >> text=Food log')
@@ -374,7 +375,7 @@ with sync_playwright() as pw:
         p.wait_for_selector('.chat-input, .coach-page .form-note')
         expect(p.locator('.coach-page')).to_contain_text('Verify your email')
         verify(p, A)
-        p.click('text=Open Oaki Fit')
+        p.click('text=Open okifit')
         p.wait_for_selector('.calorie-card')
         p.goto(BASE + '/profile')
         p.wait_for_selector('text=Sign out')
@@ -549,7 +550,7 @@ with sync_playwright() as pw:
         tab(p, 'Describe')
         p.fill('.ai-input', 'an apple')
         p.click('.modal .modal-actions button:has-text("Estimate")')
-        p.wait_for_selector('text=Unlock Oaki Fit Pro')
+        p.wait_for_selector('text=Unlock okifit Pro')
         check_layout(p, 'upgrade sheet')
 
     # ---------------------------------------------------------------- billing
@@ -621,7 +622,7 @@ with sync_playwright() as pw:
         f.click('.family-add button')
         f.wait_for_selector(f'.family-box li:has-text("{K}")')
         check_layout(f, 'profile family')
-        inv = mail_for(K, 'added to Oaki Fit Pro')
+        inv = mail_for(K, 'added to okifit Pro')
         k = ENV.new('member')
         onboard(k, 'Kid', goal='Feel good and build a habit', target='')
         register(k, K)
@@ -730,7 +731,7 @@ with sync_playwright() as pw:
     @step('pwa: manifest, icons, service worker, offline reload keeps working')
     def _():
         man = p.evaluate("fetch('/manifest.webmanifest').then(r=>r.json())")
-        assert man['short_name'] == 'Oaki Fit'
+        assert man['short_name'] == 'okifit'
         for icon in man['icons']:
             assert p.evaluate(f"fetch('{icon['src']}').then(r=>r.status)") == 200, icon
         p.goto(BASE)
