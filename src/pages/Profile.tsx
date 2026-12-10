@@ -145,6 +145,7 @@ export default function ProfilePage() {
 
   return (
     <section>
+      <Link className="secondary-button" to="/community">{t('Achievements & friends')}</Link>
       <PageHeader eyebrow={t('Account')} title={t('Profile & settings')} subtitle={t('Your body stats, goal, sync and data.')} />
       <div className="profile-layout">
         <form className="panel form" onSubmit={save}>
@@ -206,7 +207,8 @@ export default function ProfilePage() {
           <SectionTitle title={t('Subscription')} subtitle={isPro ? 'okifit Pro' : t('Free plan')} />
           {isPro ? <>
             <p className="sub-line"><Sparkles size={16} />{plan?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: plan.familyOwner ?? '' }) : plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' && plan.cancelAtPeriodEnd ? t('Trial ends on {date}. You will not be charged.', { date: fmtDate(plan.renews) }) : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
-            {plan?.canManage && <button className="secondary-button" onClick={() => void manage()}>{t('Manage subscription')}</button>}
+            {plan?.status === 'native' && <Link className="secondary-button" to="/pro">{t('Manage subscription')}</Link>}
+            {!isNativeApp() && plan?.canManage && <button className="secondary-button" onClick={() => void manage()}>{t('Manage subscription')}</button>}
             {plan?.family && <div className="family-box">
               <strong>{t('Family plan · {n} of {max} spots used', { n: plan.family.members.length, max: plan.family.max })}</strong>
               <ul>{plan.family.members.map((m) => <li key={m}><span>{m}</span><button className="icon-button" aria-label={t('Remove {email}', { email: m })} onClick={() => void removeMember(m)}><X size={14} /></button></li>)}</ul>
@@ -217,9 +219,10 @@ export default function ProfilePage() {
             </div>}
           </> : <>
             <p className="muted">{plan?.aiLimit !== undefined ? t('{n} of {limit} free AI uses left this week.', { n: Math.max(0, plan.aiLimit - (plan.aiUsed ?? 0)), limit: plan.aiLimit }) : t('Free forever: logging, plans, barcode scanning and sync.')}</p>
-            <Link className="primary-button" to="/pro"><Sparkles size={16} />{billing?.enabled && plan?.trialAvailable !== false ? t('Try Pro free for {n} days', { n: billing.trialDays }) : t('See Pro plans')}</Link>
+            <Link className="primary-button" to="/pro"><Sparkles size={16} />{!isNativeApp() && billing?.enabled && plan?.trialAvailable !== false ? t('Try Pro free for {n} days', { n: billing.trialDays }) : t('See Pro plans')}</Link>
             {plan?.status === 'past_due' && <p className="form-note warn">{t('Your last payment failed. Update your card to keep Pro.')}</p>}
-            {plan?.canManage && <button className="link-button" onClick={() => void manage()}>{t('Billing history')}</button>}
+            {plan?.status === 'native' && <Link className="secondary-button" to="/pro">{t('Manage subscription')}</Link>}
+            {!isNativeApp() && plan?.canManage && <button className="link-button" onClick={() => void manage()}>{t('Billing history')}</button>}
           </>}
         </div>
 
@@ -265,6 +268,7 @@ export default function ProfilePage() {
       </div>
 
       {deleting && <Modal title={t('Delete account')} onClose={() => setDeleting(false)}>
+        <p>{t('Apple and Google subscriptions must be cancelled in your store account before deleting your account.')}</p>
         <p>{t('This permanently deletes your account and all cloud data. Data on this device stays unless you reset the app.')}</p>
         <label className="form"><span>{t('Confirm with your password')}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></span></label>
         {deleteError && <p className="form-note warn" role="alert">{deleteError}</p>}

@@ -1,3 +1,4 @@
+import { nativeSchema, nativeConfigured, refreshNative, verifyNativeWebhook } from './native-billing.mjs'
 // okifit API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
 import http from 'node:http'
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, randomUUID } from 'node:crypto'
@@ -12,6 +13,7 @@ import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
 import { addFamilyMember, billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, FAMILY_EXTRA, familyConfigured, freeAiWeekly, handleEvent, prices, removeFamilyMember, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
 import { aiConfig, estimateFood, coachReply, buildPlan, setUsageRecorder } from './ai.mjs'
+import { socialSchema, socialProfile, updateSocial, recordReferral, leaderboard } from './social.mjs'
 import { aiSpend } from './costs.mjs'
 
 const scrypt = promisify(scryptCb)
@@ -26,9 +28,11 @@ const NATIVE_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://lo
 
 mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
+socialSchema(db)
+nativeSchema(db)
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
-const APP_VERSION = '4.4.0'
+const APP_VERSION = '4.5.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -154,7 +158,7 @@ route('GET', /^\/healthz$/, (_req, res) => { db.prepare('SELECT 1').get(); res.w
 
 route('POST', /^\/api\/auth\/register$/, async (req, res) => {
   if (!authLimit(`reg:${clientIp(req)}`)) throw new HttpError(429, 'Too many attempts. Try again later.')
-  const { email, password, lang } = await readJson(req, 10_000)
+  const { email, password, lang, referral } = await readJson(req, 10_000)
   const normalized = String(email || '').trim().toLowerCase()
   if (!EMAIL_RE.test(normalized) || normalized.length > 200) throw new HttpError(400, 'Enter a valid email address.')
   if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new HttpError(400, 'Password must be at least 8 characters.')
@@ -163,6 +167,7 @@ route('POST', /^\/api\/auth\/register$/, async (req, res) => {
   const id = randomUUID()
   const verified = mailConfigured() ? 0 : 1
   db.prepare('INSERT INTO users (id, email, pass_hash, salt, created_at, verified, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, normalized, hash, salt, now(), verified, now())
+  recordReferral(db, id, referral)
   countEvent('signup')
   await sendVerification(req, id, normalized, langOf(lang))
   json(res, 201, { token: createSession(id), email: normalized, verified: !!verified, admin: ADMIN_EMAILS.has(normalized) })
@@ -230,6 +235,7 @@ route('POST', /^\/api\/auth\/logout$/, async (req, res) => {
 
 route('GET', /^\/api\/me$/, async (req, res) => {
   const user = requireUser(req)
+  await refreshNative(db, user.id).catch(() => {})
   json(res, 200, { id: user.id, email: user.email, verified: user.verified, admin: user.admin, mail: mailConfigured(), plan: entitlement(db, user) })
 })
 
@@ -258,6 +264,35 @@ route('GET', /^\/api\/sync$/, async (req, res, _m, url) => {
 route('POST', /^\/api\/sync$/, async (req, res) => {
   const user = requireUser(req)
   json(res, 200, push(db, user.id, await readJson(req, 20 * 1024 * 1024)))
+})
+
+const nativeLimit = limiter(20, 60000)
+route('GET', /^\/api\/native-billing\/config$/, (_req, res) => {
+  json(res, 200, { enabled: nativeConfigured(), iosKey: process.env.REVENUECAT_IOS_PUBLIC_KEY || '', androidKey: process.env.REVENUECAT_ANDROID_PUBLIC_KEY || '' })
+})
+route('POST', /^\/api\/native-billing\/sync$/, async (req, res) => {
+  const user = requireUser(req)
+  if (!nativeConfigured()) throw new HttpError(503, 'Store subscriptions are not configured.')
+  if (!nativeLimit(user.id)) throw new HttpError(429, 'Please wait before retrying.')
+  await refreshNative(db, user.id, true)
+  json(res, 200, { plan: entitlement(db, user) })
+})
+route('POST', /^\/api\/revenuecat\/webhook$/, async (req, res) => {
+  verifyNativeWebhook(req.headers.authorization)
+  const { event } = await readJson(req, 100000)
+  if (!event || typeof event !== 'object') throw new HttpError(400, 'Invalid event.')
+  const ids = [...new Set([event.app_user_id, ...(Array.isArray(event.transferred_from) ? event.transferred_from : []), ...(Array.isArray(event.transferred_to) ? event.transferred_to : [])])].filter(id=>typeof id==='string').slice(0,20)
+  for (const id of ids) if (db.prepare('SELECT id FROM users WHERE id=?').get(id)) await refreshNative(db,id,true)
+  json(res,200,{ ok:true })
+})
+
+route('GET', /^\/api\/social$/, (req, res) => {
+  const user = requireUser(req)
+  json(res, 200, { ...socialProfile(db, user.id), leaderboard: leaderboard(db, user.id) })
+})
+route('PUT', /^\/api\/social$/, async (req, res) => {
+  const user = requireUser(req)
+  json(res, 200, updateSocial(db, user.id, await readJson(req, 2000)))
 })
 
 route('GET', /^\/api\/ai\/status$/, (_req, res) => {

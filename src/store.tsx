@@ -176,6 +176,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
   }, [])
 
   const signOut = useCallback(async () => {
+    void import('./lib/purchases').then(m => m.storeLogout()).catch(() => undefined)
     const s = loadSession()
     if (s) await api.logout(s.token).catch(() => undefined)
     endSession()

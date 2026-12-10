@@ -10,6 +10,9 @@ import './runtime.css'
 import './native.css'
 import './app.css'
 
+import { captureReferral } from './lib/social'
+captureReferral()
+
 const zh = navigator.language.toLowerCase().startsWith('zh')
 
 class ErrorBoundary extends React.Component<React.PropsWithChildren, { hasError: boolean }> {

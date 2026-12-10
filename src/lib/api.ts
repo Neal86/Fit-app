@@ -1,3 +1,4 @@
+import { pendingReferral } from './social'
 import type { Workout } from '../types'
 import type { PullResult, buildPush } from './sync'
 
@@ -47,8 +48,15 @@ async function request<T>(path: string, init: RequestInit & { token?: string; ti
   }
 }
 
+export type SocialProfile = { nickname: string; optedIn: boolean; inviteCode: string; invited: number }
+export type LeaderEntry = { nickname: string; days: number; rank: number; self: boolean }
+export type SocialResult = SocialProfile & { leaderboard: { week: string; entries: LeaderEntry[]; mine: LeaderEntry | null } }
 export const api = {
-  register: (email: string, password: string, lang?: string) => request<AuthResult>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, lang: lang ?? navigator.language }) }),
+  nativeConfig: () => request<{ enabled: boolean; iosKey: string; androidKey: string }>('/api/native-billing/config'),
+  nativeSync: (token: string) => request<{ plan: Plan }>('/api/native-billing/sync', { method: 'POST', token, body: '{}' }),
+  social: (token: string) => request<SocialResult>('/api/social', { token }),
+  saveSocial: (token: string, nickname: string, optedIn: boolean) => request<SocialProfile>('/api/social', { method: 'PUT', token, body: JSON.stringify({ nickname, optedIn }) }),
+  register: (email: string, password: string, lang?: string) => request<AuthResult>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, lang: lang ?? navigator.language, referral: pendingReferral() }) }),
   login: (email: string, password: string) => request<AuthResult>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   me: (token: string) => request<{ id: string; email: string; verified: boolean; admin: boolean; mail: boolean; plan: Plan }>('/api/me', { token, timeoutMs: 8000 }),
   billingConfig: () => request<BillingConfig>('/api/billing/config', { timeoutMs: 8000 }),
@@ -79,6 +87,7 @@ export type BarcodeProduct = { code: string; name: string; brand?: string; servi
 export type Plan = {
   pro: boolean
   status: string
+  store?: string
   plan?: 'monthly' | 'yearly' | 'family'
   renews?: number
   /** Email of the family plan owner sharing Pro with this account. */

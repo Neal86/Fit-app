@@ -74,8 +74,10 @@ if (hook) {
 }
 
 // Customer portal: cancel at period end, update card, see invoices, switch between plans.
-const configs = await stripe('GET', '/billing_portal/configurations', { is_default: 'true', limit: 1 })
+const configs = await stripe('GET', '/billing_portal/configurations', { limit: 100 })
+const existingPortal = configs.data.find(c => c.metadata?.app === 'okifit')
 const portal = {
+  metadata: { app: 'okifit' },
   business_profile: { headline: 'Manage your okifit Pro subscription', privacy_policy_url: `${APP_URL}/privacypolicy.html`, terms_of_service_url: `${APP_URL}/terms.html` },
   features: {
     customer_update: { enabled: 'true', allowed_updates: ['email', 'address'] },
@@ -85,8 +87,8 @@ const portal = {
     subscription_update: { enabled: 'true', default_allowed_updates: ['price'], proration_behavior: 'create_prorations', products: [{ product: product.id, prices: Object.values(env).filter((v) => v.startsWith('price_')) }] },
   },
 }
-if (configs.data[0]) await stripe('POST', `/billing_portal/configurations/${configs.data[0].id}`, portal)
-else await stripe('POST', '/billing_portal/configurations', portal)
+const portalConfig = existingPortal ? await stripe('POST', `/billing_portal/configurations/${existingPortal.id}`, portal) : await stripe('POST', '/billing_portal/configurations', portal)
+env.STRIPE_PORTAL_CONFIGURATION = portalConfig.id
 console.log('✓ customer portal')
 
 console.log(`\nPaste into Coolify → okifit → Environment Variables, then redeploy:\n`)

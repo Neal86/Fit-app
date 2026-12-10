@@ -1,3 +1,4 @@
+import { nativeSchema } from './native-billing.mjs'
 import { DatabaseSync } from 'node:sqlite'
 
 /** Open the database and apply idempotent schema migrations. */
@@ -114,6 +115,7 @@ export function openDatabase(path) {
   addCol('cancel_at_period_end', 'cancel_at_period_end INTEGER NOT NULL DEFAULT 0')
   addCol('trial_used', 'trial_used INTEGER NOT NULL DEFAULT 0')
   db.exec('CREATE INDEX IF NOT EXISTS users_customer ON users(stripe_customer_id)')
+  nativeSchema(db)
   return db
 }
 

@@ -171,7 +171,7 @@ def tab(p, label):
 
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
+    browser = pw.chromium.launch(executable_path=os.environ.get('E2E_CHROMIUM'), args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     ENV = Env(browser)
     A = f'a{RUN}@e2e.test'      # main user
     F = f'fam{RUN}@e2e.test'    # family owner
@@ -706,6 +706,49 @@ with sync_playwright() as pw:
         p.goto(BASE + '/profile')
         p.wait_for_selector('.legal-links')
         assert p.locator('a[href="/terms.html"]').count() and p.locator('a[href="/privacypolicy.html"]').count()
+
+    @step('community: milestones, sharing, opt-in, invite signup and withdrawal')
+    def _():
+        q = ENV.new('community')
+        onboard(q, 'Community Tester')
+        register(q, f'community-{RUN}@e2e.test')
+        q.goto(BASE + '/community')
+        q.wait_for_selector('.achievement-grid')
+        expect(q.get_by_role('checkbox')).not_to_be_checked()
+        q.get_by_label('Public nickname', exact=False).fill('Test Athlete')
+        q.get_by_role('checkbox').check()
+        q.get_by_role('button', name='Save & refresh').click()
+        expect(q.get_by_role('checkbox')).to_be_checked()
+        q.goto(BASE + '/train')
+        q.locator('.workout-card .card-link').first.click()
+        q.get_by_text('Start workout',exact=True).click()
+        row=q.locator('.set-row:not(.head)').first
+        row.locator('input[aria-label*="reps"]').fill('10')
+        row.locator('.set-check').click()
+        if q.locator('.rest-banner').count(): q.click('.rest-banner >> text=Skip')
+        q.get_by_text('Finish and save',exact=True).click()
+        q.wait_for_selector('.summary-hero')
+        q.goto(BASE + '/community');q.wait_for_selector('.achievement-grid')
+        q.get_by_role('button',name='Save & refresh').wait_for()
+        q.evaluate("Object.defineProperty(navigator,'share',{configurable:true,value:async data=>{window.shared=data}})")
+        q.get_by_role('button',name='Share achievement',exact=True).click()
+        assert '1 workouts' in q.evaluate('window.shared.text')
+        q.get_by_role('button',name='Save & refresh').click()
+        expect(q.locator('.leaderboard')).to_contain_text('Test Athlete')
+        invitation=q.get_by_label('Invitation link').input_value()
+        friend=ENV.new('community-friend')
+        friend.goto(invitation.replace('https://okifit.okimonkey.com',BASE))
+        onboard(friend,'Friend')
+        register(friend,f'friend-{RUN}@e2e.test')
+        q.reload();expect(q.locator('main')).to_contain_text('1 friends have signed up')
+        q.get_by_role('checkbox').uncheck();q.get_by_role('button',name='Save & refresh').click()
+        expect(q.locator('.leaderboard')).not_to_contain_text('Test Athlete')
+        check_layout(q,'community 390')
+        q.set_viewport_size({'width':360,'height':740})
+        q.evaluate("(()=>{const k='fitflow-state-v3';const s=JSON.parse(localStorage.getItem(k));s.preferences.language='zh';localStorage.setItem(k,JSON.stringify(s))})()")
+        q.reload();expect(q.locator('h1')).to_have_text('成就与好友');check_layout(q,'community zh360')
+        q.screenshot(path=f'{OUT}/community-zh360.png',full_page=True)
+        q.context.close();friend.context.close();ENV.pages.pop('community');ENV.pages.pop('community-friend')
 
     # ------------------------------------------------------- small screens/zh
     @step('layout: every page at 360 px in Chinese and dark mode')

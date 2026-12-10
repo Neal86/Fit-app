@@ -136,4 +136,13 @@ okifit is not a medical device. Calorie targets, BMI, AI estimates and coaching 
 3. Enable the Customer Portal (Settings → Billing → Customer portal) so users can cancel and update cards, and turn on trial-ending reminder emails.
 4. Set the `STRIPE_*` variables and redeploy. Test with Stripe test mode keys first.
 
-The yearly plan gets a 7-day trial for accounts that have never had one. Deleting an account cancels its subscription immediately. iOS/Android in-app purchases are not wired yet; native builds should hide or link out per store rules.
+The yearly plan gets a 7-day trial for accounts that have never had one. Deleting an account cancels its subscription immediately. iOS/Android subscriptions use RevenueCat with native store pricing, purchase/restore controls, and server-verified Pro access. Configure store products and RevenueCat before enabling them (see STORE_RELEASE.md).
+
+## Community and native subscriptions (4.5)
+
+- `/community`: workout milestones, system sharing (clipboard fallback on desktop), 30-day invite attribution, and an opt-in weekly consistency leaderboard. Only public nicknames and training days are shown. Scores are self-reported, one day per UTC date; no cash rewards. Account deletion removes invitations, public profile and subscription cache.
+- Native `/pro`: RevenueCat offerings, purchase, restore and retry verification. Web continues to use Stripe. Native users never fall through to the web checkout screen.
+- Server verifies RevenueCat subscriber state; client-provided entitlement flags are never accepted. Configure `REVENUECAT_SECRET_KEY` (v1 server key), the two public SDK keys, `REVENUECAT_ENTITLEMENT=pro`, and `REVENUECAT_WEBHOOK_SECRET`. Webhook: `/api/revenuecat/webhook`, authorization `Bearer <secret>`. Sandbox access is disabled in production.
+- AI defaults to OpenRouter (`https://openrouter.ai/api/v1`, `openai/gpt-4o-mini`). Set `AI_API_KEY`; choose a vision-capable `AI_VISION_MODEL` for photos. Validate real model results before public launch.
+- `scripts/stripe-setup.mjs` uses an isolated OkiFit portal configuration. Save its `STRIPE_PORTAL_CONFIGURATION` along with the price and webhook settings.
+- Checks: `npm run check`; server feature tests cover opt-in, deduplicated scoring, referral ownership, account deletion, provider-backed entitlement refresh, expiry and sandbox rejection. Passing mocks does not establish successful live payments or store approval.
