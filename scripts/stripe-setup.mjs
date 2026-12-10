@@ -1,8 +1,8 @@
-// One-time Stripe setup for Oaki Fit Pro. Safe to run again: it reuses what already exists.
+// One-time Stripe setup for okifit Pro. Safe to run again: it reuses what already exists.
 //
 //   STRIPE_SECRET_KEY=sk_live_... APP_URL=https://your-domain node scripts/stripe-setup.mjs
 //
-// Creates (or finds): the "Oaki Fit Pro" product, three prices (monthly $9.99, yearly $59.99,
+// Creates (or finds): the "okifit Pro" product, three prices (monthly $9.99, yearly $59.99,
 // family yearly $89.99, looked up by lookup_key), the webhook endpoint for APP_URL, and the
 // customer portal settings. Prints the environment variables to paste into Coolify.
 // Use an sk_test_ key first to try everything in test mode.
@@ -45,7 +45,7 @@ console.log(`Stripe ${mode} mode`)
 
 // Product
 const products = await stripe('GET', '/products/search', { query: "metadata['app']:'oakifit' AND active:'true'" })
-const product = products.data[0] ?? await stripe('POST', '/products', { name: 'Oaki Fit Pro', description: 'Unlimited AI meal logging and coaching, adaptive targets and advanced insights.', metadata: { app: 'oakifit' }, tax_code: 'txcd_10103001' })
+const product = products.data[0] ?? await stripe('POST', '/products', { name: 'okifit Pro', description: 'Unlimited AI meal logging and coaching, adaptive targets and advanced insights.', metadata: { app: 'oakifit' }, tax_code: 'txcd_10103001' })
 console.log(`✓ product ${product.id}${products.data[0] ? ' (existing)' : ''}`)
 
 // Prices (immutable in Stripe: if the amount changed, create a new price and move the lookup key)
@@ -68,7 +68,7 @@ if (hook) {
   await stripe('POST', `/webhook_endpoints/${hook.id}`, { enabled_events: EVENTS, disabled: 'false' })
   console.log(`✓ webhook ${hook.id} (existing). Its signing secret is only shown at creation: copy it from the Stripe dashboard, or delete the endpoint and run this again.`)
 } else {
-  const created = await stripe('POST', '/webhook_endpoints', { url, enabled_events: EVENTS, description: 'Oaki Fit subscriptions' })
+  const created = await stripe('POST', '/webhook_endpoints', { url, enabled_events: EVENTS, description: 'okifit subscriptions' })
   env.STRIPE_WEBHOOK_SECRET = created.secret
   console.log(`✓ webhook ${created.id} (created)`)
 }
@@ -76,7 +76,7 @@ if (hook) {
 // Customer portal: cancel at period end, update card, see invoices, switch between plans.
 const configs = await stripe('GET', '/billing_portal/configurations', { is_default: 'true', limit: 1 })
 const portal = {
-  business_profile: { headline: 'Manage your Oaki Fit Pro subscription', privacy_policy_url: `${APP_URL}/privacypolicy.html`, terms_of_service_url: `${APP_URL}/terms.html` },
+  business_profile: { headline: 'Manage your okifit Pro subscription', privacy_policy_url: `${APP_URL}/privacypolicy.html`, terms_of_service_url: `${APP_URL}/terms.html` },
   features: {
     customer_update: { enabled: 'true', allowed_updates: ['email', 'address'] },
     invoice_history: { enabled: 'true' },
@@ -89,7 +89,7 @@ if (configs.data[0]) await stripe('POST', `/billing_portal/configurations/${conf
 else await stripe('POST', '/billing_portal/configurations', portal)
 console.log('✓ customer portal')
 
-console.log(`\nPaste into Coolify → Oaki Fit → Environment Variables, then redeploy:\n`)
+console.log(`\nPaste into Coolify → okifit → Environment Variables, then redeploy:\n`)
 console.log(`STRIPE_SECRET_KEY=<the key you used>`)
 for (const [k, v] of Object.entries(env)) console.log(`${k}=${v}`)
 console.log(`APP_URL=${APP_URL}`)

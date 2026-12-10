@@ -87,7 +87,7 @@ export default function ProfilePage() {
     if (!file) return
     try {
       const parsed = migrate(JSON.parse(await file.text()))
-      if (!parsed) { alert(t('This file is not a Oaki Fit backup. Nothing was changed.')); return }
+      if (!parsed) { alert(t('This file is not an okifit backup. Nothing was changed.')); return }
       const mergeIt = confirm(t('Merge the backup with your current data?\n\nOK = merge (keeps both)\nCancel = choose replace instead'))
       if (mergeIt) { replace(mergeStates(state, { ...parsed, updatedAt: Date.now() }), t('Backup merged')); return }
       if (confirm(t('Replace ALL current data with the backup? This cannot be undone.'))) { replace(parsed, t('Backup restored')); setForm(parsed.profile) }
@@ -99,7 +99,7 @@ export default function ProfilePage() {
   }
 
   const reset = () => {
-    if (!confirm(t('Reset all Oaki Fit data on this device? Export a backup first if you want to keep it.'))) return
+    if (!confirm(t('Reset all okifit data on this device? Export a backup first if you want to keep it.'))) return
     const fresh = createInitialState()
     replace({ ...fresh, preferences: { ...fresh.preferences, language: state.preferences.language } }, t('App reset'))
   }
@@ -162,7 +162,7 @@ export default function ProfilePage() {
           <label>{t('Equipment')}<select value={form.equipment} onChange={(e) => set('equipment', e.target.value as Equipment)}><option value="gym">{t('Full gym')}</option><option value="dumbbells">{t('Dumbbells at home')}</option><option value="bodyweight">{t('No equipment')}</option></select></label>
           <label>{t('Sessions per week')}<input type="number" min={1} max={7} value={form.weeklyTarget} onChange={(e) => set('weeklyTarget', Math.max(1, Math.min(7, Number(e.target.value))))} /></label>
           <label className="check-label span-2"><input type="checkbox" checked={form.cycleCalories !== false} onChange={(e) => set('cycleCalories', e.target.checked)} /> <span>{t('Eat more on training days, less on rest days')}<small>{t('Same weekly total. Extra carbs fuel your sessions.')}</small></span></label>
-          <label className="check-label span-2"><input type="checkbox" checked={!!form.glp1} onChange={(e) => set('glp1', e.target.checked || undefined)} /> <span>{t('I take a GLP-1 medication (e.g. semaglutide, tirzepatide)')}<small>{t('Protein-first targets and coaching to protect muscle. Oaki Fit never gives dosing advice.')}</small></span></label>
+          <label className="check-label span-2"><input type="checkbox" checked={!!form.glp1} onChange={(e) => set('glp1', e.target.checked || undefined)} /> <span>{t('I take a GLP-1 medication (e.g. semaglutide, tirzepatide)')}<small>{t('Protein-first targets and coaching to protect muscle. okifit never gives dosing advice.')}</small></span></label>
           <label>{t('Minutes per session')}<select value={form.sessionMinutes} onChange={(e) => set('sessionMinutes', Number(e.target.value))}>{[20, 30, 45, 60, 75, 90].map((m) => <option key={m} value={m}>{t('{n} min', { n: m })}</option>)}</select></label>
           <button className="primary-button wide" type="submit">{t('Save profile')}</button>
         </form>
@@ -203,7 +203,7 @@ export default function ProfilePage() {
         </div>
 
         <div className="panel">
-          <SectionTitle title={t('Subscription')} subtitle={isPro ? 'Oaki Fit Pro' : t('Free plan')} />
+          <SectionTitle title={t('Subscription')} subtitle={isPro ? 'okifit Pro' : t('Free plan')} />
           {isPro ? <>
             <p className="sub-line"><Sparkles size={16} />{plan?.status === 'family' ? t('Shared with you by {email} on a family plan.', { email: plan.familyOwner ?? '' }) : plan?.status === 'comp' ? t('Complimentary access.') : plan?.status === 'trialing' && plan.cancelAtPeriodEnd ? t('Trial ends on {date}. You will not be charged.', { date: fmtDate(plan.renews) }) : plan?.status === 'trialing' ? t('Free trial — first charge on {date}.', { date: fmtDate(plan.renews) }) : plan?.cancelAtPeriodEnd ? t('Ends on {date}. You can resume any time before then.', { date: fmtDate(plan?.renews) }) : t('Renews on {date}.', { date: fmtDate(plan?.renews) })}</p>
             {plan?.canManage && <button className="secondary-button" onClick={() => void manage()}>{t('Manage subscription')}</button>}
@@ -240,7 +240,7 @@ export default function ProfilePage() {
           <SectionTitle title={t('Health data')} subtitle={t('Apple Health / Health Connect')} />
           {healthOk ? <>
             <Toggle label={t('Import weight and steps')} hint={t('Reads the last 30 days when the app opens')} checked={state.preferences.healthSync} onChange={(v) => void toggleHealth(v)} />
-            <p className="form-note"><HeartPulse size={14} /> {t('Oaki Fit only reads data. Nothing is written to your health app.')}</p>
+            <p className="form-note"><HeartPulse size={14} /> {t('okifit only reads data. Nothing is written to your health app.')}</p>
           </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : t('Available in the iPhone and Android apps.')}</p>}
         </div>
 
@@ -259,7 +259,7 @@ export default function ProfilePage() {
             <button className="link-button" onClick={() => exportCsv('weight')}>{t('Weight')}</button>
           </div>
           <p className="form-note privacy-promise"><EyeOff size={14} /> {t('No ads, no data selling, no trackers. Your logs are used only to coach you. Export or delete everything at any time.')}</p>
-          <p className="legal-links"><a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a> · Oaki Fit v{VERSION}</p>
+          <p className="legal-links"><a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a> · okifit v{VERSION}</p>
           {!session && <p className="form-note"><CloudUpload size={14} /> {t('Without an account, data lives only in this browser or app. Export backups regularly.')}</p>}
         </div>
       </div>

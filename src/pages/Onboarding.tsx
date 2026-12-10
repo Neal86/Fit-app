@@ -60,7 +60,7 @@ export default function Onboarding() {
           <label>{t('Birth year')}<input type="number" inputMode="numeric" min={thisYear - 100} max={thisYear - 13} value={form.birthYear} onChange={(e) => set('birthYear', Number(e.target.value))} /></label>
           <label>{t('Height ({u})', { u: hUnit(unit) })}<input type="number" inputMode="decimal" value={toDisplayHeight(form.heightCm, unit)} onChange={(e) => set('heightCm', fromDisplayHeight(Number(e.target.value), unit))} /></label>
           <label>{t('Weight ({u})', { u: wUnit(unit) })}<input type="number" inputMode="decimal" step=".1" value={toDisplayWeight(form.weightKg, unit)} onChange={(e) => set('weightKg', fromDisplayWeight(Number(e.target.value), unit))} /></label>
-          {form.birthYear > thisYear - 13 && <p className="form-note warn span-2">{t('Oaki Fit is for people aged 13 and over.')}</p>}
+          {form.birthYear > thisYear - 13 && <p className="form-note warn span-2">{t('okifit is for people aged 13 and over.')}</p>}
         </div>
       ),
     },
@@ -120,7 +120,7 @@ export default function Onboarding() {
     <main className="onboarding">
       <div className="onboarding-card">
         <div className="onboarding-top">
-          <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>Oaki Fit</span></div>
+          <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>okifit</span></div>
           <button type="button" className="lang-switch" onClick={switchLang}><Languages size={16} />{lang === 'zh' ? 'English' : '中文'}</button>
         </div>
         <div className="steps" aria-label={t('Step {n} of {total}', { n: Math.min(step + 1, steps.length + 1), total: steps.length + 1 })}>{[...steps, null].map((_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>

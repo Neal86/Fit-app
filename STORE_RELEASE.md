@@ -1,6 +1,6 @@
-# Oaki Fit Release Guide
+# okifit Release Guide
 
-Oaki Fit uses one React/TypeScript codebase for Web, iOS, and Android through Capacitor.
+okifit uses one React/TypeScript codebase for Web, iOS, and Android through Capacitor.
 
 ## Shared production build
 
@@ -14,7 +14,7 @@ npm run build
 Native apps talk to the deployed server, so set its URL at build time:
 
 ```bash
-VITE_API_BASE=https://oakifit.com npm run native:sync
+VITE_API_BASE=https://okifit.okimonkey.com npm run native:sync
 ```
 
 For a new checkout where native folders are not present yet:
@@ -36,7 +36,7 @@ The iOS target opens in Xcode and the Android target opens in Android Studio.
 
 ## Application identity
 
-- App name: Oaki Fit
+- App name: okifit
 - Bundle / application ID: `com.oakifit.app`
 - Web output: `dist`
 - iOS deployment target: use the current Capacitor-supported minimum

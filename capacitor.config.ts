@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.oakifit.app',
-  appName: 'Oaki Fit',
+  appName: 'okifit',
   webDir: 'dist',
   backgroundColor: '#0f172a',
   ios: {

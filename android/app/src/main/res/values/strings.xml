@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Oaki Fit</string>
-    <string name="title_activity_main">Oaki Fit</string>
+    <string name="app_name">okifit</string>
+    <string name="title_activity_main">okifit</string>
     <string name="package_name">com.oakifit.app</string>
     <string name="custom_url_scheme">com.oakifit.app</string>
 </resources>

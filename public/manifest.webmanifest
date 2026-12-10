@@ -1,6 +1,6 @@
 {
-  "name": "Oaki Fit — AI Fitness & Nutrition Coach",
-  "short_name": "Oaki Fit",
+  "name": "okifit — AI Fitness & Nutrition Coach",
+  "short_name": "okifit",
   "description": "Training plans, AI food logging and a coach that connects them.",
   "start_url": "/",
   "scope": "/",

@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Oaki Fit</string>
+        <string>okifit</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -67,9 +67,9 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Oaki Fit reads your weight, steps, sleep, resting heart rate and heart-rate variability to keep your progress up to date and adjust training to your recovery. / Oaki Fit 会读取你的体重、步数、睡眠、静息心率和心率变异性，用来更新进度并根据恢复情况调整训练。</string>
+	<string>okifit reads your weight, steps, sleep, resting heart rate and heart-rate variability to keep your progress up to date and adjust training to your recovery. / okifit 会读取你的体重、步数、睡眠、静息心率和心率变异性，用来更新进度并根据恢复情况调整训练。</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>Oaki Fit does not write to Apple Health. / Oaki Fit 不会写入 Apple 健康。</string>
+	<string>okifit does not write to Apple Health. / okifit 不会写入 Apple 健康。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Used to photograph meals and scan food barcodes. / 用于拍摄餐食照片和扫描食品条码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>
