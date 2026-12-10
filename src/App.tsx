@@ -16,6 +16,7 @@ const Progress = lazy(() => import('./pages/Progress'))
 const Coach = lazy(() => import('./pages/Coach'))
 const ProfilePage = lazy(() => import('./pages/Profile'))
 const Admin = lazy(() => import('./pages/Admin'))
+const DeleteAccount = lazy(() => import('./pages/DeleteAccount'))
 const AccountLink = lazy(() => import('./pages/AccountLink'))
 const Pro = lazy(() => import('./pages/Pro'))
 const Review = lazy(() => import('./pages/Review'))
@@ -38,6 +39,10 @@ export default function App() {
   const [quickAdd, setQuickAdd] = useState(false)
   useHealthSync()
   const loading = <div className="page-loading" aria-busy="true">{t('Loading…')}</div>
+
+  if (pathname === '/delete-account' || pathname === '/delete-account/') {
+    return <Suspense fallback={loading}><DeleteAccount /></Suspense>
+  }
 
   // Email links and the paywall work before and after onboarding.
   if (pathname === '/reset-password' || pathname === '/verify-email') {

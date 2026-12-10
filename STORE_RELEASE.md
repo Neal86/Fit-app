@@ -69,6 +69,8 @@ Replace the contact placeholder in `PRIVACY.md` before submission.
 
 ## Web / Coolify
 
+Google Play account deletion URL: `https://okifit.okimonkey.com/delete-account`.
+
 Use the included Dockerfile, expose port `3000`, use `/healthz` as the health endpoint, and mount a persistent volume at `/data`. Configure AI with `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL` (see `.env.example`).
 
 ## Native setup included in the repo (v4.1)
