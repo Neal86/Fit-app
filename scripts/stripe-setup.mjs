@@ -13,7 +13,7 @@ if (!KEY || !/^https:\/\//.test(APP_URL)) {
   console.error('Usage: STRIPE_SECRET_KEY=sk_... APP_URL=https://your-domain node scripts/stripe-setup.mjs\n(Stripe webhooks need an https URL.)')
   process.exit(1)
 }
-const mode = KEY.startsWith('sk_live_') ? 'LIVE' : 'TEST'
+const mode = /^(sk|rk)_live_/.test(KEY) ? 'LIVE' : 'TEST'
 
 function form(obj, prefix = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {
@@ -48,13 +48,17 @@ const products = await stripe('GET', '/products/search', { query: "metadata['app
 const product = products.data[0] ?? await stripe('POST', '/products', { name: 'okifit Pro', description: 'Unlimited AI meal logging and coaching, adaptive targets and advanced insights.', metadata: { app: 'oakifit' }, tax_code: 'txcd_10103001' })
 console.log(`✓ product ${product.id}${products.data[0] ? ' (existing)' : ''}`)
 
+const familyProducts = await stripe('GET', '/products/search', { query: "metadata['app']:'oakifit-family' AND active:'true'" })
+const familyProduct = familyProducts.data[0] ?? await stripe('POST', '/products', { name: 'okifit Pro Family', metadata: { app: 'oakifit-family' }, tax_code: 'txcd_10103001' })
+
 // Prices (immutable in Stripe: if the amount changed, create a new price and move the lookup key)
 const env = {}
 const existing = await stripe('GET', '/prices', { lookup_keys: PRICES.map((p) => p.lookup), limit: 10 })
 for (const p of PRICES) {
-  let price = existing.data.find((x) => x.lookup_key === p.lookup && x.unit_amount === p.amount && x.recurring?.interval === p.interval && x.active)
+  const productId = p.env === 'STRIPE_PRICE_FAMILY' ? familyProduct.id : product.id
+  let price = existing.data.find((x) => x.product === productId && x.lookup_key === p.lookup && x.unit_amount === p.amount && x.recurring?.interval === p.interval && x.active)
   if (!price) {
-    price = await stripe('POST', '/prices', { product: product.id, currency: 'usd', unit_amount: p.amount, recurring: { interval: p.interval }, lookup_key: p.lookup, transfer_lookup_key: 'true', nickname: p.nickname, tax_behavior: 'exclusive' })
+    price = await stripe('POST', '/prices', { product: productId, currency: 'usd', unit_amount: p.amount, recurring: { interval: p.interval }, lookup_key: p.lookup, transfer_lookup_key: 'true', nickname: p.nickname, tax_behavior: 'exclusive' })
     console.log(`✓ price ${p.nickname} ${price.id} (created)`)
   } else console.log(`✓ price ${p.nickname} ${price.id} (existing)`)
   env[p.env] = price.id
@@ -70,6 +74,8 @@ if (hook) {
 } else {
   const created = await stripe('POST', '/webhook_endpoints', { url, enabled_events: EVENTS, description: 'okifit subscriptions' })
   env.STRIPE_WEBHOOK_SECRET = created.secret
+  // Save immediately: a later portal failure must not lose the one-time secret.
+  console.log(`STRIPE_WEBHOOK_SECRET=${created.secret}`)
   console.log(`✓ webhook ${created.id} (created)`)
 }
 
@@ -84,7 +90,7 @@ const portal = {
     invoice_history: { enabled: 'true' },
     payment_method_update: { enabled: 'true' },
     subscription_cancel: { enabled: 'true', mode: 'at_period_end', cancellation_reason: { enabled: 'true', options: ['too_expensive', 'missing_features', 'unused', 'switched_service', 'other'] } },
-    subscription_update: { enabled: 'true', default_allowed_updates: ['price'], proration_behavior: 'create_prorations', products: [{ product: product.id, prices: Object.values(env).filter((v) => v.startsWith('price_')) }] },
+    subscription_update: { enabled: 'true', default_allowed_updates: ['price'], proration_behavior: 'create_prorations', products: [{ product: product.id, prices: [env.STRIPE_PRICE_MONTHLY, env.STRIPE_PRICE_YEARLY] }, { product: familyProduct.id, prices: [env.STRIPE_PRICE_FAMILY] }] },
   },
 }
 const portalConfig = existingPortal ? await stripe('POST', `/billing_portal/configurations/${existingPortal.id}`, portal) : await stripe('POST', '/billing_portal/configurations', portal)
