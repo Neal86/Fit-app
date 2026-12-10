@@ -28,7 +28,7 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, { hasError:
       return (
         <main className="fatal-error">
           <div>
-            <strong>Oaki Fit</strong>
+            <strong>okifit</strong>
             <h1>{zh ? '出了点问题' : 'Something went wrong.'}</h1>
             <p>{zh ? '你的数据仍保存在本设备上，重新加载通常就能恢复。' : 'Your saved fitness data is still on this device. Reloading usually fixes this.'}</p>
             <button onClick={() => window.location.reload()}>{zh ? '重新加载' : 'Reload app'}</button>

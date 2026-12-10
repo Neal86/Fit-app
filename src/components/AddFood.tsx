@@ -242,7 +242,7 @@ function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => vo
       {busy && <p className="muted"><RefreshCw className="spin" size={14} /> {t('Analysing photo…')}</p>}
       {error && <p className="form-note warn" role="alert">{error}</p>}
       {items && <EstimateList items={items} onAdd={onAdd} source="photo" />}
-      <p className="form-note">{t('Photos are sent to the AI provider for analysis and are not stored by Oaki Fit.')}</p>
+      <p className="form-note">{t('Photos are sent to the AI provider for analysis and are not stored by okifit.')}</p>
     </div>
   )
 }
@@ -339,7 +339,7 @@ function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => v
       {product && portion && (
         <div className="food-detail">
           <h3>{product.name}{product.brand ? <small> · {product.brand}</small> : null}</h3>
-          {product.community && <p className="community-tag"><Users size={13} />{t('Added by a Oaki Fit user from the label')}</p>}
+          {product.community && <p className="community-tag"><Users size={13} />{t('Added by an okifit user from the label')}</p>}
           <p className="muted">{t('Per 100 g:')} {product.per100.kcal} kcal · P {product.per100.protein} · C {product.per100.carbs} · F {product.per100.fat}</p>
           <label className="inline-field">{t('Amount (g)')}<input type="number" min={1} value={grams} onChange={(e) => setGrams(Number(e.target.value))} /></label>
           <p><strong>{portion.kcal} kcal</strong> · P {portion.protein} g · C {portion.carbs} g · F {portion.fat} g</p>

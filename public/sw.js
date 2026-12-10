@@ -1,5 +1,5 @@
 // okifit service worker: offline app shell. API calls always go to the network.
-const CACHE_NAME = 'oakifit-v6'
+const CACHE_NAME = 'oakifit-v7'
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png']
 
 self.addEventListener('install', (event) => {
