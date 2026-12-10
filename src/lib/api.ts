@@ -51,7 +51,11 @@ async function request<T>(path: string, init: RequestInit & { token?: string; ti
 export type SocialProfile = { nickname: string; optedIn: boolean; inviteCode: string; invited: number }
 export type LeaderEntry = { nickname: string; days: number; rank: number; self: boolean }
 export type SocialResult = SocialProfile & { leaderboard: { week: string; entries: LeaderEntry[]; mine: LeaderEntry | null } }
+export type FamilyItem = { id: string; kind: 'shopping' | 'invite' | 'challenge'; text: string; date: string; done: boolean; canDelete: boolean; responses: number; mine: string[] }
+export type FamilyBoard = { joined: boolean; items: FamilyItem[] }
 export const api = {
+  familyBoard: (token: string) => request<FamilyBoard>('/api/family/board', { token }),
+  changeFamilyBoard: (token: string, action: Record<string, unknown>) => request<FamilyBoard>('/api/family/board', { token, method: 'POST', body: JSON.stringify(action) }),
   nativeConfig: () => request<{ enabled: boolean; iosKey: string; androidKey: string }>('/api/native-billing/config'),
   nativeSync: (token: string) => request<{ plan: Plan }>('/api/native-billing/sync', { method: 'POST', token, body: '{}' }),
   social: (token: string) => request<SocialResult>('/api/social', { token }),

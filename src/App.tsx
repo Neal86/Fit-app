@@ -9,6 +9,7 @@ import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 
 const Train = lazy(() => import('./pages/Train'))
+const Family = lazy(() => import('./pages/Family'))
 const WorkoutSession = lazy(() => import('./pages/WorkoutSession'))
 const WorkoutSummary = lazy(() => import('./pages/WorkoutSummary'))
 const Nutrition = lazy(() => import('./pages/Nutrition'))
@@ -68,6 +69,7 @@ export default function App() {
             <Route path="/coach" element={<Coach />} />
             <Route path="/profile" element={<ProfilePage />} />
             <Route path="/pro" element={<Pro />} />
+            <Route path="/family" element={<Family />} />
             <Route path="/community" element={<Community />} />
             <Route path="/review" element={<Review />} />
             <Route path="/admin" element={<Admin />} />

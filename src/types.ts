@@ -56,6 +56,7 @@ export type WorkoutLog = {
 }
 
 export type ActiveSession = {
+  workoutSnapshot?: Workout
   workoutId: string
   startedAt: number
   pausedMs: number

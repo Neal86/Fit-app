@@ -112,7 +112,7 @@ export function readiness(state: AppState, date: string): Readiness | undefined 
 }
 
 /** A lighter session: one set fewer on each exercise (min 2) and ~10% less load. */
-export const lighten = (sets: number) => Math.max(2, sets - 1)
+export const lighten = (sets: number) => Math.min(sets, Math.max(2, sets - 1))
 export const LIGHT_LOAD = 0.9
 
 // ---------- proactive insights ----------

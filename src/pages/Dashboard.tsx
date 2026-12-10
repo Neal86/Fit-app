@@ -1,3 +1,4 @@
+import { DailyActions } from '../components/DailyActions'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Camera, Check, CheckCircle2, Circle, Droplets, Feather, Flame, Footprints, Lightbulb, MailWarning, Play, Plus, Scale, Sparkles, Timer, X } from 'lucide-react'
@@ -101,6 +102,7 @@ export default function Dashboard() {
         {days > 1 && <span className="streak-chip" title={t('{n}-day streak. Keep it going.', { n: days })}><Flame size={16} />{days}</span>}
       </header>
 
+      <DailyActions />
       <div className="week-strip" aria-label={t('This week')}>
         {week.map((d) => (
           <div key={d.date} className={`week-day${d.isToday ? ' today' : ''}${d.future ? ' future' : ''}`}>

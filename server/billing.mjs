@@ -217,6 +217,14 @@ export function addFamilyMember(db, user, email, now = Date.now()) {
 }
 
 export function removeFamilyMember(db, user, email) {
+  if (db.prepare("SELECT name FROM sqlite_master WHERE name='family_consent'").get()) {
+    const member = db.prepare('SELECT id FROM users WHERE email=?').get(String(email || '').trim().toLowerCase())
+    if (member) {
+      db.prepare('DELETE FROM family_consent WHERE owner_id=? AND user_id=?').run(user.id, member.id)
+      db.prepare('DELETE FROM family_response WHERE user_id=? AND item_id IN (SELECT id FROM family_board WHERE owner_id=?)').run(member.id,user.id)
+      db.prepare('DELETE FROM family_board WHERE owner_id=? AND author_id=?').run(user.id,member.id)
+    }
+  }
   db.prepare('DELETE FROM family_members WHERE owner_id = ? AND email = ?').run(user.id, String(email || '').trim().toLowerCase())
   return familyMembers(db, user.id)
 }
