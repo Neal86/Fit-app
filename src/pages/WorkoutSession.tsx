@@ -1,3 +1,5 @@
+import { adaptWorkout } from '../lib/daily'
+import { useSearchParams } from 'react-router-dom'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCircle2, Feather, Flame, Info, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
@@ -61,7 +63,16 @@ export default function WorkoutSession() {
   const { state, update } = useStore()
   const { t, tm, tc, exName } = useI18n()
   const [guide, setGuide] = useState<Exercise>()
-  const workout = state.workouts.find((w) => w.id === id)
+  const [params] = useSearchParams()
+  const original = state.workouts.find((w) => w.id === id)
+  const selectedEquipment = params.get('equipment')
+  const workout = useMemo(() => {
+    const snapshot = state.activeSession?.workoutId === id ? state.activeSession?.workoutSnapshot : undefined
+    if (snapshot) return snapshot
+    if (!original || !params.has('minutes')) return original
+    const equipment = selectedEquipment === 'gym' || selectedEquipment === 'dumbbells' || selectedEquipment === 'bodyweight' ? selectedEquipment : state.profile.equipment
+    return adaptWorkout(original, state.profile, Number(params.get('minutes')), equipment)
+  }, [id, original, params, selectedEquipment, state.activeSession, state.profile])
   const [now, setNow] = useState(Date.now())
   const session = state.activeSession?.workoutId === id ? state.activeSession : undefined
   const other = state.activeSession && state.activeSession.workoutId !== id ? state.workouts.find((w) => w.id === state.activeSession?.workoutId) : undefined
@@ -91,7 +102,7 @@ export default function WorkoutSession() {
 
   const start = (light = false) => {
     if (other && !confirm(t('Discard the unfinished "{title}" session and start this one?', { title: tc(other.title) }))) return
-    update((s) => ({ ...s, activeSession: { workoutId: workout.id, startedAt: Date.now(), pausedMs: 0, sets: initialSets(workout.exercises, suggestions, light), notes: '', light: light || undefined } }))
+    update((s) => ({ ...s, activeSession: { workoutSnapshot: workout, workoutId: workout.id, startedAt: Date.now(), pausedMs: 0, sets: initialSets(workout.exercises, suggestions, light), notes: '', light: light || undefined } }))
     if (light) track('light_session')
   }
 

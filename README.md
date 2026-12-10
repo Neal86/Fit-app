@@ -146,3 +146,11 @@ The yearly plan gets a 7-day trial for accounts that have never had one. Deletin
 - AI defaults to OpenRouter (`https://openrouter.ai/api/v1`, `openai/gpt-4o-mini`). Set `AI_API_KEY`; choose a vision-capable `AI_VISION_MODEL` for photos. Validate real model results before public launch.
 - `scripts/stripe-setup.mjs` uses an isolated OkiFit portal configuration. Save its `STRIPE_PORTAL_CONFIGURATION` along with the price and webhook settings.
 - Checks: `npm run check`; server feature tests cover opt-in, deduplicated scoring, referral ownership, account deletion, provider-backed entitlement refresh, expiry and sandbox rejection. Passing mocks does not establish successful live payments or store approval.
+
+## Daily actions and family habits
+
+The Today page combines existing day-specific nutrition targets and recovery signals with three actionable cards. Users preview a one-session time/equipment adaptation before starting. A workout snapshot is saved with the local active session, so refresh/resume preserves exercises and sets without changing the weekly plan or earlier logs. A training gap suggests a shorter restart; it never subtracts calories or stacks missed sessions. Unknown custom exercises are omitted when changing equipment because compatibility cannot be verified. Bodyweight options may require a stable support or pull-up bar, as named in the exercise guide.
+
+`/family` requires an active family subscription plus each participant's explicit opt-in. Shared shopping items, dated workout invitations and voluntary challenges sync through authenticated `/api/family/board`. No diary, weight, chat or workout history is shared. Responses are aggregate counts; each user can see and undo their own response. Challenges count at most one check-in per person per UTC day. Leaving erases that user's shared items and responses. Removing a member immediately revokes access and consent and removes their contributions. A re-invited member must join again. Subscription expiry denies access; retained shared items become available again upon renewal. Boards are limited to 100 items and refresh every 30 seconds while visible.
+
+Validation: `npm run check`; `python e2e/daily_family.py` (requires Playwright Chromium, optional `E2E_CHROMIUM` executable). The browser test starts an isolated local server/database and never accesses live billing.

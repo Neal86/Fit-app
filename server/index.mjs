@@ -1,3 +1,4 @@
+import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
 import { nativeSchema, nativeConfigured, refreshNative, verifyNativeWebhook } from './native-billing.mjs'
 // okifit API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
 import http from 'node:http'
@@ -29,6 +30,7 @@ const NATIVE_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://lo
 mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 socialSchema(db)
+familySchema(db)
 nativeSchema(db)
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
@@ -362,6 +364,12 @@ route('POST', /^\/api\/billing\/checkout$/, async (req, res) => {
 route('POST', /^\/api\/billing\/portal$/, async (req, res) => {
   const user = requireUser(req)
   json(res, 200, { url: await createPortal(db, user, appUrl(req)) })
+})
+
+route('GET', /^\/api\/family\/board$/, (req, res) => json(res, 200, familyBoard(db, requireUser(req))))
+route('POST', /^\/api\/family\/board$/, async (req, res) => {
+  const user = requireUser(req)
+  json(res, 200, changeFamilyBoard(db, user, await readJson(req, 4000)))
 })
 
 route('POST', /^\/api\/family$/, async (req, res) => {
