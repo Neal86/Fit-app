@@ -36,3 +36,8 @@ test('trusted alternate origin stays private and local-only apps never receive t
  assert.equal(seen[1][0],'https://admin.shop.example/studio/metrics');assert.equal(row.connection,'connected');assert.equal(row.metricsUrl,undefined);
  seen.length=0;const local=await collect({id:'local',url:'https://local.example',note:'设备本地数据'},'a'.repeat(40),fake);assert.equal(seen.length,1);assert.equal(seen[0][1].headers,undefined);assert.equal(local.metrics,null);assert.equal(local.connection,'not_applicable');
 });
+
+test('availability falls back to GET for apps without HEAD support',async()=>{
+ const methods=[];const row=await collect({id:'local',url:'https://app.example'},undefined,async(url,o)=>{methods.push(o.method);assert.equal(o.headers,undefined);return new Response('',{status:o.method==='HEAD'?404:200})});
+ assert.deepEqual(methods,['HEAD','GET']);assert.equal(row.status,'online');assert.equal(row.metrics,null);
+});

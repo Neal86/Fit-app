@@ -15,7 +15,7 @@ export async function readJsonBounded(response,max=262144){
 export function publicApp(app){return {id:app.id,name:app.name,url:app.url,kind:app.kind,note:app.note||null,admin:app.admin?app.url+app.admin:null}}
 export async function collect(app,token,fetcher=fetch){
  const row={...publicApp(app),checkedAt:Date.now(),status:'unreachable',metrics:null,connection:app.path?'not_configured':'not_applicable'};
- try{const r=await fetcher(app.url,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(5000)});row.status=r.status<400?'online':`HTTP ${r.status}`}catch{/* Display unavailable explicitly. */}
+ try{let r=await fetcher(app.url,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(5000)});if([404,405,501].includes(r.status)){await r.body?.cancel();r=await fetcher(app.url,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(5000)})}row.status=r.status<400?'online':`HTTP ${r.status}`;await r.body?.cancel()}catch{/* Display unavailable explicitly. */}
  if(!app.path||typeof token!=='string'||token.length<32)return row;
  row.connection='error';
  try{
