@@ -29,6 +29,8 @@ export function createInitialState(): AppState {
     planSource: 'starter',
     logs: [],
     weightHistory: [],
+    bodyFatHistory: [],
+    goals: [],
     foodLog: [],
     customFoods: [],
     water: [],

@@ -9,7 +9,7 @@ okifit is a local-first fitness application. You can use it fully without an acc
 Stored on your device, and on our server only if you create an account:
 
 - Display name, sex, birth year, height, weight and weight history
-- Fitness goal, target weight and date, experience level, equipment and activity level
+- Personal goals, target weight and date, measured body-fat entries and their recorded sources, experience level, equipment and activity level
 - Training plan, workout history (sets, weights, reps, effort, duration, notes)
 - Food log, custom foods, water intake
 - AI coach conversations
@@ -63,3 +63,7 @@ okifit is not intended for children under 13.
 ## Contact
 
 The operator's legal name, mailing address and support email are shown at the end of the hosted policy (`/privacypolicy.html`). They are set with the `LEGAL_NAME`, `LEGAL_ADDRESS` and `SUPPORT_EMAIL` server settings.
+
+## Goal achievement sharing
+
+BMI is calculated from height and weight, not used as a body-fat measurement. Goal cards are rendered on your device. Optional card photos are not uploaded to OkiFit or included in cloud backups; exporting the card creates a flattened PNG. Numerical values, trends and elapsed time are hidden by default and shared only when you choose them. The QR code contains the app URL and, when signed in and available, an invitation code; it never contains health measurements. Sharing opens your device's share sheet or downloads the image. You choose the recipient/platform and whether to publish. Anonymous share/download counters measure actions, not confirmed social posts.

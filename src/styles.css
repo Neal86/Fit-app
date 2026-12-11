@@ -15,3 +15,17 @@
 .family-item { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 0; border-top: 1px solid #8883; }
 .family-item > div { flex: 1; min-width: 140px; overflow-wrap: anywhere; }
 @media (max-width: 900px) { .action-grid { grid-template-columns: 1fr; } }
+
+.goal-section { margin: 20px 0; padding: 20px; }
+.goal-form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; margin:20px 0; }
+.goal-form label { display:grid; gap:8px; flex:1 1 160px; min-width:0; }
+.goal-form input, .goal-form select { min-width:0; width:100%; padding:10px; color:inherit; background:transparent; border:1px solid #8888; border-radius:8px; }
+.goal-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
+.goal-item { padding:16px; border:1px solid #8884; border-radius:12px; }
+.goal-item small { display:block; margin:10px 0; }
+.goal-item progress { max-width:100%; }
+.goal-preview { margin-top:24px; border-top:1px solid #8884; padding-top:20px; }
+.goal-options { display:flex; flex-wrap:wrap; gap:14px; margin:16px 0; }
+.goal-options label { display:flex; gap:8px; align-items:center; }
+.goal-card-image { display:block; width:100%; max-width:432px; height:auto; margin:20px auto; border-radius:16px; }
+.goal-preview input[type=file] { max-width:100%; }

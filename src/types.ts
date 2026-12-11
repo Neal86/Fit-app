@@ -157,6 +157,9 @@ export type Theme = 'auto' | 'light' | 'dark'
 
 export type Language = 'auto' | 'en' | 'zh'
 
+export type BodyFatEntry = { id: string; date: string; percent: number; source: 'manual' | 'device'; device?: string }
+export type PersonalGoal = { id: string; kind: 'weight' | 'bmi' | 'bodyFat' | 'workouts'; start: number; target: number; started: string; heightCm?: number }
+
 export type AppState = {
   version: 3
   /** ms epoch of the last local change; used to resolve sync conflicts. */
@@ -169,6 +172,8 @@ export type AppState = {
   planSource: 'starter' | 'generated' | 'ai'
   logs: WorkoutLog[]
   weightHistory: WeightEntry[]
+  bodyFatHistory: BodyFatEntry[]
+  goals: PersonalGoal[]
   foodLog: FoodEntry[]
   customFoods: CustomFood[]
   water: WaterEntry[]

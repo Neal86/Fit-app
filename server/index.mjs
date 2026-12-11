@@ -34,7 +34,7 @@ familySchema(db)
 nativeSchema(db)
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
-const APP_VERSION = '4.5.0'
+const APP_VERSION = '4.6.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -393,7 +393,7 @@ route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
   json(res, 200, { received: true })
 })
 
-const EVENT_NAMES = new Set(['review_open', 'insight_action', 'checkin', 'light_session', 'meal_saved', 'voice_used', 'csv_export', 'paywall_view', 'app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
+const EVENT_NAMES = new Set(['goal_card_shared', 'goal_card_downloaded', 'review_open', 'insight_action', 'checkin', 'light_session', 'meal_saved', 'voice_used', 'csv_export', 'paywall_view', 'app_open', 'onboarding_complete', 'workout_complete', 'food_logged', 'weight_logged', 'plan_regenerated', 'health_connected', 'lang_zh', 'lang_en'])
 route('POST', /^\/api\/telemetry$/, async (req, res) => {
   if (!telemetryLimit(clientIp(req))) return json(res, 202, { ok: false })
   const body = await readJson(req, 50_000)
