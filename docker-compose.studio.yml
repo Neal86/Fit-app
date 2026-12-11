@@ -13,7 +13,7 @@ services:
       - APP_ORIGIN=${APP_ORIGIN:-https://admin.okimonkey.com}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-mrwanghp668@gmail.com}
       - BOOTSTRAP_TOKEN=${BOOTSTRAP_TOKEN:-}
-      - CONNECTORS_JSON=${CONNECTORS_JSON:-{}}
+      - CONNECTORS_JSON=${CONNECTORS_JSON:-}
     expose:
       - "3000"
     volumes:
