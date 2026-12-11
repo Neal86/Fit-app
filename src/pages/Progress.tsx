@@ -1,3 +1,4 @@
+import { GoalCards } from '../components/GoalCards'
 import { useMemo, useState } from 'react'
 import { Award, ChevronDown, Dumbbell, Flame, Scale, Timer, Trash2 } from 'lucide-react'
 import { useStore } from '../storeContext'
@@ -36,6 +37,7 @@ export default function Progress() {
   return (
     <section>
       <PageHeader eyebrow={t('Analytics')} title={t('Your progress')} subtitle={t('Consistency, strength and body-weight trends over time.')} />
+      <GoalCards />
       <div className="stats-grid">
         <Stat icon={<Dumbbell />} label={t('Total sessions')} value={String(state.logs.length)} />
         <Stat icon={<Timer />} label={t('Training minutes')} value={totals.min.toLocaleString()} />

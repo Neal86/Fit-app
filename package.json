@@ -1,7 +1,7 @@
 {
   "name": "oakifit",
   "private": true,
-  "version": "4.5.0",
+  "version": "4.6.0",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -27,6 +27,7 @@
     "@capacitor-mlkit/barcode-scanning": "^8.2.2",
     "@capacitor/app": "^8.0.0",
     "@capacitor/core": "^8.4.2",
+    "@capacitor/filesystem": "^8.1.6",
     "@capacitor/haptics": "^8.0.0",
     "@capacitor/keyboard": "^8.0.0",
     "@capacitor/local-notifications": "^8.3.1",
@@ -40,6 +41,7 @@
     "@zxing/library": "^0.23.0",
     "lucide-react": "^0.468.0",
     "nodemailer": "^6.10.1",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.8.2"
@@ -51,6 +53,7 @@
     "@eslint/js": "^9.34.0",
     "@testing-library/jest-dom": "^6.8.0",
     "@testing-library/react": "^16.3.0",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^5.0.2",

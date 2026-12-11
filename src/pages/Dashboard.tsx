@@ -1,3 +1,4 @@
+import { allGoals, goalResult } from '../lib/goals'
 import { DailyActions } from '../components/DailyActions'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -25,6 +26,7 @@ export default function Dashboard() {
   const navigate = useNavigate()
   const p = state.profile
   const todayKey = today()
+  const achievedGoals = allGoals(state).filter(g => goalResult(state, g)?.achieved).length
   const next = nextWorkout(state.workouts, state.logs)
   const report = useMemo(() => weeklyReport(state), [state])
   const targets = dayTargets(state, todayKey)
@@ -102,6 +104,7 @@ export default function Dashboard() {
         {days > 1 && <span className="streak-chip" title={t('{n}-day streak. Keep it going.', { n: days })}><Flame size={16} />{days}</span>}
       </header>
 
+      {achievedGoals > 0 && <Link className="notice-banner" to="/progress">🎯 {t('Your goal achievement card is ready')}</Link>}
       <DailyActions />
       <div className="week-strip" aria-label={t('This week')}>
         {week.map((d) => (

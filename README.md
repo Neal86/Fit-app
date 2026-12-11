@@ -154,3 +154,7 @@ The Today page combines existing day-specific nutrition targets and recovery sig
 `/family` requires an active family subscription plus each participant's explicit opt-in. Shared shopping items, dated workout invitations and voluntary challenges sync through authenticated `/api/family/board`. No diary, weight, chat or workout history is shared. Responses are aggregate counts; each user can see and undo their own response. Challenges count at most one check-in per person per UTC day. Leaving erases that user's shared items and responses. Removing a member immediately revokes access and consent and removes their contributions. A re-invited member must join again. Subscription expiry denies access; retained shared items become available again upon renewal. Boards are limited to 100 items and refresh every 30 seconds while visible.
 
 Validation: `npm run check`; `python e2e/daily_family.py` (requires Playwright Chromium, optional `E2E_CHROMIUM` executable). The browser test starts an isolated local server/database and never accesses live billing.
+
+## Goal achievement cards (4.6.0)
+
+Open **Progress → Goals & share cards** to log weight/body-fat measurements, set goals and export achieved-goal PNGs. BMI is computed from height/weight; body fat requires a recorded measurement. Sharing defaults to hiding numbers and elapsed time. Signed-in users get their referral URL in the QR code. See [release notes and promotion readiness](RELEASE_4.6.0.md) for acceptance results and remaining launch work.

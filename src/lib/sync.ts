@@ -1,7 +1,7 @@
 import type { AppState } from '../types'
 
 /** Record collections synced one item at a time. */
-export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins'] as const
+export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals'] as const
 export type Collection = (typeof COLLECTIONS)[number]
 type Item = { id: string }
 
@@ -57,6 +57,7 @@ export function buildPush(state: AppState, pending: Pending) {
 
 const SORTERS: Partial<Record<Collection, (a: never, b: never) => number>> = {
   logs: (a: { completedAt: string }, b: { completedAt: string }) => b.completedAt.localeCompare(a.completedAt),
+  bodyFatHistory: (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date),
   weightHistory: (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date),
   coachChat: (a: { createdAt: string }, b: { createdAt: string }) => a.createdAt.localeCompare(b.createdAt),
 }

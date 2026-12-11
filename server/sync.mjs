@@ -3,7 +3,7 @@
 // pull only what changed since the revision it last saw.
 import { transaction } from './db.mjs'
 
-export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins']
+export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals']
 const SETTINGS_KEYS = ['profile', 'preferences', 'workouts', 'planSource']
 const MAX_RECORD_BYTES = 64 * 1024
 const MAX_PUSH_RECORDS = 3000

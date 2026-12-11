@@ -1,5 +1,6 @@
 /** Simplified Chinese UI strings, keyed by the English source text. */
 export const ZH: Record<string, string> = {
+  'Your goal achievement card is ready': '目标已达成，生成你的分享卡',
   'Apple and Google subscriptions must be cancelled in your store account before deleting your account.': 'Apple 和 Google 订阅需先在商店账号中取消，删除本账号不会自动取消商店订阅。',
   'Achievements & friends': '成就与好友',
   'Share workout': '分享训练',
