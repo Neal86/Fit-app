@@ -456,7 +456,7 @@ route('GET', /^\/api\/admin\/launch$/, (req,res) => {
     {name:'AI',configured:aiConfig().enabled},
     {name:'Web payments',configured:billingConfigured()},
     {name:'Email',configured:mailConfigured()},
-    {name:'Legal contact',configured:!!LEGAL_CONTACT},
+    {name:'Legal contact',configured:[process.env.LEGAL_NAME,process.env.LEGAL_ADDRESS,process.env.SUPPORT_EMAIL].every(value=>!!value?.trim())},
     {name:'Native purchases',configured:nativeConfigured()},
     {name:'Database backups',configured:listBackups(DATA_DIR).length>0}
   ],note:'Configuration checks only. Store approval, physical-device testing, payment delivery and backup restoration require separate validation.'})

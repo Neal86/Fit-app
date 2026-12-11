@@ -33,7 +33,7 @@ before(async () => {
   }).listen(0)
   await new Promise((r) => mockAi.once('listening', r))
   server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', fileURLToPath(new URL('./index.mjs', import.meta.url))], {
-    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', STRIPE_PRICE_FAMILY: 'price_family', PRO_EMAILS: 'comp@example.com', PRO_AI_DAILY: '4', AUTH_RATE_LIMIT: '100', AI_PRICE_IN: '1', AI_PRICE_OUT: '2', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
+    env: { ...process.env, PORT: String(port), DATA_DIR: dataDir, ADMIN_EMAILS: 'admin@example.com', SUPPORT_EMAIL:'support@example.com', LEGAL_NAME:'', LEGAL_ADDRESS:'', SMTP_URL: '', FREE_AI_WEEKLY: '3', STRIPE_WEBHOOK_SECRET: 'whsec_test', STRIPE_PRICE_FAMILY: 'price_family', PRO_EMAILS: 'comp@example.com', PRO_AI_DAILY: '4', AUTH_RATE_LIMIT: '100', AI_PRICE_IN: '1', AI_PRICE_OUT: '2', AI_BASE_URL: `http://127.0.0.1:${mockAi.address().port}/v1`, AI_API_KEY: 'test', AI_MODEL: 'mock' },
     stdio: ['ignore', 'pipe', 'inherit'],
   })
   await new Promise((resolve) => server.stdout.on('data', (d) => { serverOut += String(d); if (String(d).includes('listening')) resolve() }))
@@ -143,6 +143,8 @@ test('telemetry, admin stats and backups', async () => {
   admin.body.token=reset.body.token
   const stats = await call('/api/admin/stats', { token: admin.body.token })
   assert.equal(stats.status, 200)
+  const launch=await call('/api/admin/launch',{token:admin.body.token})
+  assert.equal(launch.body.checks.find(c=>c.name==='Legal contact').configured,false,'support email alone is not complete legal information')
   assert.ok(stats.body.users.total >= 2)
   assert.equal(stats.body.events.find((e) => e.name === 'app_open').count, 2)
   assert.ok(!stats.body.events.some((e) => e.name === 'bogus'))
