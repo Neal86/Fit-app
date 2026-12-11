@@ -158,3 +158,15 @@ Validation: `npm run check`; `python e2e/daily_family.py` (requires Playwright C
 ## Goal achievement cards (4.6.0)
 
 Open **Progress → Goals & share cards** to log weight/body-fat measurements, set goals and export achieved-goal PNGs. BMI is computed from height/weight; body fat requires a recorded measurement. Sharing defaults to hiding numbers and elapsed time. Signed-in users get their referral URL in the QR code. See [release notes and promotion readiness](RELEASE_4.6.0.md) for acceptance results and remaining launch work.
+
+## Operations dashboard (4.7.0)
+
+`/admin` includes users, suspension/restoration (does not cancel billing), audit history, real collected Stripe invoice/refund records, invitation/campaign attribution, configuration checks and a studio overview. Configure `ADMIN_EMAILS`, `SMTP_URL`, `MAIL_FROM` and `APP_URL`. Administrators must complete an emailed **password reset**, which proves mailbox ownership and revokes previous sessions. Merely registering an allowlisted email cannot grant admin access. Credentials and reset links are never logged when email is disabled.
+
+Enable Stripe events `invoice.paid` and `charge.refunded` on the existing OkiFit webhook in addition to existing checkout/subscription events. Payment history starts on deployment; it is not backfilled, does not include native-store receipts, and is not an accounting or payout report. Refund totals are cumulative per charge updated during the period. Currencies remain separate.
+
+Campaign URLs accept `utm_source`, `utm_medium`, `utm_campaign` (letters, digits, `_`, `-`, `.`, maximum 80 characters). First-touch browser attribution lasts 30 days; paid conversion requires a collected Stripe receipt. Referral and campaign metrics count registrations, not estimated clicks.
+
+The studio overview contains OkiFit business metrics and website reachability for the fixed owned-app catalog. Other apps explicitly show “Not connected” until their own adapters are implemented. This release does **not** implement or deploy adapters to other repositories. `STUDIO_CONNECTORS_JSON` maps catalog IDs to `{ "token": "..." }`. An adapter must serve `GET /api/studio/metrics`, check a random bearer token with at least 32 characters, and return nonnegative integer `users`, `active30d`, `pro`. Origins are fixed in `server/studio.mjs`; redirects are not followed with tokens. Never expose tokens or personal health records to the browser or other apps. OkiFit provides the same endpoint when `STUDIO_METRICS_TOKEN` is configured.
+
+Configuration checks only detect presence. Confirm email delivery, real device/store purchases, account deletion, backup restore, public legal information and store approval before declaring a native-store release ready.

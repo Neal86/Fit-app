@@ -1,4 +1,4 @@
-// Transactional email over SMTP. Without SMTP_URL, links are written to the server log instead.
+// Transactional email over SMTP. Never log authentication links or tokens.
 import nodemailer from 'nodemailer'
 
 let transport
@@ -39,7 +39,7 @@ const COPY = {
 export async function sendMail(kind, to, link, lang = 'en') {
   const c = (COPY[lang] ?? COPY.en)[kind]
   if (!mailConfigured()) {
-    console.log(`[mail disabled] ${kind} link for ${to}: ${link}`)
+    console.warn(`[mail disabled] ${kind} delivery skipped`)
     return false
   }
   await getTransport().sendMail({

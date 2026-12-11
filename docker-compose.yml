@@ -23,6 +23,8 @@ services:
       - APP_URL=${APP_URL:-}
       # Comma-separated emails that can open /admin
       - ADMIN_EMAILS=${ADMIN_EMAILS:-}
+      - STUDIO_CONNECTORS_JSON=${STUDIO_CONNECTORS_JSON:-}
+      - STUDIO_METRICS_TOKEN=${STUDIO_METRICS_TOKEN:-}
       - LEGAL_NAME=${LEGAL_NAME:-}
       - LEGAL_ADDRESS=${LEGAL_ADDRESS:-}
       - SUPPORT_EMAIL=${SUPPORT_EMAIL:-}

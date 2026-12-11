@@ -1,4 +1,6 @@
 import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
+import { studioOverview, metrics } from './studio.mjs'
+import { operationsSchema, recordCampaign, recordMoney, moneyReport, growthReport, usersPage, audit, changeAccess, validServiceToken } from './operations.mjs'
 import { nativeSchema, nativeConfigured, refreshNative, verifyNativeWebhook } from './native-billing.mjs'
 // okifit API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
 import http from 'node:http'
@@ -32,9 +34,10 @@ const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 socialSchema(db)
 familySchema(db)
 nativeSchema(db)
+operationsSchema(db)
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
-const APP_VERSION = '4.6.0'
+const APP_VERSION = '4.7.0'
 
 // ---------- helpers ----------
 class HttpError extends Error { constructor(status, message) { super(message); this.status = status } }
@@ -107,9 +110,10 @@ function requireUser(req) {
   const header = String(req.headers.authorization || '')
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : ''
   if (!token) throw new HttpError(401, 'Sign in required.')
-  const row = db.prepare('SELECT s.user_id AS id, s.expires_at, u.email, u.verified FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha256(token))
+  const row = db.prepare('SELECT s.user_id AS id, s.expires_at, u.email, u.verified, u.email_confirmed_at, u.suspended FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?').get(sha256(token))
   if (!row || row.expires_at < now()) throw new HttpError(401, 'Your session expired. Please sign in again.')
-  return { id: row.id, email: row.email, verified: !!row.verified, admin: ADMIN_EMAILS.has(row.email), tokenHash: sha256(token) }
+  if (row.suspended) throw new HttpError(403, 'Account access is suspended. Contact support.')
+  return { id: row.id, email: row.email, verified: !!row.verified && (!ADMIN_EMAILS.has(row.email) || row.email_confirmed_at > 0), admin: ADMIN_EMAILS.has(row.email) && row.email_confirmed_at > 0, tokenHash: sha256(token) }
 }
 
 async function verifyPassword(user, password) {
@@ -143,9 +147,12 @@ function appUrl(req) {
 const langOf = (v) => (String(v || '').startsWith('zh') ? 'zh' : 'en')
 
 async function sendVerification(req, userId, email, lang) {
-  if (!mailConfigured()) return
-  const link = `${appUrl(req)}/verify-email?token=${createToken(userId, 'verify', 72)}`
-  await sendMail('verify', email, link, lang).catch((err) => console.error('[mail] verify failed:', err?.message))
+  if (!mailConfigured()) return false
+  const admin = ADMIN_EMAILS.has(email)
+  const kind = admin ? 'reset' : 'verify'
+  const link = `${appUrl(req)}/${admin ? 'reset-password' : 'verify-email'}?token=${createToken(userId, kind, admin ? 1 : 72)}`
+  await sendMail(kind, email, link, lang)
+  return true
 }
 
 function countEvent(name, n = 1) {
@@ -160,19 +167,20 @@ route('GET', /^\/healthz$/, (_req, res) => { db.prepare('SELECT 1').get(); res.w
 
 route('POST', /^\/api\/auth\/register$/, async (req, res) => {
   if (!authLimit(`reg:${clientIp(req)}`)) throw new HttpError(429, 'Too many attempts. Try again later.')
-  const { email, password, lang, referral } = await readJson(req, 10_000)
+  const { email, password, lang, referral, campaign } = await readJson(req, 10_000)
   const normalized = String(email || '').trim().toLowerCase()
   if (!EMAIL_RE.test(normalized) || normalized.length > 200) throw new HttpError(400, 'Enter a valid email address.')
   if (typeof password !== 'string' || password.length < 8 || password.length > 200) throw new HttpError(400, 'Password must be at least 8 characters.')
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(normalized)) throw new HttpError(409, 'An account with this email already exists. Sign in instead.')
   const { salt, hash } = await hashPassword(password)
   const id = randomUUID()
-  const verified = mailConfigured() ? 0 : 1
+  const verified = mailConfigured() || ADMIN_EMAILS.has(normalized) ? 0 : 1
   db.prepare('INSERT INTO users (id, email, pass_hash, salt, created_at, verified, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, normalized, hash, salt, now(), verified, now())
   recordReferral(db, id, referral)
+  recordCampaign(db, id, campaign)
   countEvent('signup')
-  await sendVerification(req, id, normalized, langOf(lang))
-  json(res, 201, { token: createSession(id), email: normalized, verified: !!verified, admin: ADMIN_EMAILS.has(normalized) })
+  await sendVerification(req, id, normalized, langOf(lang)).catch(() => console.error('[mail] verification delivery failed'))
+  json(res, 201, { token: createSession(id), email: normalized, verified: !!verified, admin: false })
 })
 
 route('POST', /^\/api\/auth\/login$/, async (req, res) => {
@@ -183,8 +191,9 @@ route('POST', /^\/api\/auth\/login$/, async (req, res) => {
   // Always run the hash so response time does not reveal whether the email exists.
   const ok = user ? await verifyPassword(user, password) : (await hashPassword(String(password || '')), false)
   if (!ok) throw new HttpError(401, 'Email or password is incorrect.')
+  if (user.suspended) throw new HttpError(403, 'Account access is suspended. Contact support.')
   db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id)
-  json(res, 200, { token: createSession(user.id), email: user.email, verified: !!user.verified, admin: ADMIN_EMAILS.has(user.email) })
+  json(res, 200, { token: createSession(user.id), email: user.email, verified: !!user.verified && (!ADMIN_EMAILS.has(user.email) || !!user.email_confirmed_at), admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
 })
 
 route('POST', /^\/api\/auth\/forgot$/, async (req, res) => {
@@ -206,17 +215,19 @@ route('POST', /^\/api\/auth\/reset$/, async (req, res) => {
   const userId = consumeToken(token, 'reset')
   const { salt, hash } = await hashPassword(password)
   transaction(db, () => {
-    db.prepare('UPDATE users SET pass_hash = ?, salt = ?, verified = 1 WHERE id = ?').run(hash, salt, userId)
+    db.prepare('UPDATE users SET pass_hash = ?, salt = ?, verified = 1, email_confirmed_at = ? WHERE id = ?').run(hash, salt, now(), userId)
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId)
   })
-  const user = db.prepare('SELECT email FROM users WHERE id = ?').get(userId)
-  json(res, 200, { token: createSession(userId), email: user.email, verified: true, admin: ADMIN_EMAILS.has(user.email) })
+  const user = db.prepare('SELECT email,email_confirmed_at FROM users WHERE id = ?').get(userId)
+  json(res, 200, { token: createSession(userId), email: user.email, verified: true, admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
 })
 
 route('POST', /^\/api\/auth\/verify$/, async (req, res) => {
   const { token } = await readJson(req, 10_000)
   const userId = consumeToken(token, 'verify')
-  db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(userId)
+  const owner = db.prepare('SELECT email FROM users WHERE id=?').get(userId)
+  if (ADMIN_EMAILS.has(owner.email)) throw new HttpError(400, 'Use password reset to verify administrator ownership and secure the account.')
+  db.prepare('UPDATE users SET verified = 1, email_confirmed_at = ? WHERE id = ?').run(now(), userId)
   json(res, 200, { ok: true })
 })
 
@@ -225,6 +236,7 @@ route('POST', /^\/api\/auth\/resend-verification$/, async (req, res) => {
   const { lang } = await readJson(req, 10_000)
   if (user.verified) return json(res, 200, { ok: true, verified: true })
   if (!mailLimit(`verify:${user.id}`)) throw new HttpError(429, 'Too many emails. Try again later.')
+  if (!mailConfigured()) throw new HttpError(503, 'Email delivery is not configured. Contact support.')
   await sendVerification(req, user.id, user.email, langOf(lang))
   json(res, 200, { ok: true, mail: mailConfigured() })
 })
@@ -259,6 +271,7 @@ route('DELETE', /^\/api\/account$/, async (req, res) => {
 route('GET', /^\/api\/sync$/, async (req, res, _m, url) => {
   const user = requireUser(req)
   const since = Math.max(0, Number(url.searchParams.get('since')) || 0)
+  if (user.suspended) throw new HttpError(403, 'Account access is suspended. Contact support.')
   db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id)
   json(res, 200, pull(db, user.id, since))
 })
@@ -389,6 +402,7 @@ route('DELETE', /^\/api\/family\/([^/]+)$/, async (req, res, match) => {
 route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
   const event = verifyWebhook(await readRaw(req, 1024 * 1024), req.headers['stripe-signature'])
   const outcome = await handleEvent(db, event)
+  recordMoney(db, event)
   if (outcome) countEvent(`pro_${outcome}`)
   json(res, 200, { received: true })
 })
@@ -417,6 +431,40 @@ function requireAdmin(req) {
   if (!user.admin) throw new HttpError(403, 'Admins only.')
   return user
 }
+
+route('GET', /^\/api\/admin\/users$/, (req,res,_m,url) => {
+  requireAdmin(req)
+  json(res,200,usersPage(db,url.searchParams.get('q')??'',url.searchParams.get('offset')??0))
+})
+route('POST', /^\/api\/admin\/users\/([^/]+)\/access$/, async (req,res,m) => {
+  const actor=requireAdmin(req),body=await readJson(req,4000)
+  changeAccess(db,actor.id,m[1],body.suspended,ADMIN_EMAILS)
+  json(res,200,{ok:true})
+})
+route('GET', /^\/api\/admin\/audit$/, (req,res) => {
+  requireAdmin(req)
+  json(res,200,{items:db.prepare('SELECT action,target_id,detail,ts FROM admin_audit ORDER BY id DESC LIMIT 100').all()})
+})
+
+route('GET', /^\/api\/studio\/metrics$/, (req,res) => {
+  if(!validServiceToken(req.headers.authorization,process.env.STUDIO_METRICS_TOKEN))throw new HttpError(401,'Unauthorized.')
+  json(res,200,metrics(db))
+})
+route('GET', /^\/api\/admin\/launch$/, (req,res) => {
+  requireAdmin(req)
+  json(res,200,{checks:[
+    {name:'AI',configured:aiConfig().enabled},
+    {name:'Web payments',configured:billingConfigured()},
+    {name:'Email',configured:mailConfigured()},
+    {name:'Legal contact',configured:!!LEGAL_CONTACT},
+    {name:'Native purchases',configured:nativeConfigured()},
+    {name:'Database backups',configured:listBackups(DATA_DIR).length>0}
+  ],note:'Configuration checks only. Store approval, physical-device testing, payment delivery and backup restoration require separate validation.'})
+})
+route('GET', /^\/api\/admin\/studio$/, async (req,res) => {
+  requireAdmin(req)
+  json(res,200,await studioOverview(db))
+})
 
 route('GET', /^\/api\/admin\/stats$/, async (req, res) => {
   requireAdmin(req)
@@ -449,12 +497,14 @@ route('GET', /^\/api\/admin\/stats$/, async (req, res) => {
     events: db.prepare('SELECT day, name, count FROM daily_events WHERE day >= ? ORDER BY day DESC, name').all(since30),
     errors: db.prepare('SELECT ts, message, stack, url, ua, version FROM client_errors ORDER BY id DESC LIMIT 50').all(),
     backups: listBackups(DATA_DIR),
+    money: moneyReport(db), growth: growthReport(db),
     ai: aiConfig().enabled, mail: mailConfigured(),
   })
 })
 
 route('GET', /^\/api\/admin\/backup\/(fitflow-\d{4}-\d{2}-\d{2}\.db)$/, async (req, res, match) => {
-  requireAdmin(req)
+  const actor=requireAdmin(req)
+  audit(db,actor.id,'download_backup',match[1])
   const file = listBackups(DATA_DIR).find((b) => b.name === match[1])
   if (!file) throw new HttpError(404, 'Backup not found.')
   res.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${file.name}"`, 'Content-Length': file.size, 'Cache-Control': 'no-store' })

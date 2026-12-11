@@ -1,4 +1,4 @@
-import { pendingReferral } from './social'
+import { pendingReferral, pendingCampaign } from './social'
 import type { Workout } from '../types'
 import type { PullResult, buildPush } from './sync'
 
@@ -60,7 +60,7 @@ export const api = {
   nativeSync: (token: string) => request<{ plan: Plan }>('/api/native-billing/sync', { method: 'POST', token, body: '{}' }),
   social: (token: string) => request<SocialResult>('/api/social', { token }),
   saveSocial: (token: string, nickname: string, optedIn: boolean) => request<SocialProfile>('/api/social', { method: 'PUT', token, body: JSON.stringify({ nickname, optedIn }) }),
-  register: (email: string, password: string, lang?: string) => request<AuthResult>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, lang: lang ?? navigator.language, referral: pendingReferral() }) }),
+  register: (email: string, password: string, lang?: string) => request<AuthResult>('/api/auth/register', { method: 'POST', body: JSON.stringify({ email, password, lang: lang ?? navigator.language, referral: pendingReferral(), campaign: pendingCampaign() }) }),
   login: (email: string, password: string) => request<AuthResult>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
   me: (token: string) => request<{ id: string; email: string; verified: boolean; admin: boolean; mail: boolean; plan: Plan }>('/api/me', { token, timeoutMs: 8000 }),
   billingConfig: () => request<BillingConfig>('/api/billing/config', { timeoutMs: 8000 }),
@@ -74,6 +74,11 @@ export const api = {
   deleteAccount: (token: string, password: string) => request<{ ok: true }>('/api/account', { method: 'DELETE', token, body: JSON.stringify({ password }) }),
   pull: (token: string, since: number) => request<PullResult>(`/api/sync?since=${since}`, { token, timeoutMs: 30000 }),
   push: (token: string, body: ReturnType<typeof buildPush>) => request<{ rev: number }>('/api/sync', { method: 'POST', token, body: JSON.stringify(body), timeoutMs: 30000 }),
+  adminUsers: (token: string, q = '', offset = 0) => request<{items: AdminUser[]; total: number; offset: number}>(`/api/admin/users?q=${encodeURIComponent(q)}&offset=${offset}`, {token}),
+  adminAccess: (token: string, id: string, suspended: boolean) => request('/api/admin/users/'+encodeURIComponent(id)+'/access', {token,method:'POST',body:JSON.stringify({suspended})}),
+  adminLaunch: (token: string) => request<{checks:{name:string;configured:boolean}[];note:string}>('/api/admin/launch',{token}),
+  adminStudio: (token: string) => request<{checkedAt:number;apps:StudioApp[]}>('/api/admin/studio',{token}),
+  adminAudit: (token: string) => request<{items:{action:string;target_id:string;detail:string;ts:number}[]}>('/api/admin/audit',{token}),
   adminStats: (token: string) => request<AdminStats>('/api/admin/stats', { token }),
   aiStatus: () => request<{ enabled: boolean; vision: boolean }>('/api/ai/status', { timeoutMs: 8000 }),
   aiPlan: (token: string, context: unknown, request_: string, lang: string) => request<{ workouts: Workout[]; summary?: string }>('/api/ai/plan', { method: 'POST', token, body: JSON.stringify({ context, request: request_, lang }), timeoutMs: 90000 }),
@@ -114,7 +119,11 @@ export const formatPrice = (p: Price, locale?: string, divisor = 1) =>
   new Intl.NumberFormat(locale ?? 'en-US', { style: 'currency', currency: p.currency.toUpperCase(), currencyDisplay: 'narrowSymbol' }).format(p.amount / 100 / divisor)
 
 export type AuthResult = { token: string; email: string; verified: boolean; admin: boolean }
+export type AdminUser = {id:string;email:string;verified:number;email_confirmed_at:number;created_at:number;last_seen:number;sub_plan:string;sub_status:string;pro_until:number;suspended:number}
+export type StudioApp = {id:string;name:string;url:string;status:string;metrics:{users:number;active30d:number;pro:number}|null;metricsError?:string}
 export type AdminStats = {
+  money: {since:number;currencies:{currency:string;gross:number;refunds:number;invoices:number}[];note:string}
+  growth: {referrals:number;referredPayers:number;campaigns:{source:string;medium:string;campaign:string;signups:number;payers:number}[]}
   version: string
   users: { total: number; verified: number; new7d: number; active1d: number; active7d: number; active30d: number }
   records: number

@@ -107,6 +107,8 @@ export function openDatabase(path) {
   addCol('settings_updated', 'settings_updated INTEGER NOT NULL DEFAULT 0')
   addCol('settings_rev', 'settings_rev INTEGER NOT NULL DEFAULT 0')
   // Subscriptions
+  addCol('email_confirmed_at', 'email_confirmed_at INTEGER NOT NULL DEFAULT 0')
+  addCol('suspended', 'suspended INTEGER NOT NULL DEFAULT 0')
   addCol('stripe_customer_id', 'stripe_customer_id TEXT')
   addCol('sub_id', 'sub_id TEXT')
   addCol('sub_status', 'sub_status TEXT')
