@@ -12,15 +12,26 @@ export async function readJsonBounded(response,max=262144){
  try{while(true){const {value,done}=await reader.read();if(done)break;total+=value.length;if(total>max)throw Error('Response too large');chunks.push(value)}}finally{await reader.cancel().catch(()=>{})}
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-export function publicApp(app){return {id:app.id,name:app.name,url:app.url,kind:app.kind,admin:app.admin?app.url+app.admin:null}}
+export function publicApp(app){return {id:app.id,name:app.name,url:app.url,kind:app.kind,note:app.note||null,admin:app.admin?app.url+app.admin:null}}
 export async function collect(app,token,fetcher=fetch){
  const row={...publicApp(app),checkedAt:Date.now(),status:'unreachable',metrics:null,connection:app.path?'not_configured':'not_applicable'};
  try{const r=await fetcher(app.url,{method:'HEAD',redirect:'manual',signal:AbortSignal.timeout(5000)});row.status=r.status<400?'online':`HTTP ${r.status}`}catch{/* Display unavailable explicitly. */}
  if(!app.path||typeof token!=='string'||token.length<32)return row;
  row.connection='error';
  try{
-  const r=await fetcher(app.url+app.path,{headers:{Authorization:`Bearer ${token}`},redirect:'error',signal:AbortSignal.timeout(6000)});
+  const r=await fetcher(app.metricsUrl||app.url+app.path,{headers:{Authorization:`Bearer ${token}`},redirect:'error',signal:AbortSignal.timeout(6000)});
   row.metrics=normalizeMetrics(await readJsonBounded(r));row.connection='connected';
  }catch(e){row.error=/^HTTP \d{3}$/.test(e.message)?e.message:'数据接口不可用，请检查接入配置'}
  return row;
+}
+
+export function parseConnectors(base,extra){
+ const result=Object.create(null);
+ for(const raw of [base,extra]){
+  if(!raw)continue;
+  let value;try{value=JSON.parse(raw)}catch{throw Error('Invalid connector configuration')}
+  if(!value||typeof value!=='object'||Array.isArray(value))throw Error('Invalid connector configuration');
+  for(const [id,config] of Object.entries(value))if(/^[a-z0-9-]+$/.test(id)&&typeof config?.token==='string'&&config.token.length>=32)result[id]={token:config.token};
+ }
+ return result;
 }

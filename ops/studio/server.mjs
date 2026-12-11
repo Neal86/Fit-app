@@ -6,7 +6,7 @@ import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {catalog} from './catalog.mjs';
-import {collect} from './metrics.mjs';
+import {collect,parseConnectors} from './metrics.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex'),derive=promisify(scrypt);
 const equal=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y)};
 const origin=new URL(process.env.APP_ORIGIN||'http://localhost:3000').origin,secure=origin.startsWith('https:');
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS admin(email TEXT PRIMARY KEY,salt TEXT NOT NULL,passw
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY,expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,action TEXT NOT NULL,ts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS snapshots(app TEXT PRIMARY KEY,payload TEXT NOT NULL,ts INTEGER NOT NULL);`);
-let connectors={};try{connectors=JSON.parse(process.env.CONNECTORS_JSON||'{}')}catch{console.error('Invalid connector configuration')}
+let connectors={};try{connectors=parseConnectors(process.env.CONNECTORS_JSON,process.env.CONNECTORS_EXTRA_JSON)}catch{console.error('Invalid connector configuration')}
 const log=action=>db.prepare('INSERT INTO audit(action,ts) VALUES(?,?)').run(action,Date.now());
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
