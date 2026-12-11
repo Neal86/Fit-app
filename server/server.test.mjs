@@ -9,7 +9,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { extractJson } from './ai.mjs'
-import { createHmac } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
+import { createHash, createHmac } from 'node:crypto'
 
 const dataDir = mkdtempSync(join(tmpdir(), 'fitflow-test-'))
 let server, mockAi, base
@@ -88,11 +89,14 @@ test('register, login, sync with optimistic concurrency, delete account', async 
   assert.equal(full.body.settings.data.profile.name, 'T10')
   assert.equal((await call('/api/sync', { method: 'POST', token, body: { records: [{ coll: 'nope', id: 'x', data: {} }] } })).status, 400)
 
-  // Password reset (mail disabled → link goes to the server log).
+  // Disabled email never prints credential-bearing links. Seed a test-only reset token.
   assert.equal((await call('/api/auth/forgot', { method: 'POST', body: { email } })).status, 200)
-  await new Promise((r) => setTimeout(r, 100))
-  const resetToken = /reset-password\?token=([\w-]+)/.exec(serverOut)?.[1]
-  assert.ok(resetToken, 'reset link logged')
+  assert.ok(!/reset-password\?token=/.test(serverOut), 'no reset token in logs')
+  const fixture = new DatabaseSync(join(dataDir,'fitflow.db'))
+  const owner = fixture.prepare('SELECT id FROM users WHERE email=?').get(email)
+  const resetToken='test-reset-owner'
+  fixture.prepare('INSERT INTO tokens (token_hash,user_id,kind,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update(resetToken).digest('hex'),owner.id,'reset',Date.now()+60000)
+  fixture.close()
   assert.equal((await call('/api/auth/reset', { method: 'POST', body: { token: resetToken, password: 'short' } })).status, 400)
   const reset = await call('/api/auth/reset', { method: 'POST', body: { token: resetToken, password: 'new password 1' } })
   assert.equal(reset.status, 200)
@@ -127,7 +131,16 @@ test('telemetry, admin stats and backups', async () => {
   const user = await call('/api/auth/register', { method: 'POST', body: { email: `u${Date.now()}@example.com`, password: 'password123' } })
   assert.equal((await call('/api/admin/stats', { token: user.body.token })).status, 403)
   const admin = await call('/api/auth/register', { method: 'POST', body: { email: 'admin@example.com', password: 'password123' } })
-  assert.equal(admin.body.admin, true)
+  assert.equal(admin.body.admin, false)
+  assert.equal((await call('/api/admin/stats', {token:admin.body.token})).status,403)
+  const fixture = new DatabaseSync(join(dataDir,'fitflow.db'))
+  const id = fixture.prepare('SELECT id FROM users WHERE email=?').get('admin@example.com').id
+  fixture.prepare('INSERT INTO tokens (token_hash,user_id,kind,expires_at) VALUES (?,?,?,?)').run(createHash('sha256').update('test-admin-reset').digest('hex'),id,'reset',Date.now()+60000)
+  fixture.close()
+  const reset=await call('/api/auth/reset',{method:'POST',body:{token:'test-admin-reset',password:'password123'}})
+  assert.equal(reset.body.admin,true)
+  assert.equal((await call('/api/me',{token:admin.body.token})).status,401)
+  admin.body.token=reset.body.token
   const stats = await call('/api/admin/stats', { token: admin.body.token })
   assert.equal(stats.status, 200)
   assert.ok(stats.body.users.total >= 2)

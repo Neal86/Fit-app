@@ -1,3 +1,4 @@
+import { AdminOperations } from '../components/AdminOperations'
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { AlertTriangle, Bot, CreditCard, Database, Download, Sparkles, Users } from 'lucide-react'
@@ -28,6 +29,7 @@ export default function Admin() {
   stats?.events.forEach((e) => totals.set(e.name, (totals.get(e.name) ?? 0) + e.count))
   const download = async (name: string) => {
     const res = await fetch(`${API_BASE}/api/admin/backup/${name}`, { headers: { Authorization: `Bearer ${session.token}` } })
+    if (!res.ok) throw new Error(`Backup download failed (${res.status})`)
     const url = URL.createObjectURL(await res.blob())
     const a = document.createElement('a'); a.href = url; a.download = name; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -60,7 +62,7 @@ export default function Admin() {
           </div>
           <div className="panel">
             <SectionTitle title={t('Backups')} subtitle={t('Daily snapshots, last 14 kept on the server')} />
-            <ul className="kv-list">{stats.backups.map((b) => <li key={b.name}><span>{b.name}</span><button className="secondary-button small" onClick={() => void download(b.name)}><Download size={14} />{(b.size / 1024).toFixed(0)} KB</button></li>)}</ul>
+            <ul className="kv-list">{stats.backups.map((b) => <li key={b.name}><span>{b.name}</span><button className="secondary-button small" onClick={() => void download(b.name).catch((err: Error) => setError(err.message))}><Download size={14} />{(b.size / 1024).toFixed(0)} KB</button></li>)}</ul>
             <p className="form-note">{t('Download a copy regularly and keep it somewhere other than this server.')}</p>
           </div>
         </div>
@@ -71,6 +73,7 @@ export default function Admin() {
             <div><strong>{e.message}</strong><small>{new Date(e.ts).toLocaleString(locale)} · v{e.version ?? '?'} · {e.url ?? ''}</small>{e.stack && <details><summary>{t('Stack')}</summary><pre>{e.stack}</pre></details>}</div>
           </li>)}</ul> : <p className="muted">{t('No errors reported.')}</p>}
         </div>
+        <AdminOperations token={session.token} stats={stats} />
       </>}
     </section>
   )

@@ -697,3 +697,5 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 .leaderboard li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 0; border-bottom: 1px solid #8884; overflow-wrap: anywhere; }
 .summary-actions { flex-wrap: wrap; }
 .summary-actions > * { max-width: 100%; white-space: normal; text-align: center; }
+
+.admin-table-wrap{overflow-x:auto;margin:16px 0}.admin-table-wrap table{width:100%;border-collapse:collapse;text-align:left}.admin-table-wrap th,.admin-table-wrap td{padding:12px 10px;border-bottom:1px solid var(--border,#ddd);white-space:nowrap}
