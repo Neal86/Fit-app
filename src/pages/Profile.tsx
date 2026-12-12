@@ -1,3 +1,4 @@
+import { PwaInstallLink } from '../components/Pwa'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BarChart3, CloudUpload, Download, EyeOff, FileSpreadsheet, HeartPulse, LogOut, MailCheck, MailWarning, RefreshCw, RotateCcw, Sparkles, Trash2, Upload, UserPlus, X } from 'lucide-react'
@@ -179,6 +180,7 @@ export default function ProfilePage() {
         </aside>
       </div>
 
+      <PwaInstallLink />
       <div className="settings-grid">
         <div className="panel">
           <SectionTitle title={t('Account & sync')} subtitle={session ? session.email : t('Optional — back up and use on several devices')} />
@@ -244,7 +246,7 @@ export default function ProfilePage() {
           {healthOk ? <>
             <Toggle label={t('Import weight and steps')} hint={t('Reads the last 30 days when the app opens')} checked={state.preferences.healthSync} onChange={(v) => void toggleHealth(v)} />
             <p className="form-note"><HeartPulse size={14} /> {t('okifit only reads data. Nothing is written to your health app.')}</p>
-          </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : t('Available in the iPhone and Android apps.')}</p>}
+          </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : (lang === 'zh' ? '网页版不能直接读取手机健康数据。请在 iPhone 或 Android 原生 App 授权同步，或在网页版手动记录。已同步的体重记录可通过同一账户查看。' : 'The web app cannot directly read phone health data. Authorize sync in the native iPhone or Android app, or log manually on the web. Synced weight records are available through the same account.')}</p>}
         </div>
 
         <div className="panel">

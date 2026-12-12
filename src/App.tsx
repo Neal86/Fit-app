@@ -5,6 +5,8 @@ import { useStore, type SyncStatus } from './storeContext'
 import { useI18n } from './i18n'
 import { useHealthSync } from './lib/useHealthSync'
 import { QuickAdd } from './components/QuickAdd'
+import { PwaInstallPage } from './components/Pwa'
+import { isNativeApp } from './native'
 import Onboarding from './pages/Onboarding'
 import Dashboard from './pages/Dashboard'
 
@@ -42,6 +44,8 @@ export default function App() {
   const [quickAdd, setQuickAdd] = useState(false)
   useHealthSync()
   const loading = <div className="page-loading" aria-busy="true">{t('Loading…')}</div>
+
+  if (pathname === '/install' || pathname === '/install/') return isNativeApp() ? <Navigate to="/" replace /> : <PwaInstallPage />
 
   if (pathname === '/delete-account' || pathname === '/delete-account/') {
     return <Suspense fallback={loading}><DeleteAccount /></Suspense>

@@ -1,0 +1,62 @@
+import json, time, urllib.request, tempfile, os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+BASE=os.environ.get('PWA_TEST_BASE','http://127.0.0.1:4180')
+out=Path(os.environ.get('PWA_TEST_OUT','uiux-evidence/pwa'));out.mkdir(parents=True,exist_ok=True)
+results=[]
+def check(name,ok,detail=''):
+ results.append({'name':name,'passed':bool(ok),'detail':detail})
+ print(name, 'PASS' if ok else 'FAIL',detail,flush=True)
+ assert ok,name
+with sync_playwright() as pw:
+ browser=pw.chromium.launch(channel='chrome',headless=True)
+ ctx=pw.chromium.launch_persistent_context(tempfile.mkdtemp(prefix='okifit-pwa-qa-'),channel='chrome',headless=True,viewport={'width':390,'height':844},locale='en-US',service_workers='allow')
+ p=ctx.new_page();p.set_default_timeout(15000)
+ p.goto(BASE);p.wait_for_selector('.onboarding-card')
+ p.get_by_role('link',name='Install web app').click();p.wait_for_url('**/install')
+ p.get_by_text('Offline resources are ready.',exact=False).wait_for()
+ p.wait_for_function('() => !!navigator.serviceWorker.controller')
+ p.screenshot(path=str(out/'01-install.png'),full_page=True)
+ check('Install page accessible before onboarding',p.get_by_role('heading',name='Install OkiFit').is_visible())
+ check('Health limitation shown',p.get_by_text('cannot directly read Apple Health',exact=False).is_visible())
+ manifest=p.evaluate("fetch('/manifest.webmanifest').then(r=>r.json())")
+ check('Manifest standalone and maskable icon',manifest['display']=='standalone' and manifest['id']=='/' and any(i['purpose']=='maskable' for i in manifest['icons']))
+ info=p.evaluate("""async()=>{const keys=await caches.keys();const cache=await caches.open(keys.find(k=>k.startsWith('okifit-pwa-')));return (await cache.keys()).map(r=>new URL(r.url).pathname)}""")
+ check('All build resources precached',len(info)>=50 and any('Train-' in x for x in info) and any('Nutrition-' in x for x in info),str(len(info)))
+ try:
+  cdp=ctx.new_cdp_session(p);errors=cdp.send('Page.getInstallabilityErrors').get('installabilityErrors',[])
+  check('Chromium manifest installability diagnostics',len(errors)==0,str(errors))
+ except Exception as e:
+  if 'wasn' in str(e) or 'not found' in str(e): print('CDP diagnostics unavailable',str(e),flush=True)
+  else: raise
+ p.get_by_role('link',name='Back to OkiFit').click()
+ p.locator('input[autocomplete=given-name]').fill('PWA QA')
+ for i in range(3):p.locator('.onboarding-card button[type=submit]').click()
+ p.locator('.onboarding-card .primary-button').click();p.wait_for_selector('.main-content')
+ p.goto(BASE+'/profile');p.get_by_role('link',name='Install web app').wait_for()
+ check('Profile install entry and no web health toggle',p.get_by_text('cannot directly read phone health data',exact=False).is_visible() and p.get_by_text('Import weight and steps',exact=True).count()==0)
+ p.goto(BASE+'/');p.wait_for_selector('.today-head')
+ ctx.set_offline(True)
+ p.get_by_text('Offline: local logging still works.',exact=False).wait_for()
+ for path,sel in [('/train','.main-content'),('/nutrition','.main-content'),('/progress','.main-content'),('/coach','.main-content'),('/community','.main-content')]:
+  p.goto(BASE+path);p.wait_for_selector(sel);p.wait_for_selector('.page-loading',state='hidden')
+  check('Offline first visit '+path,p.locator('h1').count()>0)
+ p.goto(BASE+'/');p.wait_for_selector('.today-head');p.locator('.nav-add').click();p.locator('.quick-tile').filter(has_text='Water').click()
+ water=p.evaluate("JSON.parse(localStorage.getItem('fitflow-state-v3')).water")
+ p.reload();p.wait_for_selector('.today-head')
+ check('Offline water log survives reload',len(water)>0 and p.evaluate("JSON.parse(localStorage.getItem('fitflow-state-v3')).water.length") == len(water))
+ p.screenshot(path=str(out/'02-offline.png'),full_page=True)
+ api=p.evaluate("fetch('/api/account').then(()=>false,()=>true)")
+ check('Offline API never served from cache',api)
+ ctx.set_offline(False)
+ p.goto(BASE+'/verify-email?token=qa-fake-token');p.wait_for_selector('h1')
+ keys=p.evaluate("""async()=>{const all=[];for(const k of await caches.keys())for(const r of await (await caches.open(k)).keys())all.push(r.url);return all}""")
+ check('No API or token URLs cached',not any('/api/' in x or 'qa-fake-token' in x for x in keys))
+ ctx.close()
+ ios=browser.new_context(viewport={'width':390,'height':844},locale='zh-CN',user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1')
+ i=ios.new_page();i.goto(BASE+'/install');i.get_by_role('heading',name='iPhone / iPad 安装步骤').wait_for()
+ check('iOS Chinese installation guidance',i.locator('.pwa-instructions li').filter(has_text='添加到主屏幕').is_visible())
+ i.screenshot(path=str(out/'03-ios-zh.png'),full_page=True);ios.close()
+ browser.close()
+(out/'results.json').write_text(json.dumps(results,indent=2),encoding='utf-8')
+print('TOTAL',len(results),flush=True)

@@ -5,6 +5,8 @@ import App from './App'
 import { StoreProvider } from './store'
 import { reportError } from './lib/telemetry'
 import { initializeNativePlatform } from './native'
+import { initPwa } from './lib/pwa'
+import { PwaStatus } from './components/Pwa'
 import './styles.css'
 import './runtime.css'
 import './native.css'
@@ -44,21 +46,17 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, { hasError:
 }
 
 void initializeNativePlatform()
+initPwa()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <ErrorBoundary>
       <BrowserRouter>
         <StoreProvider>
+          <PwaStatus />
           <App />
         </StoreProvider>
       </BrowserRouter>
     </ErrorBoundary>
   </React.StrictMode>,
 )
-
-if ('serviceWorker' in navigator && import.meta.env.PROD && !window.location.protocol.startsWith('capacitor')) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
-  })
-}

@@ -739,3 +739,17 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Install and offline status for web only. */
+.pwa-install-link{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--green-dark);font-weight:700;font-size:14px;margin-bottom:8px}
+.pwa-install-page .onboarding-card{display:grid;gap:16px}
+.pwa-app-icon{border-radius:18px}
+.pwa-install-page h1,.pwa-install-page p{margin:0}
+.pwa-instructions{border:1px solid var(--line);border-radius:14px;padding:16px}
+.pwa-instructions h2{font-size:17px;display:flex;gap:8px;align-items:center;margin:0 0 12px}
+.pwa-instructions ol{padding-inline-start:22px;line-height:1.6;margin:0}
+.pwa-instructions li+li{margin-top:8px}
+.pwa-health-note{font-size:13px;line-height:1.6;color:var(--muted)}
+.pwa-status{padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);color:var(--text);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px}
+.pwa-status span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(min-width:741px){.pwa-status{margin-left:236px}}

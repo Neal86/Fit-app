@@ -1,3 +1,4 @@
+import { PwaInstallLink } from '../components/Pwa'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Activity, ChevronLeft, ChevronRight, Languages } from 'lucide-react'
@@ -123,6 +124,7 @@ export default function Onboarding() {
           <div className="brand onboarding-brand"><span className="brand-mark"><Activity /></span><span>okifit</span></div>
           <button type="button" className="lang-switch" onClick={switchLang}><Languages size={16} />{lang === 'zh' ? 'English' : '中文'}</button>
         </div>
+        <PwaInstallLink compact />
         <div className="steps" aria-label={t('Step {n} of {total}', { n: Math.min(step + 1, steps.length + 1), total: steps.length + 1 })}>{[...steps, null].map((_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
         {!preview ? <>
           <span className="eyebrow">{t('Step {n} of {total}', { n: step + 1, total: steps.length + 1 })}</span>

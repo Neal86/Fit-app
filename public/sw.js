@@ -1,48 +1,43 @@
-// okifit service worker: offline app shell. API calls always go to the network.
-const CACHE_NAME = 'oakifit-v7'
-const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/icon-192.png']
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)))
-  self.skipWaiting()
+// Build-specific app shell. Never cache API responses or personal navigation URLs.
+const BUILD_ID = '__BUILD_ID__'
+const CACHE_NAME = 'okifit-pwa-' + BUILD_ID
+const SHELL = /*__PRECACHE__*/ []
+const allowed = new Set(SHELL)
+self.addEventListener('install', event => {
+  event.waitUntil((async () => {
+    if (!SHELL.length) throw new Error('PWA precache was not generated')
+    const cache = await caches.open(CACHE_NAME)
+    try {
+      await cache.addAll(SHELL.map(path => new Request(path, {cache:'reload',credentials:'same-origin'})))
+    } catch (error) {
+      await caches.delete(CACHE_NAME)
+      throw error
+    }
+  })())
 })
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))),
-  )
-  self.clients.claim()
+self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting())
 })
-
-self.addEventListener('fetch', (event) => {
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys()
+    const prior = keys.filter(key => key.startsWith('okifit-pwa-') && key !== CACHE_NAME).slice(-1)
+    await Promise.all(keys.filter(key => (key.startsWith('oakifit-v') || key.startsWith('okifit-pwa-')) && key !== CACHE_NAME && !prior.includes(key)).map(key => caches.delete(key)))
+    await self.clients.claim()
+  })())
+})
+self.addEventListener('fetch', event => {
   const request = event.request
-  if (request.method !== 'GET') return
   const url = new URL(request.url)
-  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return
-
-  // Hashed build assets never change: cache first.
-  if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(
-      caches.match(request).then((cached) => cached || fetch(request).then((response) => {
-        if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)) }
-        return response
-      })),
-    )
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/api' || url.pathname.startsWith('/api/') || url.pathname === '/healthz') return
+  if (request.mode === 'navigate') {
+    const path = ['/terms.html','/privacypolicy.html'].includes(url.pathname) ? url.pathname : '/index.html'
+    event.respondWith(caches.open(CACHE_NAME).then(cache => cache.match(path)).then(response => response || fetch(request)))
     return
   }
-
-  // Everything else: network first, fall back to cache, then to the app shell for navigations.
-  event.respondWith(
-    fetch(request)
-      .then((response) => {
-        if (response.ok) { const copy = response.clone(); caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)) }
-        return response
-      })
-      .catch(async () => {
-        const cached = await caches.match(request)
-        if (cached) return cached
-        if (request.mode === 'navigate') return caches.match('/index.html')
-        return Response.error()
-      }),
-  )
+  if (allowed.has(url.pathname) && !url.search) {
+    event.respondWith(caches.open(CACHE_NAME).then(cache => cache.match(url.pathname)).then(response => response || fetch(request)))
+  } else if (url.pathname.startsWith('/assets/') && !url.search) {
+    event.respondWith(caches.match(request).then(response => response || fetch(request)))
+  }
 })

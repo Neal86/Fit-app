@@ -10,7 +10,7 @@
     "dev": "vite",
     "dev:api": "DATA_DIR=./data node --disable-warning=ExperimentalWarning --watch server/index.mjs",
     "start": "node --disable-warning=ExperimentalWarning server/index.mjs",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-pwa.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run src && node --disable-warning=ExperimentalWarning --test server/*.test.mjs",

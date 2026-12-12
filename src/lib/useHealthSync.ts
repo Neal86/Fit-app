@@ -1,3 +1,4 @@
+import { isNativeApp } from '../native'
 import { useEffect, useRef } from 'react'
 import { useStore, uid } from '../storeContext'
 import { connectHealth, readHealth } from './health'
@@ -9,7 +10,7 @@ export function useHealthSync() {
   const running = useRef(false)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !isNativeApp()) return
     const run = async () => {
       if (running.current) return
       running.current = true
