@@ -104,7 +104,7 @@ function SyncBadge({ status }: { status: SyncStatus }) {
     error: { label: 'Sync paused', icon: CloudOff },
   }
   const { label, icon: Icon } = map[status]
-  return <Link to="/profile" className={`sync-badge ${status}`} title={t(label)}><Icon size={15} /><span>{t(label)}</span></Link>
+  return <Link to="/profile" className={`sync-badge ${status}`} title={t(label)} aria-label={t(label)}><Icon size={15} /><span>{t(label)}</span></Link>
 }
 
 function ProLink({ compact }: { compact?: boolean }) {
@@ -124,7 +124,7 @@ function Sidebar({ onAdd }: { onAdd: () => void }) {
       <button className="sidebar-add" onClick={onAdd}><Plus size={18} />{t('Log something')}</button>
       <nav>
         {sideNav.map(({ to, label, icon: Icon }) => (
-          <Link key={to} className={isActive(pathname, to) ? 'nav-link active' : 'nav-link'} to={to}><Icon size={19} />{t(label)}</Link>
+          <Link key={to} className={isActive(pathname, to) ? 'nav-link active' : 'nav-link'} aria-current={isActive(pathname, to) ? 'page' : undefined} to={to}><Icon size={19} />{t(label)}</Link>
         ))}
       </nav>
       <div className="sidebar-footer"><ProLink /><SyncBadge status={syncStatus} /></div>
@@ -142,6 +142,7 @@ function MobileTopBar() {
         <SyncBadge status={syncStatus} />
         <ProLink compact />
         <Link to="/coach" className="icon-button coach-button" aria-label={t('AI coach')}><Bot size={19} /></Link>
+        <Link to="/community" className="icon-button community-button" aria-label={t('Achievements & friends')} title={t('Achievements & friends')}><Sparkles size={19} /></Link>
         <Link to="/profile" className="avatar-link" aria-label={t('Profile and settings')}>{(state.profile.name || 'U').slice(0, 1).toUpperCase()}</Link>
       </div>
     </div>
@@ -152,7 +153,7 @@ function MobileNav({ onAdd }: { onAdd: () => void }) {
   const { pathname } = useLocation()
   const { t } = useI18n()
   const item = (to: string, label: string, Icon: typeof Home) => (
-    <Link key={to} className={isActive(pathname, to) ? 'active' : ''} to={to}><Icon /><span>{t(label)}</span></Link>
+    <Link key={to} className={isActive(pathname, to) ? 'active' : ''} aria-current={isActive(pathname, to) ? 'page' : undefined} to={to}><Icon /><span>{t(label)}</span></Link>
   )
   return (
     <nav className="mobile-nav" aria-label={t('Primary')}>

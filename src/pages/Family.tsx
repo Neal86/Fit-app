@@ -34,8 +34,8 @@ export default function Family() {
   const labels = zh ? { shopping: '共同购物清单', invite: '训练邀请', challenge: '共同挑战' } : { shopping: 'Shared shopping list', invite: 'Workout invitations', challenge: 'Shared challenges' }
   return <section className="family-space"><h1>{zh ? '与家人一起坚持' : 'Build habits together'}</h1>
     <p>{zh ? '体重、饮食日记、聊天和个人训练记录始终私密。加入后，仅这里主动发布的事项、回应人数和打卡次数对家人可见。' : 'Weight, food diaries, chats and personal workout logs stay private. Only items you publish here, response counts and check-ins are shared.'}</p>
-    <Link to="/profile">{zh ? '管理家庭成员' : 'Manage family members'}</Link>
-    {!token ? <p><Link to="/profile">{zh ? '登录以使用家庭空间' : 'Sign in to use your family space'}</Link></p> : <>
+    <Link className="secondary-button" to="/profile">{zh ? '管理家庭成员' : 'Manage family members'}</Link>
+    {!token ? <div className="panel family-guest"><p>{zh ? '登录后即可加入共同空间，邀请好友一起坚持。' : 'Sign in to join the shared space and build habits together.'}</p><Link className="primary-button" to="/profile">{zh ? '登录以使用家庭空间' : 'Sign in to use your family space'}</Link></div> : <>
       {error && <p role="alert">{error} <Link to="/pro">{zh ? '查看家庭套餐' : 'View family plan'}</Link></p>}
       {!board && !error && <p role="status">{zh ? '正在载入…' : 'Loading…'}</p>}
       {board && !board.joined && <button className="primary-button" disabled={busy} onClick={() => void change({ action: 'join' })}>{zh ? '同意并加入共同空间' : 'Agree and join shared space'}</button>}

@@ -699,3 +699,43 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 .summary-actions > * { max-width: 100%; white-space: normal; text-align: center; }
 
 .admin-table-wrap{overflow-x:auto;margin:16px 0}.admin-table-wrap table{width:100%;border-collapse:collapse;text-align:left}.admin-table-wrap th,.admin-table-wrap td{padding:12px 10px;border-bottom:1px solid var(--border,#ddd);white-space:nowrap}
+
+/* UI/UX: responsive controls and accessible interaction. */
+.action-grid > div, .action-controls label, .action-controls select { min-width: 0; }
+.action-controls label { flex: 1 1 130px; }
+.action-controls select { width: 100%; text-overflow: ellipsis; }
+.action-grid .primary-button, .action-grid .secondary-button { max-width: 100%; white-space: normal; text-align: center; }
+:where(a,button,input,select,textarea,[tabindex]):focus-visible { outline: 2px solid var(--green-dark); outline-offset: 3px; }
+.toggle-row { position: relative; gap: 12px; cursor: pointer; }
+.toggle-row input { display: block; position: absolute; inset-inline-end: 0; width: 44px; height: 25px; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.toggle-row i { flex: none; }
+.toggle-row input:focus-visible + i { outline: 2px solid var(--green-dark); outline-offset: 3px; }
+.modal:focus { outline: none; }
+.modal-head { gap: 12px; }
+.modal-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.modal-head .icon-button { flex: none; min-width: 44px; min-height: 44px; }
+.empty strong { color: var(--text-2); }
+.family-guest { margin-top: 18px; }
+.family-guest p { margin-top: 0; }
+.community-button { color: var(--text-2); display: grid; place-items: center; }
+@media (max-width: 740px) {
+  .topbar-actions { gap: 4px; }
+  .topbar-actions .coach-button, .topbar-actions .community-button, .topbar-actions .avatar-link { width: 40px; height: 40px; min-width: 40px; padding: 6px; }
+  .topbar-actions .sync-badge { min-height: 40px; padding: 6px; }
+  .topbar-actions .upgrade-link { min-height: 40px; padding: 6px 8px; }
+  .brand.small { gap: 6px; flex-shrink: 0; }
+  .mobile-nav a { min-height: 44px; justify-content: center; }
+  .segmented button { min-height: 40px; white-space: normal; }
+  .onboarding-card { padding: clamp(18px, 5vw, 28px); }
+  .family-guest .primary-button { width: 100%; }
+}
+@media (max-width: 360px) {
+  .mobile-topbar { padding-inline: 10px; }
+  .topbar-actions .sync-badge { display: none; }
+  .brand.small { font-size: 17px; }
+  .action-controls label { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

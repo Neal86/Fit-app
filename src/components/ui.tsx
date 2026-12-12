@@ -62,17 +62,35 @@ export function Modal({ title, onClose, children, wide }: PropsWithChildren<{ ti
   const { t } = useI18n()
   const id = useId()
   const ref = useRef<HTMLDivElement>(null)
+  const closeRef = useRef(onClose)
+  useEffect(() => { closeRef.current = onClose }, [onClose])
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    const dialog = ref.current
+    if (!dialog) return
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const focusable = () => [...dialog.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea, [tabindex]')].filter(el => el.tabIndex >= 0 && !el.matches(':disabled, [aria-hidden="true"]') && el.getClientRects().length > 0)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); closeRef.current(); return }
+      if (e.key !== 'Tab') return
+      const items = focusable()
+      const first = items[0], last = items[items.length - 1]
+      if (!first) { e.preventDefault(); dialog.focus(); return }
+      if (e.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) { e.preventDefault(); last.focus() }
+      else if (!e.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) { e.preventDefault(); first.focus() }
+    }
     document.addEventListener('keydown', onKey)
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    ref.current?.querySelector<HTMLElement>('input,button,select,textarea')?.focus()
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
-  }, [onClose])
+    dialog.focus()
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+      if (previous?.isConnected) previous.focus()
+    }
+  }, [])
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
-      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} ref={ref}>
+      <div className={`modal${wide ? ' wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={id} ref={ref} tabIndex={-1}>
         <div className="modal-head"><h2 id={id}>{title}</h2><button className="icon-button" onClick={onClose} aria-label={t('Close')}><X /></button></div>
         {children}
       </div>
@@ -113,7 +131,7 @@ export function LineChart({ points, smooth, height = 180, format }: { points: { 
   const sy = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (height - pad.t - pad.b)
   const path = (vals: number[]) => vals.map((v, i) => `${i ? 'L' : 'M'}${sx(i).toFixed(1)},${sy(v).toFixed(1)}`).join(' ')
   const ticks = [min, (min + max) / 2, max]
-  const labelIdx = [0, Math.floor((points.length - 1) / 2), points.length - 1]
+  const labelIdx = [...new Set([0, Math.floor((points.length - 1) / 2), points.length - 1])]
   return (
     <svg className="line-chart" viewBox={`0 0 ${w} ${height}`} role="img" aria-label="Trend chart" preserveAspectRatio="none">
       {ticks.map((t) => <g key={t}><line x1={pad.l} x2={w - pad.r} y1={sy(t)} y2={sy(t)} className="grid" /><text x={pad.l - 6} y={sy(t) + 4} textAnchor="end">{format(t)}</text></g>)}
