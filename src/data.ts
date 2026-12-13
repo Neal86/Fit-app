@@ -30,6 +30,7 @@ export function createInitialState(): AppState {
     logs: [],
     weightHistory: [],
     bodyFatHistory: [],
+    measurements: [],
     goals: [],
     foodLog: [],
     customFoods: [],

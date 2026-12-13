@@ -1,3 +1,4 @@
+import { MuscleMap } from '../components/MuscleMap'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bot, Dumbbell, Info, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
@@ -52,6 +53,7 @@ export default function Train() {
           </div>
         ))}
       </div>
+      <MuscleMap />
       {!filtered.length && <Empty title={t('No workouts found')} text={t('Try a different search or regenerate your plan.')} />}
       {editing && <EditWorkout workout={editing} onClose={() => setEditing(undefined)} onSave={(w) => { update((s) => ({ ...s, workouts: s.workouts.map((x) => (x.id === w.id ? w : x)) }), t('Workout updated')); setEditing(undefined) }} onDelete={() => { if (state.workouts.length <= 1) return; update((s) => ({ ...s, workouts: s.workouts.filter((x) => x.id !== editing.id) }), t('Workout removed')); setEditing(undefined) }} />}
       {aiOpen && <AiPlanDialog signedIn={!!session} enabled={ai.enabled} onClose={() => setAiOpen(false)} onApply={(workouts) => { update((s) => ({ ...s, workouts, planSource: 'ai' }), t('AI plan applied')); setAiOpen(false) }} context={() => coachContext(state)} token={session?.token} weightKg={p.weightKg} level={p.level} />}

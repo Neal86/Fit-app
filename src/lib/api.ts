@@ -1,5 +1,5 @@
 import { pendingReferral, pendingCampaign } from './social'
-import type { Workout } from '../types'
+import type { Workout, CoachAction } from '../types'
 import type { PullResult, buildPush } from './sync'
 
 /**
@@ -83,7 +83,7 @@ export const api = {
   aiStatus: () => request<{ enabled: boolean; vision: boolean }>('/api/ai/status', { timeoutMs: 8000 }),
   aiPlan: (token: string, context: unknown, request_: string, lang: string) => request<{ workouts: Workout[]; summary?: string }>('/api/ai/plan', { method: 'POST', token, body: JSON.stringify({ context, request: request_, lang }), timeoutMs: 90000 }),
   aiFood: (token: string, input: { text?: string; image?: string; lang: string }) => request<{ items: AiFoodItem[] }>('/api/ai/food', { method: 'POST', token, body: JSON.stringify(input), timeoutMs: 90000 }),
-  aiCoach: (token: string, context: unknown, messages: { role: string; content: string }[]) => request<{ reply: string }>('/api/ai/coach', { method: 'POST', token, body: JSON.stringify({ context, messages }), timeoutMs: 90000 }),
+  aiCoach: (token: string, context: unknown, messages: { role: string; content: string }[]) => request<{ reply: string; actions?: CoachAction[] }>('/api/ai/coach', { method: 'POST', token, body: JSON.stringify({ context, messages }), timeoutMs: 90000 }),
   familyAdd: (token: string, email: string, lang: string) => request<{ members: string[] }>('/api/family', { method: 'POST', token, body: JSON.stringify({ email, lang }) }),
   familyRemove: (token: string, email: string) => request<{ members: string[] }>(`/api/family/${encodeURIComponent(email)}`, { method: 'DELETE', token }),
   barcodeContribute: (token: string, code: string, product: Omit<BarcodeProduct, 'code' | 'community'>) => request<{ product: BarcodeProduct }>(`/api/food/barcode/${encodeURIComponent(code)}`, { method: 'POST', token, body: JSON.stringify(product) }),

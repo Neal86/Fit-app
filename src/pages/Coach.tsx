@@ -1,6 +1,9 @@
+import { CoachActions } from '../components/CoachActions'
 import { useEffect, useRef, useState } from 'react'
 import { renderText } from '../components/RichText'
 import { Link } from 'react-router-dom'
+import { dailyActions,adaptWorkout } from '../lib/daily'
+import { today } from '../lib/dates'
 import { Bot, CalendarCheck, Lightbulb, Lock, RefreshCw, Send, Sparkles, Trash2, Zap } from 'lucide-react'
 import { InsightList, ReadinessCard } from '../components/CoachCards'
 import { useStore, uid } from '../storeContext'
@@ -11,7 +14,7 @@ import { PageHeader, SectionTitle } from '../components/ui'
 import { coachContext, weeklyReport } from '../lib/progress'
 import { api } from '../lib/api'
 import { shortDate } from '../lib/dates'
-import type { ChatMessage } from '../types'
+import type { ChatMessage, CoachAction } from '../types'
 
 const PROMPTS = [
   'Review my week and tell me the one thing to focus on next.',
@@ -22,7 +25,8 @@ const PROMPTS = [
 
 export default function Coach() {
   const { state, update, session, ai, account, isPro, showUpgrade, refreshAccount } = useStore()
-  const { t, tm } = useI18n()
+  const { t, tm, lang } = useI18n()
+  const zh=lang==='zh'
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -41,7 +45,7 @@ export default function Coach() {
     setInput(''); setBusy(true); setError('')
     try {
       const res = await api.aiCoach(session.token, coachContext(state), history.slice(-12).map((m) => ({ role: m.role, content: m.content })))
-      const reply: ChatMessage = { id: uid(), role: 'assistant', content: res.reply, createdAt: new Date().toISOString() }
+      const reply: ChatMessage = { id: uid(), role: 'assistant', content: res.reply, actions: Array.isArray(res.actions)?res.actions.filter(a=>['training','short-workout','food-log','review','shared-space'].includes(a)).slice(0,3):[], createdAt: new Date().toISOString() }
       update((s) => ({ ...s, coachChat: [...s.coachChat, reply].slice(-80) }))
     } catch (err) {
       if (isQuotaError(err)) { showUpgrade(t((err as Error).message)); update((s) => ({ ...s, coachChat: s.coachChat.filter((m) => m.id !== userMsg.id) })); setInput(content) }
@@ -56,10 +60,17 @@ export default function Coach() {
     update((s) => ({ ...s, profile: { ...s.profile, calorieAdjustment: s.profile.calorieAdjustment + delta } }), t(delta > 0 ? 'Daily target raised by {n} kcal' : 'Daily target lowered by {n} kcal', { n: Math.abs(delta) }))
   }
 
+  const actionLink=(a:CoachAction)=>{
+    const routes:Record<string,[string,string,string]>={training:['/train','Open training plan','打开训练计划'],'food-log':['/nutrition','Log food','记录饮食'],review:['/review','Weekly review','每周总结'],'shared-space':['/family','Shared space','好友空间']}
+    if(a==='short-workout'){const d=dailyActions(state,today()),m=Math.min(30,state.profile.sessionMinutes),w=d.workout&&adaptWorkout(d.workout,state.profile,m,state.profile.equipment);if(!w?.exercises.length||d.done)return null;return <Link key={a} className="secondary-button small" to={'/train/'+w.id+'?minutes='+m+'&equipment='+state.profile.equipment}>{zh?'预览短时训练':'Preview short workout'}</Link>}
+    const r=routes[a];if(!r)return null
+    return <Link key={a} className="secondary-button small" to={r[0]} state={a==='food-log'?{add:'search'}:undefined}>{r[zh?2:1]}</Link>
+  }
   return (
     <section className="coach-page">
       <PageHeader eyebrow={t('AI coach')} title={t('Your coach')} subtitle={t('Weekly check-ins, nutrition help and plan adjustments, based on your own data.')} />
 
+      <CoachActions />
       <InsightList limit={6} />
       <ReadinessCard />
       <Link to="/review" className="review-link panel"><CalendarCheck size={20} /><span><strong>{t('Weekly review')}</strong><small>{t('Training, food and weight together, and what to change next.')}</small></span><b>›</b></Link>
@@ -82,7 +93,7 @@ export default function Coach() {
               <AiQuota />
               <div className="chat-log" aria-live="polite">
                 {!chat.length && <div className="chat-empty"><Bot size={28} /><p>{t("Ask about training, food, recovery, or your progress. The coach sees your goal, targets, plan and this week's numbers.")}</p></div>}
-                {chat.map((m) => <div key={m.id} className={`bubble ${m.role}`}>{m.role === 'assistant' ? renderText(m.content) : m.content}</div>)}
+                {chat.map((m) => <div key={m.id} className={`bubble ${m.role}`}>{m.role === 'assistant' ? renderText(m.content) : m.content}{m.role==='assistant'&&Array.isArray(m.actions)&&<div className="chat-actions">{m.actions.slice(0,3).map(actionLink)}</div>}</div>)}
                 {busy && <div className="bubble assistant typing"><RefreshCw className="spin" size={14} /> {t('Thinking…')}</div>}
                 <div ref={endRef} />
               </div>

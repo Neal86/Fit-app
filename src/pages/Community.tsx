@@ -34,6 +34,7 @@ export default function Community() {
     <h1>{zh ? '成就与好友' : 'Achievements & friends'}</h1>
     <p>{zh ? '记录每一次进步，邀请朋友一起坚持。' : 'Celebrate your progress and build consistency with friends.'}</p>
     <Link className="primary-button" to="/progress">{zh ? '体重、BMI、体脂率目标分享卡' : 'Weight, BMI & body fat achievement cards'}</Link>
+    <Link className="secondary-button" to="/family">{zh?'好友共同挑战':'Shared challenges'}</Link>
     <div className="achievement-grid">{achievements(state.logs).map(a => <article className="panel" key={a.goal}>
       <h2>{a.unlocked ? '🏅' : '○'} {a.goal} {zh ? '次训练' : 'workouts'}</h2>
       <progress value={a.count} max={a.goal} aria-label={`${a.count}/${a.goal}`} />

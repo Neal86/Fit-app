@@ -57,6 +57,11 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<CustomFood>()
   const [servings, setServings] = useState(1)
+  const [batch,setBatch]=useState(false)
+  const [queue,setQueue]=useState<NewItem[]>([])
+  const {lang:language}=useI18n()
+  const zh=language==='zh'
+  const submit=(items:NewItem[])=>{if(batch){setQueue(q=>[...q,...items]);setSelected(undefined);setQ('')}else onAdd(items)}
   const results = useMemo(() => searchFoods(q, custom), [q, custom])
   const recents = useMemo(() => {
     const seen = new Set<string>()
@@ -73,26 +78,27 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
         <p><strong>{Math.round(selected.kcal * s)} kcal</strong> · P {round1(selected.protein * s)} g · C {round1(selected.carbs * s)} g · F {round1(selected.fat * s)} g</p>
         <div className="modal-actions">
           <button className="secondary-button" onClick={() => setSelected(undefined)}>{t('Back')}</button>
-          <button className="primary-button" disabled={!(s > 0)} onClick={() => onAdd([{ name: s === 1 ? fname(selected) : `${fname(selected)} ×${s}`, grams: selected.servingGrams ? selected.servingGrams * s : undefined, kcal: Math.round(selected.kcal * s), protein: round1(selected.protein * s), carbs: round1(selected.carbs * s), fat: round1(selected.fat * s), source: 'library' }])}>{t('Add')}</button>
+          <button className="primary-button" disabled={!(s > 0)} onClick={() => submit([{ name: s === 1 ? fname(selected) : `${fname(selected)} ×${s}`, grams: selected.servingGrams ? selected.servingGrams * s : undefined, kcal: Math.round(selected.kcal * s), protein: round1(selected.protein * s), carbs: round1(selected.carbs * s), fat: round1(selected.fat * s), source: 'library' }])}>{t('Add')}</button>
         </div>
       </div>
     )
   }
   return (
     <div>
+      <div className="batch-food-actions"><label><input type="checkbox" checked={batch} disabled={queue.length>0} onChange={e=>setBatch(e.target.checked)}/>{zh?'批量添加':'Add multiple foods'}</label>{queue.length>0&&<><ul>{queue.map((item,i)=><li key={i}><span>{item.name} · {item.kcal} kcal</span><button type="button" className="icon-button" aria-label={(zh?'移除 ':'Remove ')+item.name} onClick={()=>setQueue(q=>q.filter((_,j)=>i!==j))}><X size={14}/></button></li>)}</ul><button className="primary-button wide" onClick={()=>onAdd(queue)}>{zh?'确认添加':'Log selected foods'} · {queue.length}</button></>}</div>
       <div className="toolbar"><Search size={18} /><input autoFocus aria-label={t('Search foods')} placeholder={t('Search chicken, rice, banana…')} value={q} onChange={(e) => setQ(e.target.value)} /></div>
       {!q && saved.length > 0 && <>
         <h4 className="list-heading">{t('My meals')}</h4>
         <ul className="pick-list saved-meals">{saved.map((m) => (
           <li key={m.id}>
-            <button onClick={() => onAdd(m.items.map((i) => ({ ...i, source: 'library' as const })))}><span><UtensilsCrossed size={14} /> {m.name}<small>{t('{n} items', { n: m.items.length })}</small></span><small>{Math.round(m.items.reduce((s, i) => s + i.kcal, 0))} kcal</small><b>+</b></button>
+            <button onClick={() => submit(m.items.map((i) => ({ ...i, source: 'library' as const })))}><span><UtensilsCrossed size={14} /> {m.name}<small>{t('{n} items', { n: m.items.length })}</small></span><small>{Math.round(m.items.reduce((s, i) => s + i.kcal, 0))} kcal</small><b>+</b></button>
             <button className="icon-button" aria-label={t('Delete {name}', { name: m.name })} onClick={() => { if (confirm(t('Delete the saved meal "{name}"?', { name: m.name }))) update((s) => ({ ...s, savedMeals: s.savedMeals.filter((x) => x.id !== m.id), deleted: [...s.deleted, m.id] })) }}><X size={14} /></button>
           </li>
         ))}</ul>
       </>}
       {!q && recents.length > 0 && <>
         <h4 className="list-heading">{t('Recent')}</h4>
-        <ul className="pick-list">{recents.map((f) => <li key={f.id}><button onClick={() => onAdd([{ name: f.name, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, source: f.source }])}><span>{f.name}</span><small>{f.kcal} kcal</small><b>+</b></button></li>)}</ul>
+        <ul className="pick-list">{recents.map((f) => <li key={f.id}><button onClick={() => submit([{ name: f.name, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, source: f.source }])}><span>{f.name}</span><small>{f.kcal} kcal</small><b>+</b></button></li>)}</ul>
         <h4 className="list-heading">{t('Foods')}</h4>
       </>}
       <ul className="pick-list">{results.map((f) => <li key={f.id}><button onClick={() => { setSelected(f); setServings(1) }}><span>{fname(f)}<small>{ts(f.servingLabel)}</small></span><small>{f.kcal} kcal</small><b>›</b></button></li>)}</ul>

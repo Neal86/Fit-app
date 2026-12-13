@@ -3,7 +3,7 @@
 // pull only what changed since the revision it last saw.
 import { transaction } from './db.mjs'
 
-export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals']
+export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals', 'measurements']
 const SETTINGS_KEYS = ['profile', 'preferences', 'workouts', 'planSource']
 const MAX_RECORD_BYTES = 64 * 1024
 const MAX_PUSH_RECORDS = 3000
@@ -51,6 +51,7 @@ export function push(db, userId, body) {
   if (records.length > MAX_PUSH_RECORDS) throw new SyncError('Too many changes in one request.')
   const clean = records.map((r) => {
     if (!r || !COLLECTIONS.includes(r.coll) || typeof r.id !== 'string' || !r.id || r.id.length > 120) throw new SyncError('Invalid record.')
+    if (r.coll === 'measurements' && r.data != null && (r.data.id !== r.id || !['waist','hip','chest','upperArm','thigh'].includes(r.data.kind) || typeof r.data.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.data.date) || !Number.isFinite(r.data.cm) || r.data.cm < 10 || r.data.cm > 300)) throw new SyncError('Invalid measurement.')
     const data = r.data === null || r.data === undefined ? null : JSON.stringify(r.data)
     if (data && data.length > MAX_RECORD_BYTES) throw new SyncError('A record is too large.')
     return { coll: r.coll, id: r.id, data }

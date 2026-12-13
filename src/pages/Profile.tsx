@@ -1,3 +1,4 @@
+import { WatchSettings } from '../components/WatchCompanion'
 import { PwaInstallLink } from '../components/Pwa'
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -181,6 +182,7 @@ export default function ProfilePage() {
       </div>
 
       <PwaInstallLink />
+      <WatchSettings />
       <div className="settings-grid">
         <div className="panel">
           <SectionTitle title={t('Account & sync')} subtitle={session ? session.email : t('Optional — back up and use on several devices')} />

@@ -360,7 +360,7 @@ route('POST', /^\/api\/ai\/coach$/, async (req, res) => {
   const clean = messages.slice(-12).map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content || '').slice(0, 2000) })).filter((m) => m.content)
   const reply = await withAi(req, () => coachReply(context, clean))
   countEvent('ai_coach')
-  json(res, 200, { reply })
+  json(res, 200, reply)
 })
 
 route('GET', /^\/api\/billing\/config$/, async (_req, res) => {

@@ -4,7 +4,7 @@ import { BookmarkPlus, ChevronLeft, ChevronRight, Copy, Droplets, Info, Plus, Tr
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { track } from '../lib/telemetry'
-import { MacroBar, PageHeader, Ring, SectionTitle } from '../components/ui'
+import { MacroBar, Modal, PageHeader, Ring, SectionTitle } from '../components/ui'
 import { AddFood, type AddTab } from '../components/AddFood'
 import { sumFoods } from '../lib/nutrition'
 import { dayTargets } from '../lib/coach'
@@ -21,7 +21,10 @@ const MEALS: { key: Meal; label: string }[] = [
 
 export default function Nutrition() {
   const { state, update, notify } = useStore()
-  const { t, locale } = useI18n()
+  const { t, locale, lang } = useI18n()
+  const zh=lang==='zh'
+  const [editing,setEditing]=useState<FoodEntry>()
+  const [portion,setPortion]=useState('')
   const [date, setDate] = useState(today())
   const [adding, setAdding] = useState<Meal>()
   const [addTab, setAddTab] = useState<AddTab>('search')
@@ -77,6 +80,7 @@ export default function Nutrition() {
           <button className="icon-button" aria-label={t('Next day')} disabled={isToday} onClick={() => setDate(addDays(date, 1))}><ChevronRight /></button>
         </div>} />
 
+      <div className="food-fast-actions panel"><button className="primary-button" onClick={()=>{setAddTab('photo');setAdding(new Date().getHours()<10?'breakfast':new Date().getHours()<15?'lunch':new Date().getHours()<21?'dinner':'snack')}}>{zh?'拍照记餐':'Snap a meal'}</button><button className="secondary-button" onClick={()=>{setAddTab('search');setAdding(new Date().getHours()<10?'breakfast':new Date().getHours()<15?'lunch':new Date().getHours()<21?'dinner':'snack')}}>{zh?'快速搜索':'Quick search'}</button><button className="secondary-button" disabled={entries.length>0||!state.foodLog.some(f=>f.date===addDays(date,-1))} onClick={()=>{if(!confirm(zh?'复制昨天全部饮食？':'Copy all meals from yesterday?'))return;const previous=state.foodLog.filter(f=>f.date===addDays(date,-1));update(s=>({...s,foodLog:[...s.foodLog,...previous.map(f=>({...f,id:uid(),date,createdAt:new Date().toISOString()}))]}),zh?'已复制饮食':'Meals copied')}}>{zh?'复制昨天':'Copy yesterday'}</button></div>
       <div className="panel nutrition-top">
         <Ring value={totals.kcal} max={targets.kcal} label={t('kcal eaten')} sub={t('{n} left', { n: Math.max(0, targets.kcal - totals.kcal).toLocaleString() })} size={150} />
         <div className="macro-stack">
@@ -116,7 +120,7 @@ export default function Nutrition() {
             {items.length > 0 && <ul className="food-list">
               {items.map((f) => (
                 <li key={f.id}>
-                  <span><strong>{f.name}</strong><small>{f.grams ? `${Math.round(f.grams)} g · ` : ''}P {Math.round(f.protein)} · C {Math.round(f.carbs)} · F {Math.round(f.fat)}{f.source === 'ai' || f.source === 'photo' ? ` · ${t('AI estimate')}` : ''}</small></span>
+                  <span><button type="button" className="link-button food-edit" onClick={()=>{setEditing(f);setPortion('100')}}><strong>{f.name}</strong></button><small>{f.grams ? `${Math.round(f.grams)} g · ` : ''}P {Math.round(f.protein)} · C {Math.round(f.carbs)} · F {Math.round(f.fat)}{f.source === 'ai' || f.source === 'photo' ? ` · ${t('AI estimate')}` : ''}</small></span>
                   <b>{f.kcal}</b>
                   <button className="icon-button danger" aria-label={t('Remove {name}', { name: f.name })} onClick={() => remove(f.id)}><Trash2 /></button>
                 </li>
@@ -129,6 +133,7 @@ export default function Nutrition() {
         )
       })}
 
+      {editing&&<Modal title={zh?'调整份量':'Edit portion'} onClose={()=>setEditing(undefined)}><p>{editing.name}</p><form className="form" onSubmit={e=>{e.preventDefault();const factor=Number(portion)/100;if(!(factor>0&&factor<=10))return;update(s=>({...s,foodLog:s.foodLog.map(f=>f.id===editing.id?{...f,grams:f.grams===undefined?undefined:Math.round(f.grams*factor*10)/10,kcal:Math.round(f.kcal*factor),protein:Math.round(f.protein*factor*10)/10,carbs:Math.round(f.carbs*factor*10)/10,fat:Math.round(f.fat*factor*10)/10}:f)}));setEditing(undefined)}}><label>{zh?'原份量百分比':'Percent of original portion'}<input type="number" min={1} max={1000} step="1" required value={portion} onChange={e=>setPortion(e.target.value)}/></label><p>{Math.round(editing.kcal*Number(portion)/100)} kcal</p><button className="primary-button">{t('Save')}</button></form></Modal>}
       {adding && <AddFood meal={adding} initialTab={addTab} onClose={() => { setAdding(undefined); setAddTab('search') }} onAdd={addEntries} />}
     </section>
   )

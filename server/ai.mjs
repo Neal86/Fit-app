@@ -125,10 +125,18 @@ Rules:
   }).filter((i) => i.kcal > 0 || i.protein > 0)
 }
 
+export function parseCoachReply(text) {
+  const parsed = extractJson(text)
+  const allowed = new Set(['training','short-workout','food-log','review','shared-space'])
+  if (!parsed || typeof parsed.reply !== 'string' || !parsed.reply.trim()) return { reply: text.trim().slice(0,6000), actions: [] }
+  const actions = Array.isArray(parsed.actions) ? [...new Set(parsed.actions.filter(x => allowed.has(x)))].slice(0,3) : []
+  return {reply: parsed.reply.trim().slice(0,6000),actions}
+}
 export async function coachReply(context, messages) {
   const system = `You are Oaki Fit's AI coach: warm, direct and practical. You help the user reach their fitness goal through training, nutrition, sleep and consistency.
 ${SAFETY}
 Use the user's data below to personalise every answer: reference their actual targets, plan and recent numbers when relevant. Give specific, actionable steps. Keep answers under 220 words unless the user asks for more detail. Use short paragraphs or bullet points. Always reply in the same language the user writes in.
+Return a JSON object with reply (your normal answer as text) and actions (zero to three IDs from training, short-workout, food-log, review, shared-space). Actions only open existing screens for the user to review; never invent IDs, URLs, or automatic changes. Only suggest an action if relevant.
 User data (JSON): ${contextBlock(context)}`
-  return (await chat([{ role: 'system', content: system }, ...messages], { maxTokens: 900, temperature: 0.5 })).trim().slice(0, 6000)
+  return parseCoachReply(await chat([{ role: 'system', content: system }, ...messages], { maxTokens: 1200, temperature: 0.5 }))
 }

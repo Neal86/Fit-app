@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, type FamilyBoard, type FamilyItem } from '../lib/api'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
-import { today } from '../lib/dates'
+import { today, addDays } from '../lib/dates'
 
 export default function Family() {
   const { session } = useStore()
@@ -43,6 +43,7 @@ export default function Family() {
         <form className="panel family-form" onSubmit={e => { e.preventDefault(); void change({ action: 'add', kind, text, date }) }}>
           <label>{zh ? '类型' : 'Type'}<select aria-label={zh ? '类型' : 'Type'} value={kind} onChange={e => setKind(e.target.value as FamilyItem['kind'])}>{Object.entries(labels).map(([key,value]) => <option key={key} value={key}>{value}</option>)}</select></label>
           <label>{zh ? '内容（可写时间和地点）' : 'Details (include time and place)'}<input value={text} maxLength={160} required onChange={e => setText(e.target.value)} /></label>
+          {kind==='challenge'&&<div className="challenge-presets">{[7,14,30].map(n=><button key={n} type="button" className="chip" aria-pressed={date===addDays(today(),n-1)} onClick={()=>setDate(addDays(today(),n-1))}>{n} {zh?'天':'days'}</button>)}</div>}
           {kind !== 'shopping' && <label>{kind === 'challenge' ? (zh ? '挑战结束日期' : 'Challenge end date') : (zh ? '训练日期' : 'Workout date')}<input type="date" required min={today()} value={date} onChange={e => setDate(e.target.value)} /></label>}
           <button className="primary-button" disabled={busy || !text.trim()}>{zh ? '发布给家人' : 'Share with family'}</button>
         </form>

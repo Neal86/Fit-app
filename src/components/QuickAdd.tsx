@@ -26,9 +26,10 @@ export function QuickAdd({ onClose }: { onClose: () => void }) {
   // The most recent meal logged (same date and meal slot as the newest entry).
   const latest = [...state.foodLog].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
   const lastMeal = latest ? state.foodLog.filter((f) => f.date === latest.date && f.meal === latest.meal) : []
-  const logItems = (items: Pick<FoodEntry, 'name' | 'grams' | 'kcal' | 'protein' | 'carbs' | 'fat'>[], label: string) => {
+  const common = [...state.foodLog].reverse().filter(f=>f.meal===slot).reduce<FoodEntry[]>((a,f)=>{if(!a.some(x=>x.name===f.name))a.push(f);return a},[]).slice(0,3)
+  const logItems = (items: Pick<FoodEntry, 'name' | 'grams' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'source'>[], label: string) => {
     const now = new Date().toISOString()
-    update((s) => ({ ...s, foodLog: [...s.foodLog, ...items.map((i) => ({ name: i.name, grams: i.grams, kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, source: 'library' as const, id: uid(), date: today(), meal: slot, createdAt: now }))] }), t('{name} added', { name: label }))
+    update((s) => ({ ...s, foodLog: [...s.foodLog, ...items.map((i) => ({ name: i.name, grams: i.grams, kcal: i.kcal, protein: i.protein, carbs: i.carbs, fat: i.fat, source: i.source ?? 'library', id: uid(), date: today(), meal: slot, createdAt: now }))] }), t('{name} added', { name: label }))
     track('food_logged')
     onClose()
   }
@@ -63,6 +64,7 @@ export function QuickAdd({ onClose }: { onClose: () => void }) {
         {state.savedMeals.slice(0, 3).map((m) => <button key={m.id} className="quick-tile" onClick={() => logItems(m.items, m.name)}><UtensilsCrossed /><strong>{m.name}</strong><small>{Math.round(m.items.reduce((s, i) => s + i.kcal, 0))} kcal</small></button>)}
         {next && <button className="quick-tile" onClick={() => { onClose(); navigate(`/train/${next.id}`) }}><Dumbbell /><strong>{t('Start workout')}</strong><small>{tc(next.title)}</small></button>}
       </div>
+      {common.length>0&&<div className="quick-common"><h3>{t('Recent')} · {t(slot==='snack'?'Snack':slot[0].toUpperCase()+slot.slice(1))}</h3>{common.map(f=><button className="secondary-button small" key={f.id} onClick={()=>logItems([f],f.name)}>{f.name} · {f.kcal} kcal</button>)}</div>}
       <form className="quick-weight" onSubmit={saveWeight}>
         <Scale size={18} />
         <label htmlFor="qa-weight">{t('Weight')}</label>

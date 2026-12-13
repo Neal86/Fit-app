@@ -105,7 +105,6 @@ export default function Dashboard() {
       </header>
 
       {achievedGoals > 0 && <Link className="notice-banner" to="/progress">🎯 {t('Your goal achievement card is ready')}</Link>}
-      <DailyActions />
       <div className="week-strip" aria-label={t('This week')}>
         {week.map((d) => (
           <div key={d.date} className={`week-day${d.isToday ? ' today' : ''}${d.future ? ' future' : ''}`}>
@@ -122,21 +121,21 @@ export default function Dashboard() {
         <Link to={`/train/${active.id}`} className="resume-banner"><Play size={18} fill="currentColor" /><span><strong>{t('Workout in progress')}</strong><small>{t('{title} — tap to resume', { title: tc(active.title) })}</small></span></Link>
       )}
 
-      {showChecklist && (
-        <div className="panel checklist">
-          <div className="checklist-head">
-            <h2>{t('Get started')}</h2>
-            <span>{checklist.filter((c) => c.done).length}/{checklist.length}</span>
-            <button className="icon-button" aria-label={t('Hide')} onClick={() => update((s) => ({ ...s, preferences: { ...s.preferences, checklistDismissed: true } }))}><X size={16} /></button>
+      <div className="workout-today">
+        {next ? <>
+          <div className="workout-today-info">
+            <span className="pill">{doneToday.length ? t('Done today · up next') : isToday ? t("Today's workout") : t('Up next · {day}', { day: t(next.day) })}</span>
+            <h2>{tc(next.title)}</h2>
+            <div className="hero-meta"><span><Timer /> {t('{n} min', { n: next.duration })}</span><span><Flame /> ~{estimateCalories(next.kind ?? 'strength', next.duration, p.weightKg)} kcal</span><span>{t('{n} exercises', { n: next.exercises.length })}</span></div>
+            {isToday && !doneToday.length && ready && ready.level !== 'green' && <p className="light-hint"><Feather size={14} />{t(ready.level === 'red' ? 'Recovery is low: the lighter version is suggested.' : 'Recovery is so-so: keep 1–2 reps in reserve.')}</p>}
           </div>
-          <ul>{checklist.map((c) => (
-            <li key={c.label} className={c.done ? 'done' : ''}>
-              {c.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}
-              {c.done ? <span>{t(c.label)}</span> : c.to ? <Link to={c.to}>{t(c.label)}</Link> : <button className="link-button inline" onClick={c.action}>{t(c.label)}</button>}
-            </li>
-          ))}</ul>
+          <Link className="primary-button" to={`/train/${next.id}`}><Play size={17} fill="currentColor" />{t('Start')}</Link>
+        </> : <><h2>{t('No plan yet')}</h2><Link className="primary-button" to="/train">{t('Build a plan')}</Link></>}
+        <div className="week-progress" aria-label={t('{done}/{target} sessions', { done: report.sessions, target: p.weeklyTarget })}>
+          {Array.from({ length: p.weeklyTarget }, (_, i) => <i key={i} className={i < report.sessions ? 'on' : ''} />)}
+          <small>{t('{done}/{target} this week', { done: report.sessions, target: p.weeklyTarget })}</small>
         </div>
-      )}
+      </div>
 
       <div className="panel calorie-card">
         <div className="calorie-main">
@@ -166,23 +165,24 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="workout-today">
-        {next ? <>
-          <div className="workout-today-info">
-            <span className="pill">{doneToday.length ? t('Done today · up next') : isToday ? t("Today's workout") : t('Up next · {day}', { day: t(next.day) })}</span>
-            <h2>{tc(next.title)}</h2>
-            <div className="hero-meta"><span><Timer /> {t('{n} min', { n: next.duration })}</span><span><Flame /> ~{estimateCalories(next.kind ?? 'strength', next.duration, p.weightKg)} kcal</span><span>{t('{n} exercises', { n: next.exercises.length })}</span></div>
-            {isToday && !doneToday.length && ready && ready.level !== 'green' && <p className="light-hint"><Feather size={14} />{t(ready.level === 'red' ? 'Recovery is low: the lighter version is suggested.' : 'Recovery is so-so: keep 1–2 reps in reserve.')}</p>}
-          </div>
-          <Link className="primary-button" to={`/train/${next.id}`}><Play size={17} fill="currentColor" />{t('Start')}</Link>
-        </> : <><h2>{t('No plan yet')}</h2><Link className="primary-button" to="/train">{t('Build a plan')}</Link></>}
-        <div className="week-progress" aria-label={t('{done}/{target} sessions', { done: report.sessions, target: p.weeklyTarget })}>
-          {Array.from({ length: p.weeklyTarget }, (_, i) => <i key={i} className={i < report.sessions ? 'on' : ''} />)}
-          <small>{t('{done}/{target} this week', { done: report.sessions, target: p.weeklyTarget })}</small>
-        </div>
-      </div>
-
       {(state.logs.length > 0 || state.checkins.length > 0 || (state.healthDaily ?? []).length > 0) && <ReadinessCard compact />}
+
+      <details className="daily-adjust panel"><summary>{t('Your three actions today')} · {t('Adjust')}</summary><DailyActions /></details>
+      {showChecklist && (
+        <div className="panel checklist">
+          <div className="checklist-head">
+            <h2>{t('Get started')}</h2>
+            <span>{checklist.filter((c) => c.done).length}/{checklist.length}</span>
+            <button className="icon-button" aria-label={t('Hide')} onClick={() => update((s) => ({ ...s, preferences: { ...s.preferences, checklistDismissed: true } }))}><X size={16} /></button>
+          </div>
+          <ul>{checklist.map((c) => (
+            <li key={c.label} className={c.done ? 'done' : ''}>
+              {c.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}
+              {c.done ? <span>{t(c.label)}</span> : c.to ? <Link to={c.to}>{t(c.label)}</Link> : <button className="link-button inline" onClick={c.action}>{t(c.label)}</button>}
+            </li>
+          ))}</ul>
+        </div>
+      )}
 
       <div className="dash-grid">
         <div className="panel coach-card">

@@ -1,3 +1,4 @@
+import { MotionGuide } from './MotionGuide'
 import { ExternalLink } from 'lucide-react'
 import { Modal } from './ui'
 import { useI18n } from '../i18n'
@@ -13,6 +14,7 @@ export function ExerciseGuide({ exercise, onClose }: { exercise: Exercise; onClo
   return (
     <Modal title={name} onClose={onClose}>
       <p className="muted">{info ? info.muscles[lang] : tc(exercise.category)} · {exercise.sets} × {tc(exercise.reps)} · {t('{n}s rest', { n: exercise.restSeconds })}</p>
+      <MotionGuide id={exercise.id} />
       {guide ? <>
         <ol className="guide-steps">{guide.steps.map((s) => <li key={s}>{s}</li>)}</ol>
         <p className="guide-tip"><strong>{t('Key cue')}</strong>{guide.tip}</p>

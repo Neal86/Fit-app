@@ -137,6 +137,7 @@ export default function Onboarding() {
               <button className="primary-button" type="submit" disabled={!current.valid}>{t('Continue')} <ChevronRight size={18} /></button>
             </div>
           </form>
+          {step===2&&current.valid&&<button type="button" className="link-button" onClick={finish}>{lang==='zh'?'直接开始，稍后修改设置':'Start now and customize later'}</button>}
           {step === 0 && <button className="link-button" onClick={() => setShowAuth(true)}>{t('I already have an account')}</button>}
         </> : <>
           <span className="eyebrow">{t('Your starting plan')}</span>

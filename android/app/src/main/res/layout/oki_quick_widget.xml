@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp" android:background="@drawable/oki_widget_background">
+ <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="OkiFit" android:textColor="#FFFFFF" android:textSize="18sp" android:textStyle="bold"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+  <Button android:id="@+id/widget_today" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="@string/widget_today" android:textSize="11sp" android:textColor="#102119" android:backgroundTint="#69DC9C"/>
+  <Button android:id="@+id/widget_train" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="@string/widget_train" android:textSize="11sp" android:textColor="#102119" android:backgroundTint="#69DC9C"/>
+  <Button android:id="@+id/widget_food" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp" android:text="@string/widget_food" android:textSize="11sp" android:textColor="#102119" android:backgroundTint="#69DC9C"/>
+ </LinearLayout>
+</LinearLayout>

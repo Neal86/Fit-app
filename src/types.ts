@@ -108,7 +108,8 @@ export type HealthDay = { date: string; sleepMin?: number; restingHr?: number; h
 
 export type WaterEntry = { id: string; date: string; ml: number }
 
-export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string }
+export type CoachAction = 'training' | 'short-workout' | 'food-log' | 'review' | 'shared-space'
+export type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; actions?: CoachAction[] }
 
 export type Profile = {
   name: string
@@ -144,6 +145,7 @@ export type Preferences = {
   language: Language
   /** Import weight and steps from Apple Health / Health Connect (native apps). */
   healthSync: boolean
+  watchCompanion?: boolean
   theme: Theme
   /** Dismissed the getting-started checklist on Today. */
   checklistDismissed?: boolean
@@ -158,6 +160,7 @@ export type Theme = 'auto' | 'light' | 'dark'
 export type Language = 'auto' | 'en' | 'zh'
 
 export type BodyFatEntry = { id: string; date: string; percent: number; source: 'manual' | 'device'; device?: string }
+export type Measurement = { id: string; date: string; kind: 'waist' | 'hip' | 'chest' | 'upperArm' | 'thigh'; cm: number }
 export type PersonalGoal = { id: string; kind: 'weight' | 'bmi' | 'bodyFat' | 'workouts'; start: number; target: number; started: string; heightCm?: number }
 
 export type AppState = {
@@ -173,6 +176,7 @@ export type AppState = {
   logs: WorkoutLog[]
   weightHistory: WeightEntry[]
   bodyFatHistory: BodyFatEntry[]
+  measurements: Measurement[]
   goals: PersonalGoal[]
   foodLog: FoodEntry[]
   customFoods: CustomFood[]

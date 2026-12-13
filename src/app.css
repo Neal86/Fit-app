@@ -753,3 +753,65 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 .pwa-status{padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line);color:var(--text);display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:13px}
 .pwa-status span{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 @media(min-width:741px){.pwa-status{margin-left:236px}}
+
+/* 2.0: calm daily priorities, focused training and visual progress. */
+.daily-adjust>summary{cursor:pointer;font-weight:800;min-height:28px}
+.daily-adjust .daily-actions{box-shadow:none;margin:12px 0 0;padding:0;border:0}
+.daily-adjust .daily-actions>h2{display:none}
+.today .workout-today{margin:12px 0 16px}
+.today .calorie-card{margin-bottom:16px}
+.muscle-panel{margin:16px 0}
+.muscle-figures{display:flex;justify-content:center;gap:24px;text-align:center}
+.muscle-figures>div{width:min(42%,148px)}
+.muscle-figures svg{display:block;width:100%;max-height:260px}
+.muscle-figures path{cursor:pointer}
+.muscle-select{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.muscle-select .chip{min-height:40px}
+.muscle-select .active{border-color:var(--green-dark);background:var(--tint-green)}
+.muscle-detail{padding:14px;background:var(--soft);border-radius:12px}
+.muscle-detail h3,.muscle-detail p{margin:0 0 8px}
+.muscle-detail small{color:var(--muted)}
+.session-mode{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;padding:12px}
+.session-mode .segmented{flex:1;min-width:180px}
+.voice-option{display:flex;align-items:center;gap:8px;min-height:44px}
+.exercise-blocks[hidden]{display:none}
+.focus-workout{display:grid;gap:16px;padding:24px}
+.focus-workout h2,.focus-workout p{margin:0}
+.focus-values{display:flex;gap:12px}
+.focus-values label{flex:1;min-width:0;font-size:13px;color:var(--muted)}
+.focus-values input{display:block;width:100%;min-height:64px;font-size:32px;font-weight:800;text-align:center;border-radius:12px;border:1px solid var(--line);background:var(--input);color:var(--text)}
+.focus-complete{min-height:58px;font-size:18px}
+.share-controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:14px}
+.share-controls label{display:flex;gap:8px;align-items:center;min-height:44px}
+.share-controls select{padding:8px;background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:8px}
+.workout-share-preview{display:block;width:min(100%,330px);max-height:55dvh;object-fit:contain;margin:0 auto 12px;border-radius:14px}
+.coach-action-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.coach-action-grid article{padding:14px;background:var(--soft);border-radius:14px}
+.coach-action-grid h3{margin:0 0 8px}
+.coach-action-grid .secondary-button{margin-bottom:4px}
+.food-fast-actions{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
+.food-fast-actions button{flex:1 1 95px;min-height:44px}
+.food-edit{text-align:left;color:var(--text);padding:0;min-height:32px}
+.challenge-presets{display:flex;gap:8px;flex-wrap:wrap}
+@media(max-width:740px){.focus-workout{padding:18px}.today .workout-today{margin-top:10px}.today .daily-adjust{padding:14px}.food-fast-actions button{font-size:13px}}
+
+.motion-guide{padding:12px;background:var(--soft);border-radius:14px;margin:12px 0}
+.motion-guide svg{display:block;width:100%;height:180px}
+.motion-guide small{display:block;color:var(--muted);margin-top:8px}
+.compare-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}
+.compare-grid>div{min-width:0;display:grid;gap:8px;align-content:start}
+.compare-grid input{display:block;max-width:100%;font-size:12px;margin-top:8px}
+.compare-grid img{width:100%;height:210px;object-fit:contain;background:var(--soft);border-radius:12px}
+
+.measurement-history>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+
+.compare-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.compare-grid label{display:block;min-width:0;width:100%;overflow:hidden}.compare-grid input{min-width:0;width:100%}
+
+.chat-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chat-actions:empty{display:none}
+
+.quick-common{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.quick-common h3{width:100%;margin:0;font-size:14px}.quick-common button{white-space:normal;max-width:100%}
+
+:where(.panel,.workout-card,.stat-card){min-width:0}
+@media(max-width:740px){.panel{border-radius:18px}.page-header h1{letter-spacing:-.035em}.primary-button,.secondary-button{min-height:44px}.food-fast-actions button{min-height:44px}.workout-today .primary-button{min-height:48px}}
+
+.batch-food-actions{margin:0 0 12px;padding:10px;border-radius:12px;background:var(--soft)}.batch-food-actions label{display:flex;gap:8px;align-items:center;min-height:34px}.batch-food-actions ul{list-style:none;padding:0;margin:4px 0}.batch-food-actions li{display:flex;gap:8px;justify-content:space-between;align-items:center}.batch-food-actions li span{min-width:0;overflow-wrap:anywhere}
