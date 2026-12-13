@@ -181,6 +181,7 @@ export default function ProfilePage() {
         </aside>
       </div>
 
+      {session&&sessionStorage.getItem('oki-challenge-invite')&&<Link className="primary-button" to="/challenges">{lang==='zh'?'继续加入好友挑战':'Continue to friend challenge'}</Link>}
       <PwaInstallLink />
       <WatchSettings />
       <div className="settings-grid">

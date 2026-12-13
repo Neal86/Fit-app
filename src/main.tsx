@@ -16,6 +16,10 @@ import './app.css'
 
 import { captureReferral } from './lib/social'
 captureReferral()
+try {
+  const invite = new URL(window.location.href).searchParams.get('join')
+  if (window.location.pathname === '/challenges' && invite && /^[a-f0-9]{32}$/.test(invite)) sessionStorage.setItem('oki-challenge-invite', invite)
+} catch { /* storage unavailable */ }
 
 const zh = navigator.language.toLowerCase().startsWith('zh')
 

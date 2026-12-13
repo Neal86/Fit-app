@@ -37,7 +37,8 @@ export default function Onboarding() {
   const finish = () => {
     const profile = { ...form, name: form.name.trim(), onboardingComplete: true }
     // Route first, so the dashboard does not flash before the one-time Pro offer.
-    if (billing?.enabled && !state.preferences.proOfferSeen) navigate('/pro?welcome=1', { replace: true })
+    if (sessionStorage.getItem('oki-challenge-invite')) navigate('/challenges', { replace: true })
+    else if (billing?.enabled && !state.preferences.proOfferSeen) navigate('/pro?welcome=1', { replace: true })
     update((s) => ({
       ...s,
       profile,

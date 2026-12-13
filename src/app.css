@@ -815,3 +815,13 @@ html[lang="zh-CN"] body{font-family:-apple-system,BlinkMacSystemFont,"PingFang S
 @media(max-width:740px){.panel{border-radius:18px}.page-header h1{letter-spacing:-.035em}.primary-button,.secondary-button{min-height:44px}.food-fast-actions button{min-height:44px}.workout-today .primary-button{min-height:48px}}
 
 .batch-food-actions{margin:0 0 12px;padding:10px;border-radius:12px;background:var(--soft)}.batch-food-actions label{display:flex;gap:8px;align-items:center;min-height:34px}.batch-food-actions ul{list-style:none;padding:0;margin:4px 0}.batch-food-actions li{display:flex;gap:8px;justify-content:space-between;align-items:center}.batch-food-actions li span{min-width:0;overflow-wrap:anywhere}
+
+.challenge-page{max-width:900px;margin:auto}
+.challenge-page>button{margin-bottom:14px}
+.challenge-field,.challenge-invite label{display:grid;gap:8px;margin-bottom:16px;font-weight:700;font-size:13px}
+.challenge-field input,.challenge-invite input{width:100%;min-width:0;min-height:44px;border:1px solid var(--line);background:var(--input);color:var(--text);padding:10px;border-radius:10px}
+.challenge-join{border-top:1px solid var(--line);padding-top:16px;margin-top:16px}
+.challenge-card progress{width:100%;height:12px;margin:8px 0 12px;accent-color:var(--green-dark)}
+.challenge-card .leaderboard li{display:flex;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.challenge-card .leaderboard strong{flex:none}
+.challenge-invite{border-top:1px solid var(--line);padding-top:12px;margin-top:12px;display:grid;gap:8px}

@@ -1,3 +1,4 @@
+import { challengeSchema, listChallenges, changeChallenge } from './challenges.mjs'
 import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
 import { studioOverview, metrics } from './studio.mjs'
 import { operationsSchema, recordCampaign, recordMoney, moneyReport, growthReport, usersPage, audit, changeAccess, validServiceToken } from './operations.mjs'
@@ -33,6 +34,7 @@ mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 socialSchema(db)
 familySchema(db)
+challengeSchema(db)
 nativeSchema(db)
 operationsSchema(db)
 startBackups(db, DATA_DIR)
@@ -379,6 +381,8 @@ route('POST', /^\/api\/billing\/portal$/, async (req, res) => {
   json(res, 200, { url: await createPortal(db, user, appUrl(req)) })
 })
 
+route('GET', /^\/api\/challenges$/, (req,res)=>json(res,200,listChallenges(db,requireUser(req).id)))
+route('POST', /^\/api\/challenges$/, async(req,res)=>{const user=requireUser(req);json(res,200,changeChallenge(db,user.id,await readJson(req,4000)))})
 route('GET', /^\/api\/family\/board$/, (req, res) => json(res, 200, familyBoard(db, requireUser(req))))
 route('POST', /^\/api\/family\/board$/, async (req, res) => {
   const user = requireUser(req)
