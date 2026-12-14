@@ -1,3 +1,4 @@
+import { transaction } from './db.mjs'
 import { nativeEntitlement } from './native-billing.mjs'
 // Pro subscriptions via Stripe Checkout + webhooks, using the REST API directly (no SDK).
 import { createHmac, timingSafeEqual } from 'node:crypto'
@@ -182,22 +183,34 @@ function applySubscription(db, userId, sub) {
     sub.cancel_at_period_end ? 1 : 0, sub.trial_end ? 1 : 0, userId)
 }
 
+// Fetch checkout state before taking the lock. Recheck ordering inside the
+// transaction because another delivery may have completed during the fetch.
 export async function handleEvent(db, event) {
   const obj = event.data?.object ?? {}
-  const findUser = (id, customer) => (id && db.prepare('SELECT id FROM users WHERE id = ?').get(id)?.id) || (customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(customer)?.id)
-  if (event.type === 'checkout.session.completed' && obj.mode === 'subscription') {
-    const userId = findUser(obj.client_reference_id ?? obj.metadata?.user_id, obj.customer)
-    if (!userId) return
-    db.prepare('UPDATE users SET stripe_customer_id = ? WHERE id = ?').run(obj.customer, userId)
-    if (obj.subscription) applySubscription(db, userId, await stripe('GET', `/subscriptions/${obj.subscription}`))
-    return 'checkout'
-  }
-  if (event.type?.startsWith('customer.subscription.')) {
-    const userId = findUser(obj.metadata?.user_id, obj.customer)
-    if (!userId) return
-    applySubscription(db, userId, obj)
+  const checkout = event.type === 'checkout.session.completed' && obj.mode === 'subscription'
+  if (!checkout && !event.type?.startsWith('customer.subscription.')) return
+  const id = (checkout && obj.client_reference_id) || obj.metadata?.user_id
+  const userId = (id && db.prepare('SELECT id FROM users WHERE id = ?').get(id)?.id) ||
+    (obj.customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(obj.customer)?.id)
+  if (!userId || !event.id || (checkout && !obj.subscription)) return
+  if (db.prepare('SELECT 1 FROM stripe_subscription_events WHERE event_id=?').get(event.id)) return
+  const sub = checkout ? await stripe('GET', `/subscriptions/${obj.subscription}`) : obj
+  if (!sub.id || !sub.status) return
+  const created = Number(event.created ?? 0)
+  const terminal = sub.status === 'canceled' || sub.status === 'incomplete_expired'
+  return transaction(db, () => {
+    const user = db.prepare('SELECT sub_id,sub_status FROM users WHERE id=?').get(userId)
+    if (!user) return
+    if (user.sub_id === sub.id && ['canceled', 'incomplete_expired'].includes(user.sub_status)) return
+    if (user.sub_id && user.sub_id !== sub.id && !checkout && event.type !== 'customer.subscription.created') return
+    if (db.prepare('SELECT 1 FROM stripe_subscription_events WHERE user_id=? AND (created>? OR (subscription_id=? AND terminal=1)) LIMIT 1').get(userId, created, sub.id)) return
+    const inserted = db.prepare('INSERT OR IGNORE INTO stripe_subscription_events VALUES (?,?,?,?,?)')
+      .run(event.id, userId, sub.id, created, Number(terminal))
+    if (!inserted.changes) return
+    applySubscription(db, userId, sub)
+    if (checkout) return 'checkout'
     return event.type === 'customer.subscription.created' ? 'subscribed' : event.type === 'customer.subscription.deleted' ? 'churned' : undefined
-  }
+  })
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/

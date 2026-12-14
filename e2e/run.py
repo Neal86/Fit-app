@@ -325,6 +325,7 @@ with sync_playwright() as pw:
             p.wait_for_timeout(250)
             check_layout(p, path)
         p.goto(BASE + '/review')
+        p.locator('.date-label').click()  # Monday opens the previous week
         expect(p.locator('.review-stats')).to_contain_text('1/')
         p.goto(BASE + '/coach')
         expect(p.locator('.coach-page')).to_contain_text('needs an account')

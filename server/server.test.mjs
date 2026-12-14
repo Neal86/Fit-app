@@ -179,7 +179,7 @@ test('free AI quota, Pro via webhook, comp accounts', async () => {
 
   // Webhook: bad signature rejected, valid subscription event grants Pro.
   const end = Math.floor(Date.now() / 1000) + 7 * 86400
-  const sub = { id: 'evt_1', type: 'customer.subscription.created', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'trialing', trial_end: end, metadata: { user_id: me0.body.id }, cancel_at_period_end: false, items: { data: [{ current_period_end: end, price: { recurring: { interval: 'year' } } }] } } } }
+  const sub = { id: 'evt_1', created: 100, type: 'customer.subscription.created', data: { object: { id: 'sub_1', customer: 'cus_1', status: 'trialing', trial_end: end, metadata: { user_id: me0.body.id }, cancel_at_period_end: false, items: { data: [{ current_period_end: end, price: { recurring: { interval: 'year' } } }] } } } }
   assert.equal((await webhook({ raw: JSON.stringify(sub), sig: 't=1,v1=00' })).status, 400)
   assert.equal((await webhook(signed(sub, 'wrong'))).status, 400)
   assert.equal((await webhook(signed(sub))).status, 200)
@@ -188,12 +188,18 @@ test('free AI quota, Pro via webhook, comp accounts', async () => {
   assert.equal((await call('/api/ai/food', { method: 'POST', token, body: { text: 'rice' } })).status, 200, 'Pro has no weekly cap')
 
   const cancel = structuredClone(sub)
+  cancel.id = 'evt_cancel'
+  cancel.created = 102
   cancel.type = 'customer.subscription.deleted'
   cancel.data.object.status = 'canceled'
   delete cancel.data.object.metadata
   assert.equal((await webhook(signed(cancel))).status, 200, 'found by customer id')
   assert.equal((await call('/api/me', { token })).body.plan.pro, false)
 
+  for (const evt of [sub, { ...sub, id: 'evt_late', created: 101 }, { ...sub, id: 'evt_tie', created: 102 }]) {
+    assert.equal((await webhook(signed(evt))).status, 200)
+    assert.equal((await call('/api/me', { token })).body.plan.pro, false, 'no resurrection after cancellation')
+  }
   const comp = await call('/api/auth/register', { method: 'POST', body: { email: 'comp@example.com', password: 'password123' } })
   const plan = (await call('/api/me', { token: comp.body.token })).body.plan
   assert.deepEqual([plan.status, plan.aiLimit, plan.aiDailyLimit], ['comp', undefined, 4])
