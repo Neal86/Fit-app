@@ -1,3 +1,4 @@
+import { confirmAiRequest } from '../lib/aiConsent'
 import { MuscleMap } from '../components/MuscleMap'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -115,6 +116,7 @@ function AiPlanDialog({ signedIn, enabled, onClose, onApply, context, token, wei
 
   const run = async () => {
     if (!token) return
+    if (!confirmAiRequest(lang, 'plan')) return
     setBusy(true); setError(''); setResult(undefined)
     try {
       const res = await api.aiPlan(token, context(), request.trim(), lang)

@@ -1,3 +1,4 @@
+import { confirmAiRequest } from '../lib/aiConsent'
 import { CoachActions } from '../components/CoachActions'
 import { useEffect, useRef, useState } from 'react'
 import { renderText } from '../components/RichText'
@@ -39,6 +40,7 @@ export default function Coach() {
   const send = async (text: string) => {
     const content = text.trim()
     if (!content || !session || busy) return
+    if (!confirmAiRequest(lang, 'coach')) return
     const userMsg: ChatMessage = { id: uid(), role: 'user', content, createdAt: new Date().toISOString() }
     const history = [...state.coachChat, userMsg]
     update((s) => ({ ...s, coachChat: [...s.coachChat, userMsg].slice(-80) }))
