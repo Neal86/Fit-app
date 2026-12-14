@@ -13,6 +13,7 @@ services:
       - APP_ORIGIN=${APP_ORIGIN:-https://admin.okimonkey.com}
       - ADMIN_EMAIL=${ADMIN_EMAIL:-mrwanghp668@gmail.com}
       - BOOTSTRAP_TOKEN=${BOOTSTRAP_TOKEN:-}
+      - STUDIO_READERS_SHA256_JSON=${STUDIO_READERS_SHA256_JSON:-}
       - CONNECTORS_JSON=${CONNECTORS_JSON:-}
       - CONNECTORS_EXTRA_JSON=${CONNECTORS_EXTRA_JSON:-}
     expose:

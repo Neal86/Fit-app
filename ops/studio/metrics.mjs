@@ -4,7 +4,9 @@ export function normalizeMetrics(value){
  const users=count(value.users),active30d=count(value.active30d),pro=count(value.pro);
  if(users===null)throw Error('Missing user count');
  const money=Array.isArray(value.money?.currencies)?value.money.currencies.filter(c=>/^[a-z]{3}$/i.test(c.currency)&&count(c.gross)!==null).map(c=>({currency:c.currency.toUpperCase(),gross:c.gross,refunds:count(c.refunds),invoices:count(c.invoices)})):[];
- return {users,active30d,pro,money,moneyNote:String(value.money?.note||'').slice(0,600),notes:Array.isArray(value.notes)?value.notes.slice(0,10).map(x=>String(x).slice(0,300)):[],collectedSince:count(value.money?.since)};
+ const a=value.ads;
+ const ads=a&&['AdMob','AdSense','direct'].includes(a.source)&&a.windowDays===30&&count(a.impressions)!==null&&count(a.clicks)!==null&&count(a.since)!==null&&a.since<=Date.now()-29*86400000&&a.since>=Date.now()-31*86400000?{source:a.source,impressions:a.impressions,clicks:a.clicks,since:a.since}:null;
+ return {users,active30d,pro,ads,money,moneyNote:String(value.money?.note||'').slice(0,600),notes:Array.isArray(value.notes)?value.notes.slice(0,10).map(x=>String(x).slice(0,300)):[],collectedSince:count(value.money?.since)};
 }
 export async function readJsonBounded(response,max=262144){
  if(!response.ok)throw Error(`HTTP ${response.status}`);
