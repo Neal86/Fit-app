@@ -126,6 +126,10 @@ export default function Onboarding() {
           <button type="button" className="lang-switch" onClick={switchLang}><Languages size={16} />{lang === 'zh' ? 'English' : '中文'}</button>
         </div>
         <PwaInstallLink compact />
+        {step === 0 && <p className="form-note">
+          {lang === 'zh' ? '访客记录保存在本机。' : 'Guest logs stay on this device.'}
+          {' '}<a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a>
+        </p>}
         <div className="steps" aria-label={t('Step {n} of {total}', { n: Math.min(step + 1, steps.length + 1), total: steps.length + 1 })}>{[...steps, null].map((_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
         {!preview ? <>
           <span className="eyebrow">{t('Step {n} of {total}', { n: step + 1, total: steps.length + 1 })}</span>

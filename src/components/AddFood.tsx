@@ -1,3 +1,4 @@
+import { confirmAiRequest } from '../lib/aiConsent'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Mic, MicOff, PackagePlus, RefreshCw, ScanBarcode, Search, Sparkles, Users, UtensilsCrossed, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
@@ -187,6 +188,7 @@ function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void 
   const [items, setItems] = useState<AiFoodItem[]>()
   const voice = useDictation(lang, setText)
   const run = async () => {
+    if (!confirmAiRequest(lang, 'food')) return
     setBusy(true); setError(''); setItems(undefined)
     try { const res = await api.aiFood(token, { text: text.trim(), lang }); if (!res.items.length) throw new Error('Nothing recognised. Try describing portions, e.g. "1 cup rice".'); setItems(res.items) }
     catch (err) { if (isQuotaError(err)) showUpgrade(t((err as Error).message)); else setError(t((err as Error).message)) } finally { setBusy(false); void refreshAccount() }
@@ -228,6 +230,7 @@ function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => vo
   const [items, setItems] = useState<AiFoodItem[]>()
   const pick = async (file?: File) => {
     if (!file) return
+    if (!confirmAiRequest(lang, 'photo')) return
     setError(''); setItems(undefined)
     try {
       const image = await toJpegDataUrl(file)

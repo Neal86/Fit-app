@@ -24,7 +24,7 @@ Account data: your email address, whether it is verified, and a salted, hashed p
 - **Payments:** if you subscribe to Pro, Stripe processes your payment. We receive your subscription status and a customer reference, never your card number.
 - **Barcode lookup:** the barcode number (only) is sent to Open Food Facts.
 - **Apple Health / Health Connect (optional):** if you turn it on, okifit reads your weight and daily step count from the last 30 days, and sleep, resting heart rate and heart-rate variability from the last 21 days, on your device. Imported weights are stored like weights you enter yourself; steps, sleep and heart data stay on the device and are only used to work out your daily readiness. okifit never writes to your health app and never uses health data for advertising.
-- **Diagnostics:** the app sends anonymous usage counts (for example "a workout was completed") and crash reports (error message, code location, app version, page path without parameters). These contain no account, profile, food or health data.
+- **Diagnostics:** disabled by default. Enable or withdraw in Profile on each device. Optional reports contain event counts and error categories with app version, without free text or stack traces. Essential server operational counters remain separate.
 - **Backups:** the server keeps daily database snapshots for 14 days to recover from failures. Deleted accounts disappear from snapshots as they age out.
 
 We do not sell or rent personal data, show ads, or share data with advertisers.

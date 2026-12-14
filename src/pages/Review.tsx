@@ -1,3 +1,4 @@
+import { confirmAiRequest } from '../lib/aiConsent'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bot, ChevronLeft, ChevronRight, Dumbbell, Lock, RefreshCw, Sparkles, Trophy, Zap } from 'lucide-react'
@@ -18,7 +19,7 @@ import type { ChatMessage } from '../types'
 /** Weekly review: training, food and weight in one place, plus what changes next week. */
 export default function Review() {
   const { state, update, session, ai, isPro, showUpgrade, refreshAccount, notify } = useStore()
-  const { t, tm, locale } = useI18n()
+  const { t, tm, locale, lang } = useI18n()
   const thisWeek = localDate(startOfWeek(new Date()))
   // Early in the week, the review people want is last week's.
   const [week, setWeek] = useState(() => (new Date().getDay() === 1 ? addDays(thisWeek, -7) : thisWeek))
@@ -50,6 +51,7 @@ export default function Review() {
 
   const askCoach = async () => {
     if (!session) return
+    if (!confirmAiRequest(lang, 'review')) return
     setBusy(true); setError('')
     const prompt = t('Write my weekly review for the week of {date}: what went well, what to fix, and the one thing to focus on next week.', { date: shortDate(week) })
     try {

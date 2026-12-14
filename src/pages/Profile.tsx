@@ -15,7 +15,7 @@ import { today } from '../lib/dates'
 import { toCsv } from '../lib/csv'
 import { api } from '../lib/api'
 import { connectHealth, healthAvailable } from '../lib/health'
-import { track, VERSION } from '../lib/telemetry'
+import { diagnosticsEnabled, setDiagnostics, track, VERSION } from '../lib/telemetry'
 import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import { isNativeApp, scheduleReminders } from '../native'
 import type { ActivityLevel, Equipment, Goal, Language, Level, Profile, Theme } from '../types'
@@ -25,6 +25,7 @@ const TRAINING_KEYS: (keyof Profile)[] = ['goal', 'level', 'weeklyTarget', 'equi
 export default function ProfilePage() {
   const { state, update, replace, session, syncStatus, syncError, syncNow, signOut, deleteAccount, notify, account, isPro, billing, refreshAccount } = useStore()
   const { t, tc, lang, locale } = useI18n()
+  const [diagnostics, setEnabled] = useState(diagnosticsEnabled)
   const [form, setForm] = useState(state.profile)
   const [deleting, setDeleting] = useState(false)
   const [password, setPassword] = useState('')
@@ -266,7 +267,20 @@ export default function ProfilePage() {
             <button className="link-button" onClick={() => exportCsv('workouts')}>{t('Workouts')}</button>
             <button className="link-button" onClick={() => exportCsv('weight')}>{t('Weight')}</button>
           </div>
-          <p className="form-note privacy-promise"><EyeOff size={14} /> {t('No ads, no data selling, no trackers. Your logs are used only to coach you. Export or delete everything at any time.')}</p>
+          <Toggle
+            label={lang === 'zh' ? '可选诊断' : 'Optional diagnostics'}
+            hint={lang === 'zh' ? '仅此设备。向 OkiFit 发送功能使用计数和错误类型，可随时关闭。' : 'Share feature counts and error types with OkiFit on this device. Turn off anytime.'}
+            checked={diagnostics}
+            onChange={(enabled) => {
+              try {
+                setDiagnostics(enabled)
+                setEnabled(enabled)
+              } catch {
+                notify(lang === 'zh' ? '无法保存诊断设置' : 'Unable to save diagnostic settings')
+              }
+            }}
+          />
+          <p className="form-note privacy-promise"><EyeOff size={14} /> {lang === 'zh' ? '无广告。你可以随时导出数据或删除账号。' : 'No ads. Export your data or delete your account at any time.'}</p>
           <p className="legal-links"><a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a> · okifit v{VERSION}</p>
           {!session && <p className="form-note"><CloudUpload size={14} /> {t('Without an account, data lives only in this browser or app. Export backups regularly.')}</p>}
         </div>

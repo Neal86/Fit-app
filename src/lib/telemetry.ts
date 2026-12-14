@@ -12,7 +12,24 @@ let timer: number | undefined
 let started = false
 const reported = new Set<string>()
 
+const consentKey = 'okifit-diagnostics-v1'
+
+export function diagnosticsEnabled() {
+  try { return localStorage.getItem(consentKey) === 'yes' } catch { return false }
+}
+
+export function setDiagnostics(enabled: boolean) {
+  if (enabled) localStorage.setItem(consentKey, 'yes')
+  else {
+    localStorage.removeItem(consentKey)
+    queue = []
+    window.clearTimeout(timer)
+    timer = undefined
+  }
+}
+
 function send(body: unknown) {
+  if (!diagnosticsEnabled()) return
   const url = `${API_BASE}/api/telemetry`
   const payload = JSON.stringify(body)
   try {
@@ -30,17 +47,21 @@ function flush() {
 }
 
 export function track(name: EventName) {
+  if (!diagnosticsEnabled()) return
   queue.push(name)
   if (queue.length >= 20) flush()
   else if (!timer) timer = window.setTimeout(flush, 15000)
 }
 
 export function reportError(error: unknown, context?: string) {
-  const err = error instanceof Error ? error : new Error(String(error))
-  const signature = `${err.message}|${(err.stack ?? '').split('\n')[1] ?? ''}`
-  if (reported.has(signature) || reported.size > 20) return
+  if (!diagnosticsEnabled()) return
+  // Free-form messages, stack traces and route identifiers can contain user data.
+  const type = error instanceof TypeError ? 'TypeError' : error instanceof RangeError ? 'RangeError' : 'Error'
+  const source = context === 'promise' || context === 'window' ? context : 'app'
+  const signature = source + ': ' + type
+  if (reported.has(signature)) return
   reported.add(signature)
-  send({ error: { message: `${context ? `[${context}] ` : ''}${err.message}`.slice(0, 500), stack: err.stack?.slice(0, 4000), url: location.origin + location.pathname, version: VERSION } })
+  send({ error: { message: signature, version: VERSION } })
 }
 
 export function initTelemetry() {

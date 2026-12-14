@@ -170,6 +170,15 @@ def tab(p, label):
     p.click(f'.add-food-head button[role=radio]:has-text("{label}")')
 
 
+def confirm_admin(a):
+    from urllib.parse import urlparse, parse_qs
+    assert BASE == 'http://127.0.0.1:3300'
+    a.request.post(BASE + '/api/auth/forgot', data={'email':'admin@e2e.test'})
+    link = next(url for url in mail_for('admin@e2e.test', '')['links'] if 'reset-password?token=' in url)
+    token = parse_qs(urlparse(link).query)['token'][0]
+    assert a.request.post(BASE + '/api/auth/reset', data={'token':token, 'password':'password123'}).ok
+
+
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get('E2E_CHROMIUM'), args=['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
     ENV = Env(browser)
@@ -178,6 +187,11 @@ with sync_playwright() as pw:
     K = f'kid{RUN}@e2e.test'    # family member
     p = ENV.new('guest')
 
+    if ONLY == ['release']:
+        from release import capture
+        capture(ENV, BASE, OUT, onboard, register, verify, login, confirm_admin)
+        browser.close()
+        sys.exit(0)
     # ------------------------------------------------------------------ guest
     @step('guest: onboarding builds a plan and targets')
     def _():
@@ -311,6 +325,7 @@ with sync_playwright() as pw:
             p.wait_for_timeout(250)
             check_layout(p, path)
         p.goto(BASE + '/review')
+        p.locator('.date-label').click()  # Monday opens the previous week
         expect(p.locator('.review-stats')).to_contain_text('1/')
         p.goto(BASE + '/coach')
         expect(p.locator('.coach-page')).to_contain_text('needs an account')
@@ -485,6 +500,7 @@ with sync_playwright() as pw:
         add_food_dialog(p, 2)
         tab(p, 'Describe')
         p.fill('.ai-input', 'beef noodle soup with rice')
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.click('.modal .modal-actions button:has-text("Estimate")')
         p.wait_for_selector('.estimate-row')
         assert p.locator('.estimate-row').count() == 3
@@ -503,6 +519,7 @@ with sync_playwright() as pw:
         tab(p, 'Photo')
         png = f'{OUT}/meal.png'
         p.screenshot(path=png)
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.set_input_files('.modal input[type=file]', png)
         p.wait_for_selector('.estimate-row', timeout=15000)
         assert p.locator('.estimate-row input.name').first.input_value() == 'Kung pao chicken', 'photo not sent as an image'
@@ -517,12 +534,14 @@ with sync_playwright() as pw:
         p.goto(BASE + '/coach')
         p.wait_for_selector('.chat-input')
         p.fill('.chat-input textarea, .chat-input input', 'How am I doing this week?')
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.click('.chat-input button[type=submit], .chat-input .primary-button')
         p.wait_for_selector('.bubble.assistant:not(.typing)')
         expect(p.locator('.bubble.assistant').last).to_contain_text('Solid week')
         assert p.locator('.bubble.assistant strong').count() >= 1, 'markdown bold not rendered'
         check_layout(p, 'coach chat')
         p.goto(BASE + '/review')
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.click("text=Get the coach's review")
         p.wait_for_selector('.review-take')
         # 4 used so far (food, photo, coach, review). A failing call must not use the 5th.
@@ -531,11 +550,13 @@ with sync_playwright() as pw:
         p.goto(BASE + '/train')
         p.click('text=AI plan')
         p.wait_for_selector('.modal')
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.locator('.modal .modal-actions .primary-button').first.click()
         p.wait_for_selector('.modal [role=alert], .modal .form-note.warn')
         p.expect_5xx = False
         me = p.evaluate("fetch('/api/me',{headers:{Authorization:'Bearer '+JSON.parse(localStorage.getItem('fitflow-auth')).token}}).then(r=>r.json())")
         assert me['plan']['aiUsed'] == 4, f"failed AI call was charged: used={me['plan']['aiUsed']}"
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.locator('.modal .modal-actions .primary-button').first.click()
         p.wait_for_selector('text=Proposed week')
         p.locator('.modal .modal-actions .primary-button').last.click()
@@ -549,6 +570,7 @@ with sync_playwright() as pw:
         add_food_dialog(p, 3)
         tab(p, 'Describe')
         p.fill('.ai-input', 'an apple')
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.click('.modal .modal-actions button:has-text("Estimate")')
         p.wait_for_selector('text=Unlock okifit Pro')
         check_layout(p, 'upgrade sheet')
@@ -580,6 +602,7 @@ with sync_playwright() as pw:
         add_food_dialog(p, 3)
         tab(p, 'Describe')
         p.fill('.ai-input', 'an apple')
+        p.once('dialog', lambda d: d.accept() if 'third-party AI' in d.message else d.dismiss())
         p.click('.modal .modal-actions button:has-text("Estimate")')
         p.wait_for_selector('.estimate-row')
         close_modal(p)
@@ -683,7 +706,7 @@ with sync_playwright() as pw:
         onboard(a, 'Admin', goal='Feel good and build a habit', target='')
         # the admin address is fixed, so the account may exist from an earlier run
         a.evaluate("fetch('/api/auth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@e2e.test',password:'password123'})})")
-        a.wait_for_timeout(400)
+        confirm_admin(a)
         login(a, 'admin@e2e.test')
         a.goto(BASE + '/admin')
         a.wait_for_selector('.stat-card')
