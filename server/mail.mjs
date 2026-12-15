@@ -1,8 +1,9 @@
 // Transactional email over SMTP. Never log authentication links or tokens.
+import { createHash } from 'node:crypto'
 import nodemailer from 'nodemailer'
 
 let transport
-export const mailConfigured = () => !!process.env.SMTP_URL
+export const mailConfigured = () => !!(process.env.SMTP_URL || process.env.MAIL_CENTER_URL || process.env.MAIL_CENTER_TOKEN)
 
 function getTransport() {
   if (!transport) transport = nodemailer.createTransport(process.env.SMTP_URL)
@@ -41,6 +42,22 @@ export async function sendMail(kind, to, link, lang = 'en') {
   if (!mailConfigured()) {
     console.warn(`[mail disabled] ${kind} delivery skipped`)
     return false
+  }
+  const { MAIL_CENTER_URL: endpoint, MAIL_CENTER_TOKEN: token } = process.env
+  if (endpoint || token) {
+    // Never silently fall back to SMTP or transmit the token on a redirect.
+    if (!endpoint?.startsWith('https://') || !(token?.length >= 32)) throw new Error('Mail center configuration incomplete')
+    const key = createHash('sha256').update(JSON.stringify([kind, to, link])).digest('hex')
+    const response = await fetch(endpoint, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ app: 'fit', op: 'send', template: kind, key, to, vars: { link, lang } }),
+    })
+    const result = response.ok ? await response.json() : null
+    if (result?.id !== key || !['pending', 'sending', 'accepted'].includes(result.state)) {
+      throw new Error('Mail center rejected request')
+    }
+    return true
   }
   await getTransport().sendMail({
     from: process.env.MAIL_FROM || 'okifit <no-reply@oakifit.com>',

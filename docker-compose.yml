@@ -19,6 +19,8 @@ services:
       # Email (password reset, verification). Example: smtps://user:pass@smtp.example.com:465
       - SMTP_URL=${SMTP_URL:-}
       - MAIL_FROM=${MAIL_FROM:-}
+      - MAIL_CENTER_URL=${MAIL_CENTER_URL:-}
+      - MAIL_CENTER_TOKEN=${MAIL_CENTER_TOKEN:-}
       # Public URL used in email links (defaults to the request host)
       - APP_URL=${APP_URL:-}
       # Comma-separated emails that can open /admin
