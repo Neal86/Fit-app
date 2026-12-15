@@ -6,6 +6,7 @@ import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {catalog} from './catalog.mjs';
+import {decisions} from './decisions.mjs';
 import {collect,parseConnectors} from './metrics.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex'),derive=promisify(scrypt);
 const equal=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y)};
@@ -18,6 +19,7 @@ CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,action TEXT NOT NULL,ts 
 CREATE TABLE IF NOT EXISTS snapshots(app TEXT PRIMARY KEY,payload TEXT NOT NULL,ts INTEGER NOT NULL);`);
 let connectors={};try{connectors=parseConnectors(process.env.CONNECTORS_JSON,process.env.CONNECTORS_EXTRA_JSON)}catch{console.error('Invalid connector configuration')}
 const log=action=>db.prepare('INSERT INTO audit(action,ts) VALUES(?,?)').run(action,Date.now());
+const decisionCenter=decisions(db,log);
 const fail=(status,message)=>{throw Object.assign(Error(message),{status})};
 const json=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))};
 const cookie=(res,token,age=28800)=>res.setHeader('Set-Cookie',`studio_session=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${age}${secure?'; Secure':''}`);
@@ -36,6 +38,7 @@ const server=http.createServer(async(req,res)=>{
  if(secure)res.setHeader('Strict-Transport-Security','max-age=31536000');
  try{const url=new URL(req.url,'http://local'),p=url.pathname;
  if(p==='/healthz'&&req.method==='GET'){db.prepare('SELECT 1').get();return json(res,200,{ok:true})}
+ if(p.startsWith('/api/monitor/'))return await decisionCenter.monitor(req,res,url,body,json);
  if(p.startsWith('/api/')){
   if(req.method!=='GET'&&(req.headers.origin!==origin||req.headers['x-studio-request']!=='1'))fail(403,'请求来源无效');
   const admin=db.prepare('SELECT * FROM admin LIMIT 1').get();
@@ -59,12 +62,13 @@ const server=http.createServer(async(req,res)=>{
    throttle(req);const b=await body(req);validPassword(b.password);if(typeof b.old!=='string'||b.old.length>200||!equal(await passwordHash(b.old,admin.salt),admin.password))fail(403,'原密码错误');
    const salt=randomBytes(16).toString('hex'),pw=await passwordHash(b.password,salt);db.prepare('UPDATE admin SET salt=?,password=?').run(salt,pw);db.exec('DELETE FROM sessions');issue(res);log('password.changed');return json(res,200,{ok:true});
   }
+  if(p==='/api/decisions'||p.startsWith('/api/decisions/'))return await decisionCenter.admin(req,res,url,body,json);
   if(p==='/api/apps'&&req.method==='GET')return json(res,200,{apps:await refresh(),updatedAt:last,refreshSeconds:60});
   if(p==='/api/audit'&&req.method==='GET')return json(res,200,db.prepare('SELECT action,ts FROM audit ORDER BY id DESC LIMIT 50').all());
   fail(404,'接口不存在');
  }
  if(req.method!=='GET'&&req.method!=='HEAD')fail(405,'不支持此方法');
- const files={'/':'index.html','/app.js':'app.js','/style.css':'style.css'};if(!files[p])fail(404,'页面不存在');
+ const files={'/':'index.html','/app.js':'app.js','/decisions.js':'decisions.js','/style.css':'style.css'};if(!files[p])fail(404,'页面不存在');
  res.setHeader('Content-Type',p.endsWith('.js')?'text/javascript; charset=utf-8':p.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8');res.setHeader('Cache-Control','no-store');res.end(readFileSync(join(root,files[p])));
  }catch(e){json(res,e.status||500,{error:e.status?e.message:'暂时无法完成，请稍后重试'})}
 });
