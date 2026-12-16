@@ -40,7 +40,7 @@ We do not sell or rent personal data, show ads, or share data with advertisers.
 - Barcode labels you add: the product name, brand and nutrition values are shared with every okifit user who scans that barcode. Your name and email are never shown with them
 - Voice logging: dictation uses your browser's or phone's built-in speech recognition, which may send the audio to that provider (for example Google or Apple). okifit only receives the resulting text
 
-okifit does not access contacts, location or microphone.
+okifit does not access contacts or location. Optional voice dictation invokes the browser or operating system speech recognition service, which may request microphone access and process audio under its own policy. okifit does not directly receive or store the audio; it receives the transcript.
 
 ## Retention and deletion
 
