@@ -43,13 +43,14 @@ export function allRecordKeys(state: AppState) {
   return COLLECTIONS.flatMap((coll) => (state[coll] as Item[]).map((i) => key(coll, i.id)))
 }
 
-export function buildPush(state: AppState, pending: Pending) {
+export function buildPush(state: AppState, pending: Pending, baseRev?: number) {
   const records: SyncRecord[] = Object.keys(pending.records).map((k) => {
     const { coll, id } = splitKey(k)
     const item = (state[coll] as Item[]).find((i) => i.id === id)
     return { coll, id, data: item ?? null }
   })
   return {
+    ...(baseRev === undefined ? {} : { baseRev }),
     records,
     settings: pending.settings ? { data: settingsOf(state), updatedAt: state.settingsUpdatedAt ?? state.updatedAt } : undefined,
   }
@@ -105,6 +106,7 @@ export function loadPending(): Pending {
   return { settings: 0, records: {} }
 }
 export function savePending(p: Pending) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)) } catch { /* ignore */ } }
+export const maxPendingCounter = (p: Pending) => Object.values(p.records).reduce((max, v) => Math.max(max, v), Math.max(0, p.settings))
 export const hasPending = (p: Pending) => p.settings > 0 || Object.keys(p.records).length > 0
 export const loadRev = () => Number(localStorage.getItem(REV_KEY) || 0)
 export const saveRev = (rev: number) => { try { localStorage.setItem(REV_KEY, String(rev)) } catch { /* ignore */ } }

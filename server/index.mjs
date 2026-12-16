@@ -1,3 +1,4 @@
+import { deleteAccountData } from './account-data.mjs'
 import { challengeSchema, listChallenges, changeChallenge } from './challenges.mjs'
 import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
 import { studioOverview, metrics } from './studio.mjs'
@@ -263,12 +264,7 @@ route('DELETE', /^\/api\/account$/, async (req, res) => {
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)
   if (!row || !(await verifyPassword(row, password))) throw new HttpError(403, 'Password is incorrect.')
   await cancelSubscription(db, user.id)
-  db.exec('BEGIN')
-  try {
-    for (const table of ['states', 'records', 'tokens', 'sessions', 'ai_usage']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(user.id)
-    db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
-    db.exec('COMMIT')
-  } catch (err) { db.exec('ROLLBACK'); throw err }
+  deleteAccountData(db, user.id)
   json(res, 200, { ok: true })
 })
 

@@ -71,7 +71,7 @@ export async function prices() {
 /** The family plan owner sharing Pro with this email, if any. */
 function familyOwner(db, email, now) {
   return db.prepare(`SELECT o.email FROM family_members f JOIN users o ON o.id = f.owner_id
-    WHERE f.email = ? AND o.sub_plan = 'family' AND o.pro_until > ? LIMIT 1`).get(email, now)?.email
+    WHERE f.email = ? AND o.suspended=0 AND o.sub_plan = 'family' AND o.pro_until > ? LIMIT 1`).get(email, now)?.email
 }
 
 export function familyMembers(db, ownerId) {
@@ -79,11 +79,11 @@ export function familyMembers(db, ownerId) {
 }
 
 export function entitlement(db, user, now = Date.now()) {
-  const row = db.prepare('SELECT email, pro_until, sub_status, sub_plan, cancel_at_period_end, trial_used, stripe_customer_id FROM users WHERE id = ?').get(user.id)
-  const comp = proEmails().has(row.email)
-  const own = (row.pro_until ?? 0) > now
-  const sharedBy = !comp && !own ? familyOwner(db, row.email, now) : undefined
-  const native = nativeEntitlement(db, user.id, now)
+  const row = db.prepare('SELECT email, verified, suspended, pro_until, sub_status, sub_plan, cancel_at_period_end, trial_used, stripe_customer_id FROM users WHERE id = ?').get(user.id)
+  const comp = !!row.verified && !row.suspended && proEmails().has(row.email)
+  const own = !row.suspended && (row.pro_until ?? 0) > now
+  const sharedBy = row.verified && !row.suspended && !comp && !own ? familyOwner(db, row.email, now) : undefined
+  const native = row.suspended ? undefined : nativeEntitlement(db, user.id, now)
   const pro = comp || own || !!sharedBy || !!native
   const used = db.prepare('SELECT COUNT(*) AS n FROM ai_usage WHERE user_id = ? AND ts > ?').get(user.id, now - 7 * 86400000).n
   return {
@@ -153,8 +153,10 @@ export async function createPortal(db, user, origin) {
 /** Cancel immediately (used when an account is deleted). */
 export async function cancelSubscription(db, userId) {
   const row = db.prepare('SELECT sub_id, sub_status FROM users WHERE id = ?').get(userId)
-  if (!billingConfigured() || !row?.sub_id || !PRO_STATUSES.has(row.sub_status)) return
-  await stripe('DELETE', `/subscriptions/${row.sub_id}`).catch((err) => console.error('[stripe] cancel on delete failed', err.message))
+  if (!row?.sub_id || !PRO_STATUSES.has(row.sub_status)) return
+  // Never discard the account's only subscription reference if cancellation failed.
+  if (!billingConfigured()) throw new BillingError('Subscription cancellation is unavailable. Contact support before deleting this account.', 503)
+  await stripe('DELETE', `/subscriptions/${encodeURIComponent(row.sub_id)}`)
 }
 
 export function verifyWebhook(raw, header, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now()) {
@@ -220,8 +222,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 
 /** Owner adds someone to their family plan by email. They get Pro as soon as they sign in with it. */
 export function addFamilyMember(db, user, email, now = Date.now()) {
-  const owner = db.prepare('SELECT email, sub_plan, pro_until FROM users WHERE id = ?').get(user.id)
-  if (owner.sub_plan !== 'family' || !(owner.pro_until > now)) throw new BillingError('Only the owner of an active family plan can add people.', 403)
+  const owner = db.prepare('SELECT email, sub_plan, pro_until, suspended FROM users WHERE id = ?').get(user.id)
+  if (owner.suspended || owner.sub_plan !== 'family' || !(owner.pro_until > now)) throw new BillingError('Only the owner of an active family plan can add people.', 403)
   const clean = String(email || '').trim().toLowerCase()
   if (!EMAIL_RE.test(clean) || clean.length > 254) throw new BillingError('Enter a valid email address.', 400)
   if (clean === owner.email) throw new BillingError('You are already on the plan.', 400)
