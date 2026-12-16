@@ -425,8 +425,8 @@ route('POST', /^\/api\/telemetry$/, async (req, res) => {
   if (err && typeof err.message === 'string') {
     countEvent('client_error')
     db.prepare('INSERT INTO client_errors (ts, message, stack, url, ua, version) VALUES (?, ?, ?, ?, ?, ?)').run(
-      now(), err.message.slice(0, 500), String(err.stack || '').slice(0, 4000) || null,
-      String(err.url || '').replace(/[?#].*$/, '').slice(0, 300) || null, String(req.headers['user-agent'] || '').slice(0, 300), String(err.version || '').slice(0, 20) || null)
+      now(), /^(app|promise|window): (Error|TypeError|RangeError)$/.test(err.message) ? err.message : 'app: Error', null,
+      null, null, typeof err.version === 'string' && /^[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}$/.test(err.version) ? err.version : null)
     db.prepare('DELETE FROM client_errors WHERE id <= (SELECT MAX(id) - 5000 FROM client_errors)').run()
   }
   json(res, 202, { ok: true })
