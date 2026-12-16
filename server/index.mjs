@@ -12,6 +12,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 
 import { extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openDatabase, transaction } from './db.mjs'
+import { prepareStripeSandbox } from './stripe-sandbox.mjs'
 import { pull, push } from './sync.mjs'
 import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
@@ -30,6 +31,7 @@ const EXTRA_ORIGINS = (process.env.CORS_ORIGINS || '').split(',').map((s) => s.t
 // Capacitor native shells load from these origins.
 const NATIVE_ORIGINS = ['capacitor://localhost', 'https://localhost', 'http://localhost']
 
+prepareStripeSandbox(process.env, DATA_DIR)
 mkdirSync(DATA_DIR, { recursive: true })
 const db = openDatabase(join(DATA_DIR, 'fitflow.db'))
 socialSchema(db)

@@ -99,7 +99,7 @@ See `.env.example`. All variables are optional.
 | `AI_REASONING_EFFORT` | For gpt-5 / o-series models only, e.g. `minimal` or `low` |
 | `AI_PRICE_IN` / `AI_PRICE_OUT` | USD per 1M tokens for the admin cost estimate when the model is not built in |
 
-**Stripe in one step.** `STRIPE_SECRET_KEY=sk_test_... APP_URL=https://your-domain node scripts/stripe-setup.mjs` creates the product, the three prices, the webhook and the customer portal, and prints the variables for Coolify. Run it again with the `sk_live_` key when going live.
+**Stripe in one step.** `STRIPE_SECRET_KEY=sk_test_... APP_URL=https://okifit-stage.okimonkey.com node scripts/stripe-setup.mjs` creates the product, the three prices, the webhook and the customer portal, and prints the variables for Coolify. Run it again with the `sk_live_` key when going live.
 
 **End-to-end tests.** `node e2e/mocks.mjs &` starts local stand-ins for the AI, Stripe and SMTP; `bash e2e/server.sh &` starts the app wired to them; `python3 e2e/run.py` (needs Playwright for Python) then walks through 23 flows in a real browser: onboarding, workouts, food logging, sync between two devices, email verification and password reset, AI and quota, checkout, family plan, barcode, admin, layout at 360 px in Chinese, offline. `E2E_BASE=https://your-domain python3 e2e/run.py guest` runs the account-free flows against a live site.
 
