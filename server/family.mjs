@@ -15,8 +15,8 @@ export function familySchema(db) {
     day TEXT NOT NULL, PRIMARY KEY(item_id,user_id,day));`)
 }
 function scope(db, user) {
-  const own = db.prepare("SELECT id FROM users WHERE id=? AND sub_plan='family' AND pro_until>?").get(user.id, Date.now())
-  const owner = own || db.prepare("SELECT o.id FROM family_members f JOIN users o ON o.id=f.owner_id JOIN users u ON u.email=f.email WHERE u.id=? AND o.sub_plan='family' AND o.pro_until>? ORDER BY f.created_at LIMIT 1").get(user.id, Date.now())
+  const own = db.prepare("SELECT id FROM users WHERE id=? AND suspended=0 AND sub_plan='family' AND pro_until>?").get(user.id, Date.now())
+  const owner = own || db.prepare("SELECT o.id FROM family_members f JOIN users o ON o.id=f.owner_id JOIN users u ON u.email=f.email WHERE u.id=? AND u.verified=1 AND u.suspended=0 AND o.suspended=0 AND o.sub_plan='family' AND o.pro_until>? ORDER BY f.created_at LIMIT 1").get(user.id, Date.now())
   if (!owner) fail(403, 'An active family plan is required.')
   return owner.id
 }

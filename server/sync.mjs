@@ -44,9 +44,11 @@ export function pull(db, userId, since) {
   }
 }
 
-export class SyncError extends Error { constructor(message) { super(message); this.status = 400; this.expose = true } }
+export class SyncError extends Error { constructor(message, status = 400) { super(message); this.status = status; this.expose = true } }
 
 export function push(db, userId, body) {
+  const baseRev = body?.baseRev
+  if (baseRev !== undefined && (!Number.isSafeInteger(baseRev) || baseRev < 0)) throw new SyncError('Invalid sync revision.')
   const records = Array.isArray(body?.records) ? body.records : []
   if (records.length > MAX_PUSH_RECORDS) throw new SyncError('Too many changes in one request.')
   const clean = records.map((r) => {
@@ -67,6 +69,18 @@ export function push(db, userId, body) {
   migrateLegacyState(db, userId)
   return transaction(db, () => {
     const user = db.prepare('SELECT rev, settings_updated FROM users WHERE id = ?').get(userId)
+    // Older clients omit baseRev and retain their existing protocol. New clients
+    // must explicitly resolve same-record conflicts, including tombstones.
+    if (baseRev !== undefined) {
+      if (baseRev > user.rev) throw new SyncError('Sync revision changed. Review your local changes before retrying.', 409)
+      const existing = db.prepare('SELECT rev,data,deleted FROM records WHERE user_id=? AND coll=? AND id=?')
+      for (const r of clean) {
+        const row = existing.get(userId,r.coll,r.id)
+        if (row && row.rev > baseRev && (row.deleted ? null : row.data) !== r.data) {
+          throw new SyncError('Another device changed a record. Review local changes before retrying.', 409)
+        }
+      }
+    }
     const rev = user.rev + 1
     const upsert = db.prepare('INSERT INTO records (user_id, coll, id, data, rev, deleted) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, coll, id) DO UPDATE SET data = excluded.data, rev = excluded.rev, deleted = excluded.deleted')
     for (const r of clean) upsert.run(userId, r.coll, r.id, r.data, rev, r.data === null ? 1 : 0)
