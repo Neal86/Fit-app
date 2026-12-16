@@ -6,7 +6,7 @@ import {mkdirSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {catalog} from './catalog.mjs';
-import {collect,parseConnectors} from './metrics.mjs';
+import {collect,parseConnectors,readReelGuardConversion} from './metrics.mjs';
 const hash=s=>createHash('sha256').update(s).digest('hex'),derive=promisify(scrypt);
 const equal=(a,b)=>{const x=Buffer.from(String(a)),y=Buffer.from(String(b));return x.length===y.length&&timingSafeEqual(x,y)};
 const origin=new URL(process.env.APP_ORIGIN||'http://localhost:3000').origin,secure=origin.startsWith('https:');
@@ -60,6 +60,12 @@ const server=http.createServer(async(req,res)=>{
    const salt=randomBytes(16).toString('hex'),pw=await passwordHash(b.password,salt);db.prepare('UPDATE admin SET salt=?,password=?').run(salt,pw);db.exec('DELETE FROM sessions');issue(res);log('password.changed');return json(res,200,{ok:true});
   }
   if(p==='/api/apps'&&req.method==='GET')return json(res,200,{apps:await refresh(),updatedAt:last,refreshSeconds:60});
+  if(p==='/api/apps/reelguard/conversion'&&req.method==='GET'){
+   const app=catalog.find(entry=>entry.id==='reelguard');
+   const conversion=await readReelGuardConversion(app,connectors.reelguard?.token).catch(()=>null);
+   if(!conversion)fail(503,'ReelGuard 转化数据暂不可用');
+   return json(res,200,{conversion});
+  }
   if(p==='/api/audit'&&req.method==='GET')return json(res,200,db.prepare('SELECT action,ts FROM audit ORDER BY id DESC LIMIT 50').all());
   fail(404,'接口不存在');
  }
