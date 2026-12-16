@@ -32,6 +32,7 @@ services:
       - SUPPORT_EMAIL=${SUPPORT_EMAIL:-}
       - BACKUP_KEEP=${BACKUP_KEEP:-14}
       # Pro subscriptions (Stripe). Without these the upgrade button shows "Coming soon".
+      - FIT_STRIPE_SANDBOX=${FIT_STRIPE_SANDBOX:-0}
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY:-}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET:-}
       - STRIPE_PRICE_MONTHLY=${STRIPE_PRICE_MONTHLY:-}

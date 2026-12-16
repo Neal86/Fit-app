@@ -7,6 +7,8 @@
 // customer portal settings. Prints the environment variables to paste into Coolify.
 // Use an sk_test_ key first to try everything in test mode.
 
+import { assertTestKey, sandboxOrigin } from '../server/stripe-sandbox.mjs'
+
 const KEY = process.env.STRIPE_SECRET_KEY
 const APP_URL = (process.env.APP_URL || '').replace(/\/+$/, '')
 if (!KEY || !/^https:\/\//.test(APP_URL)) {
@@ -14,6 +16,7 @@ if (!KEY || !/^https:\/\//.test(APP_URL)) {
   process.exit(1)
 }
 const mode = /^(sk|rk)_live_/.test(KEY) ? 'LIVE' : 'TEST'
+if (mode === 'TEST') { assertTestKey(KEY); sandboxOrigin(APP_URL) }
 
 function form(obj, prefix = '', out = new URLSearchParams()) {
   for (const [k, v] of Object.entries(obj)) {

@@ -1,5 +1,6 @@
 import { transaction } from './db.mjs'
 import { nativeEntitlement } from './native-billing.mjs'
+import { isSandboxEventAllowed } from './stripe-sandbox.mjs'
 // Pro subscriptions via Stripe Checkout + webhooks, using the REST API directly (no SDK).
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
@@ -165,7 +166,9 @@ export function verifyWebhook(raw, header, secret = process.env.STRIPE_WEBHOOK_S
   const expected = createHmac('sha256', secret).update(`${t}.${raw}`).digest()
   const ok = signatures.some((s) => { const b = Buffer.from(s, 'hex'); return b.length === expected.length && timingSafeEqual(b, expected) })
   if (!ok) throw new BillingError('Invalid signature.', 400)
-  return JSON.parse(raw)
+  const event = JSON.parse(raw)
+  if (!isSandboxEventAllowed(event)) throw new BillingError('Sandbox rejects non-test events.', 400)
+  return event
 }
 
 function applySubscription(db, userId, sub) {
