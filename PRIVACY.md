@@ -25,7 +25,7 @@ Account data: your email address, whether it is verified, and a salted, hashed p
 - **Barcode lookup:** the barcode number (only) is sent to Open Food Facts.
 - **Apple Health / Health Connect (optional):** if you turn it on, okifit reads your weight and daily step count from the last 30 days, and sleep, resting heart rate and heart-rate variability from the last 21 days, on your device. Imported weights are stored like weights you enter yourself; steps, sleep and heart data stay on the device and are only used to work out your daily readiness. okifit never writes to your health app and never uses health data for advertising.
 - **Diagnostics:** disabled by default. Enable or withdraw in Profile on each device. Optional reports contain event counts and error categories with app version, without free text or stack traces. Essential server operational counters remain separate.
-- **Backups:** the server keeps daily database snapshots for 14 days to recover from failures. Deleted accounts disappear from snapshots as they age out.
+- **Backups:** the server keeps daily database snapshots and retains the newest 14 by default (`BACKUP_KEEP`). Operators can optionally set `BACKUP_MAX_AGE_DAYS` to delete snapshots older than that many days, always keeping at least the newest snapshot. Deleted accounts disappear from snapshots as they age out.
 
 We do not sell or rent personal data, show ads, or share data with advertisers.
 
@@ -40,13 +40,17 @@ We do not sell or rent personal data, show ads, or share data with advertisers.
 - Barcode labels you add: the product name, brand and nutrition values are shared with every okifit user who scans that barcode. Your name and email are never shown with them
 - Voice logging: dictation uses your browser's or phone's built-in speech recognition, which may send the audio to that provider (for example Google or Apple). okifit only receives the resulting text
 
-okifit does not access contacts, location or microphone.
+okifit does not access contacts or location. Optional voice dictation invokes the browser or operating system speech recognition service, which may request microphone access and process audio under its own policy. okifit does not directly receive or store the audio; it receives the transcript.
 
 ## Retention and deletion
 
 - Device data stays until you reset the app, clear storage or uninstall.
-- Account data stays until you delete your account. **Profile → Delete account** permanently deletes your account, sessions and all cloud data immediately.
+- Account data stays until you delete your account. **Profile → Delete account** permanently deletes your account, sessions and all live cloud data immediately (including synced records, family invitations keyed by your email and free-text audit details linked to you).
+- Payment ledger rows (receipts and refunds) are retained after account deletion for reconciliation, with your account link cleared (`user_id` is set to null). They contain provider identifiers (invoice id or charge id), a Stripe customer reference (`customer_id`), amount, currency, transaction timestamp and an account deletion timestamp. They do not contain your email address, name or free text.
+- If the operator enables `RETENTION_LEDGER_ANONYMIZE_DAYS`, payment ledger rows of deleted accounts are anonymized after that many days from account deletion: the remaining personal identifiers (`customer_id`; `user_id` is already null) are cleared while invoice/charge id, amount, currency and timestamps are kept for reconciliation. This cleanup is off by default.
+- Backup snapshots are written daily. By default the newest 14 are kept and older snapshots are removed; deleted accounts disappear from snapshots as those snapshots age out. If the operator enables `BACKUP_MAX_AGE_DAYS`, snapshots older than that many days are also removed, but at least the newest snapshot is always kept. This cleanup is off by default.
 - You can export all your data as JSON at any time from Profile.
+- Technical details of these settings are in `docs/RETENTION.md`. Retention depends on the operator's configuration and is not a claim of legal compliance.
 
 ## Security
 

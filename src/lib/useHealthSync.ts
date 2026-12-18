@@ -5,12 +5,13 @@ import { connectHealth, readHealth } from './health'
 
 /** Import weight and steps from the health app on launch and when the app returns to the foreground. */
 export function useHealthSync() {
-  const { state, update } = useStore()
+  const { state, update, session } = useStore()
   const enabled = state.preferences.healthSync
   const running = useRef(false)
 
   useEffect(() => {
     if (!enabled || !isNativeApp()) return
+    let active = true
     const run = async () => {
       if (running.current) return
       running.current = true
@@ -18,6 +19,7 @@ export function useHealthSync() {
         // v4.3 also reads sleep and heart data: ask once for the new permissions.
         if (localStorage.getItem('fitflow-health-scope') !== '2') { await connectHealth().catch(() => false); localStorage.setItem('fitflow-health-scope', '2') }
         const data = await readHealth(30)
+        if (!active) return
         if (!data.weights.length && !data.steps.length && !data.daily.length) return
         update((s) => {
           const manual = new Set(s.weightHistory.filter((w) => w.source !== 'health').map((w) => w.date))
@@ -45,6 +47,6 @@ export function useHealthSync() {
     void run()
     const onVisible = () => { if (document.visibilityState === 'visible') void run() }
     document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [enabled, update])
+    return () => { active = false; document.removeEventListener('visibilitychange', onVisible) }
+  }, [enabled, update, session?.email])
 }

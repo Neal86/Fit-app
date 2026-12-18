@@ -26,6 +26,31 @@ describe('incremental sync', () => {
     expect(body.records).toEqual([{ coll: 'foodLog', id: 'a', data: s.foodLog[0] }, { coll: 'foodLog', id: 'gone', data: null }])
     expect(body.settings?.data.profile).toBe(s.profile)
   })
+  it('sends baseRev for revision-aware pushes and omits it for legacy pushes', () => {
+    const s = base()
+    const pending: Pending = { settings: 0, records: { 'foodLog\u0000a': 1 } }
+    expect(buildPush(s, pending, 0).baseRev).toBe(0)
+    expect(buildPush(s, pending, 7).baseRev).toBe(7)
+    expect('baseRev' in buildPush(s, pending)).toBe(false)
+  })
+  it('keeps pending local settings and ignores older remote settings', () => {
+    const s = { ...base(), settingsUpdatedAt: 10 }
+    const pending: Pending = { settings: 1, records: {} }
+    const next = applyPull(s, {
+      rev: 6,
+      records: [],
+      settings: { data: { ...s, profile: { ...s.profile, name: 'Remote' } }, updatedAt: 20 },
+    }, pending)
+    expect(next.profile.name).toBe(s.profile.name)
+    expect(next.settingsUpdatedAt).toBe(10)
+    const noPending = applyPull(s, {
+      rev: 6,
+      records: [],
+      settings: { data: { ...s, profile: { ...s.profile, name: 'Remote' } }, updatedAt: 20 },
+    }, { settings: 0, records: {} })
+    expect(noPending.profile.name).toBe('Remote')
+    expect(noPending.settingsUpdatedAt).toBe(20)
+  })
   it('applies remote changes but keeps unsent local edits', () => {
     const s = { ...base(), settingsUpdatedAt: 10 }
     const pending: Pending = { settings: 0, records: { 'foodLog\u0000b': 1 } }

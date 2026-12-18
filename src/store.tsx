@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PropsWithChildren } from 'react'
 import type { AppState } from './types'
+import { activateAccount, detachDeletedAccount, initializeOwner, legacyOwner, ownsAccount } from './lib/accountScope'
 import { api, ApiError, loadSession, saveSession, type BillingConfig, type Session } from './lib/api'
 import { UpgradeSheet } from './components/UpgradeSheet'
 import { isPristine, loadState, saveState } from './lib/storage'
-import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
+import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, maxPendingCounter, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
 import { initTelemetry, track } from './lib/telemetry'
 import { StoreContext, type Store, type SyncStatus } from './storeContext'
 
@@ -21,10 +22,12 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const [billing, setBilling] = useState<BillingConfig>()
   const [upgradeReason, setUpgradeReason] = useState<string>()
   const pending = useRef<Pending>(loadPending())
-  const counter = useRef(0)
+  const counter = useRef(maxPendingCounter(pending.current))
   const pushTimer = useRef<number>(undefined)
-  const syncing = useRef(false)
+  const syncing = useRef<string | undefined>(undefined)
   const syncRef = useRef<() => Promise<void>>(async () => undefined)
+
+  useEffect(() => { initializeOwner(localStorage, loadSession()?.email, isPristine(stateRef.current)) }, [])
 
   const schedulePush = useCallback(() => {
     if (!loadSession()) return
@@ -59,24 +62,38 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const update = useCallback((fn: (s: AppState) => AppState, message?: string) => commit(fn(stateRef.current), message), [commit])
   const replace = useCallback((next: AppState, message?: string) => commit(next, message), [commit])
 
-  const sync = useCallback(async () => {
+  const sync = useCallback(async (resolveConflict = false) => {
     const s = loadSession()
-    if (!s || syncing.current) return
+    if (!s || syncing.current === s.token) return
+    if (!ownsAccount(localStorage, s.email)) {
+      setSyncStatus('error'); setSyncError('Local data belongs to another account. Sign in again before syncing.'); return
+    }
+    const stillCurrent = () => loadSession()?.token === s.token && ownsAccount(localStorage, s.email)
     if (stateRef.current.activeSession) return
-    syncing.current = true
+    syncing.current = s.token
     setSyncStatus('syncing')
     try {
       // 1. Upload local changes.
       const p = pending.current
+      let settingsStale = false
       if (hasPending(p)) {
         const snapshot: Pending = { settings: p.settings, records: { ...p.records } }
-        await api.push(s.token, buildPush(stateRef.current, snapshot))
+        const ack = await api.push(s.token, buildPush(stateRef.current, snapshot, loadRev()))
+        if (!stillCurrent()) return
+        const settingsUnchanged = p.settings === snapshot.settings
         for (const [k, v] of Object.entries(snapshot.records)) if (p.records[k] === v) delete p.records[k]
-        if (p.settings === snapshot.settings) p.settings = 0
+        if (settingsUnchanged) p.settings = 0
         savePending(p)
+        settingsStale = snapshot.settings > 0 && ack.settingsApplied === false
+        // The server may clamp a future-skewed settings timestamp to server time.
+        if (ack.settingsApplied === true && settingsUnchanged && typeof ack.settingsUpdatedAt === 'number' && stateRef.current.settingsUpdatedAt !== ack.settingsUpdatedAt) {
+          commit({ ...stateRef.current, settingsUpdatedAt: ack.settingsUpdatedAt }, undefined, true)
+        }
       }
-      // 2. Download what other devices changed.
-      const result = await api.pull(s.token, loadRev())
+      // 2. Download what other devices changed. A stale settings push needs a full
+      // pull because the newer server settings revision may not exceed our saved rev.
+      const result = await api.pull(s.token, settingsStale ? 0 : loadRev())
+      if (!stillCurrent()) return
       if (result.records.length || result.settings) {
         const merged = applyPull(stateRef.current, result, pending.current)
         if (merged !== stateRef.current) commit(merged, undefined, true)
@@ -86,11 +103,31 @@ export function StoreProvider({ children }: PropsWithChildren) {
       setSyncStatus('synced')
       setSyncError(undefined)
     } catch (err) {
+      if (!stillCurrent()) return
       const e = err as ApiError
+      if (e.status === 409 && resolveConflict) {
+        // Only an explicit sync action may choose to retain local edits over a
+        // changed cloud record; automatic sync leaves all edits pending.
+        if (window.confirm(stateRef.current.preferences.language === 'zh' ? '其他设备已修改同一记录。是否保留本机待同步修改？取消将保留未同步修改，可先导出备份。' : 'Another device changed the same records. Keep this device’s pending edits? Cancel to keep them unsynced and export a backup first.')) {
+          try {
+            const remote = await api.pull(s.token, 0)
+            if (!stillCurrent()) return
+            const merged = applyPull(stateRef.current, remote, pending.current)
+            if (merged !== stateRef.current) commit(merged, undefined, true)
+            saveRev(remote.rev)
+            schedulePush()
+            setSyncStatus('syncing')
+            return
+          } catch (conflictError) {
+            if (!stillCurrent()) return
+            setSyncStatus('error'); setSyncError((conflictError as Error).message); return
+          }
+        }
+      }
       if (e.status === 401) { saveSession(undefined); setSession(undefined); setAccount(undefined); setSyncStatus('local'); notify('Signed out — please sign in again.') }
       else { setSyncStatus(e.status === 0 ? 'offline' : 'error'); setSyncError(e.message) }
     } finally {
-      syncing.current = false
+      if (syncing.current === s.token) syncing.current = undefined
     }
   }, [commit, schedulePush, notify])
 
@@ -99,7 +136,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const refreshAccount = useCallback(async () => {
     const s = loadSession()
     if (!s) { setAccount(undefined); return }
-    try { const me = await api.me(s.token); setAccount({ verified: me.verified, admin: me.admin, mail: me.mail, plan: me.plan }) } catch { /* offline: keep last */ }
+    try { const me = await api.me(s.token); if (loadSession()?.token !== s.token) return; setAccount({ verified: me.verified, admin: me.admin, mail: me.mail, plan: me.plan }) } catch { /* offline: keep last */ }
   }, [])
 
   useEffect(() => { if (session) { void sync(); void refreshAccount() } }, [session, sync, refreshAccount])
@@ -140,24 +177,32 @@ export function StoreProvider({ children }: PropsWithChildren) {
   useEffect(() => { if (!toast) return; const t = window.setTimeout(() => { setToast(''); setToastAction(undefined) }, toastAction ? 6000 : 2600); return () => clearTimeout(t) }, [toast, toastAction])
   useEffect(() => { document.documentElement.dataset.motion = state.preferences.reducedMotion ? 'reduced' : 'full' }, [state.preferences.reducedMotion])
 
-  /** First sign-in on a device: upload everything it already holds, then download the rest. */
+  /** First guest sign-in can adopt guest data. A different signed-in account
+   * gets its own local snapshot, never the earlier account's pending records. */
   const startSession = useCallback((s: Session) => {
-    saveSession(s)
-    saveRev(0)
-    const local = stateRef.current
-    const p: Pending = { settings: 0, records: {} }
-    if (!isPristine(local)) {
-      for (const k of allRecordKeys(local)) p.records[k] = ++counter.current
-      if (local.profile.onboardingComplete) p.settings = ++counter.current
+    initializeOwner(localStorage, loadSession()?.email, isPristine(stateRef.current))
+    const isLegacy = legacyOwner(localStorage)
+    const allowLegacy = isLegacy && window.confirm(stateRef.current.preferences.language === 'zh' ? '本机旧数据的所属账号未知。仅当它属于你且愿意上传至本次账号时确认；取消保留本机数据并停止登录。' : 'This device has older local data with unknown account ownership. Upload it only if it is yours. Cancel to keep it local and stop sign-in.')
+    const next = activateAccount(localStorage, s.email, { state: stateRef.current, pending: pending.current, rev: loadRev() }, allowLegacy)
+    const p = next.pending
+    counter.current = maxPendingCounter(p)
+    if (next.firstUpload && !isPristine(next.state)) {
+      for (const k of allRecordKeys(next.state)) p.records[k] = ++counter.current
+      if (next.state.profile.onboardingComplete) p.settings = ++counter.current
     }
+    window.clearTimeout(pushTimer.current)
     pending.current = p
+    commit(next.state, undefined, true)
+    saveRev(next.rev)
     savePending(p)
+    setAccount(undefined)
+    saveSession(s)
     setSession(s)
-  }, [])
+  }, [commit])
 
   const signIn = useCallback(async (mode: 'login' | 'register', email: string, password: string) => {
     const res = mode === 'login' ? await api.login(email, password) : await api.register(email, password, stateRef.current.preferences.language)
-    startSession({ token: res.token, email: res.email })
+    try { startSession({ token: res.token, email: res.email }) } catch (err) { await api.logout(res.token).catch(() => undefined); throw err }
     setAccount({ verified: res.verified, admin: res.admin, mail: !res.verified })
     void refreshAccount()
     notify(mode === 'login' ? 'Signed in — syncing your data' : 'Account created — your data is backed up')
@@ -167,9 +212,8 @@ export function StoreProvider({ children }: PropsWithChildren) {
 
   const endSession = useCallback(() => {
     saveSession(undefined)
-    saveRev(0)
-    pending.current = { settings: 0, records: {} }
-    savePending(pending.current)
+    window.clearTimeout(pushTimer.current)
+    // Keep the departing account's local data and unsent changes scoped to it.
     setSession(undefined)
     setAccount(undefined)
     setSyncStatus('local')
@@ -179,6 +223,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
     void import('./lib/purchases').then(m => m.storeLogout()).catch(() => undefined)
     const s = loadSession()
     if (s) await api.logout(s.token).catch(() => undefined)
+    if (loadSession()?.token !== s?.token) return
     endSession()
     notify('Signed out. Data stays on this device.')
   }, [endSession, notify])
@@ -187,6 +232,12 @@ export function StoreProvider({ children }: PropsWithChildren) {
     const s = loadSession()
     if (!s) return
     await api.deleteAccount(s.token, password)
+    if (loadSession()?.token !== s.token) return
+    void import('./lib/purchases').then(m => m.storeLogout()).catch(() => undefined)
+    detachDeletedAccount(localStorage, s.email)
+    pending.current = { settings: 0, records: {} }
+    savePending(pending.current)
+    saveRev(0)
     endSession()
     notify('Account and cloud data deleted')
   }, [endSession, notify])
@@ -196,7 +247,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<Store>(() => ({
     state, update, replace, toast, toastAction, notify, session, signIn, signOut, deleteAccount,
-    syncStatus, syncError, syncNow: () => sync(), ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade,
+    syncStatus, syncError, syncNow: () => sync(true), ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade,
   }), [state, update, replace, toast, toastAction, notify, session, signIn, signOut, deleteAccount, syncStatus, syncError, sync, ai, account, refreshAccount, adoptSession, isPro, billing, showUpgrade])
 
   return <StoreContext.Provider value={value}>{children}{upgradeReason !== undefined && <UpgradeSheet reason={upgradeReason} onClose={() => setUpgradeReason(undefined)} />}</StoreContext.Provider>
