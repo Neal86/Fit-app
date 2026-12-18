@@ -2,14 +2,17 @@ import { timingSafeEqual } from 'node:crypto'
 export function operationsSchema(db) {
  db.exec(`CREATE TABLE IF NOT EXISTS payment_receipts (
  invoice_id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
- customer_id TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL, paid_at INTEGER NOT NULL);
+ customer_id TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL, paid_at INTEGER NOT NULL, deleted_at INTEGER);
  CREATE TABLE IF NOT EXISTS payment_refunds (
  charge_id TEXT PRIMARY KEY, user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
- customer_id TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL, updated_at INTEGER NOT NULL);
+ customer_id TEXT NOT NULL, amount INTEGER NOT NULL, currency TEXT NOT NULL, updated_at INTEGER NOT NULL, deleted_at INTEGER);
  CREATE TABLE IF NOT EXISTS signup_attribution (
  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, source TEXT NOT NULL, medium TEXT NOT NULL, campaign TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS admin_audit (id INTEGER PRIMARY KEY, actor_id TEXT, action TEXT NOT NULL, target_id TEXT, detail TEXT, ts INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS ops_meta (key TEXT PRIMARY KEY,value TEXT NOT NULL);`)
+ const addCol=(table,name,ddl)=>{if(!db.prepare(`PRAGMA table_info(${table})`).all().some(c=>c.name===name))db.exec(`ALTER TABLE ${table} ADD COLUMN ${ddl}`)}
+ addCol('payment_receipts','deleted_at','deleted_at INTEGER')
+ addCol('payment_refunds','deleted_at','deleted_at INTEGER')
  db.prepare("INSERT OR IGNORE INTO ops_meta VALUES ('receipts_since',?)").run(String(Date.now()))
 }
 export function recordCampaign(db,userId,data) {
@@ -27,12 +30,12 @@ export function recordMoney(db,event) {
  if(!/^[a-z]{3}$/.test(currency)||typeof o.id!=='string')return
  if(event.type==='charge.refunded'){
   if(!Number.isSafeInteger(o.amount_refunded)||o.amount_refunded<0)return
-  db.prepare(`INSERT INTO payment_refunds VALUES (?,?,?,?,?,?) ON CONFLICT(charge_id) DO UPDATE SET
+  db.prepare(`INSERT INTO payment_refunds(charge_id,user_id,customer_id,amount,currency,updated_at) VALUES (?,?,?,?,?,?) ON CONFLICT(charge_id) DO UPDATE SET
    amount=MAX(payment_refunds.amount,excluded.amount),updated_at=MAX(payment_refunds.updated_at,excluded.updated_at)`)
    .run(o.id,user.id,customer,o.amount_refunded,currency,Math.min(Date.now(),Number(event.created||0)*1000||Date.now()))
  }else{
   if(!Number.isSafeInteger(o.amount_paid)||o.amount_paid<0||o.paid===false)return
-  db.prepare('INSERT OR IGNORE INTO payment_receipts VALUES (?,?,?,?,?,?)').run(o.id,user.id,customer,o.amount_paid,currency,Number(o.status_transitions?.paid_at??event.created??Date.now()/1000)*1000)
+  db.prepare('INSERT OR IGNORE INTO payment_receipts(invoice_id,user_id,customer_id,amount,currency,paid_at) VALUES (?,?,?,?,?,?)').run(o.id,user.id,customer,o.amount_paid,currency,Number(o.status_transitions?.paid_at??event.created??Date.now()/1000)*1000)
  }
 }
 export function moneyReport(db) {

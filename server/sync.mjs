@@ -7,6 +7,13 @@ export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', '
 const SETTINGS_KEYS = ['profile', 'preferences', 'workouts', 'planSource']
 const MAX_RECORD_BYTES = 64 * 1024
 const MAX_PUSH_RECORDS = 3000
+const MAX_SETTINGS_FUTURE_MS = 10 * 60 * 1000
+
+/** Clamp client settings timestamps that are implausibly far in the future. */
+function settingsTimestamp(value, now = Date.now()) {
+  const n = Number(value) || now
+  return n > now + MAX_SETTINGS_FUTURE_MS ? now : n
+}
 
 /** One-time move of a v4.0 whole-document state into records. */
 export function migrateLegacyState(db, userId) {
@@ -62,7 +69,7 @@ export function push(db, userId, body) {
   if (body?.settings) {
     const s = body.settings
     if (typeof s !== 'object' || typeof s.data !== 'object' || !s.data?.profile || !Array.isArray(s.data?.workouts)) throw new SyncError('Invalid settings.')
-    settings = { data: JSON.stringify(Object.fromEntries(SETTINGS_KEYS.map((k) => [k, s.data[k]]))), updatedAt: Number(s.updatedAt) || Date.now() }
+    settings = { data: JSON.stringify(Object.fromEntries(SETTINGS_KEYS.map((k) => [k, s.data[k]]))), updatedAt: settingsTimestamp(s.updatedAt) }
     if (settings.data.length > 512 * 1024) throw new SyncError('Settings are too large.')
   }
   if (!clean.length && !settings) return { rev: db.prepare('SELECT rev FROM users WHERE id = ?').get(userId).rev }
@@ -84,13 +91,17 @@ export function push(db, userId, body) {
     const rev = user.rev + 1
     const upsert = db.prepare('INSERT INTO records (user_id, coll, id, data, rev, deleted) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, coll, id) DO UPDATE SET data = excluded.data, rev = excluded.rev, deleted = excluded.deleted')
     for (const r of clean) upsert.run(userId, r.coll, r.id, r.data, rev, r.data === null ? 1 : 0)
-    // Settings are last-writer-wins by the client's change time.
+    // Settings are last-writer-wins by the client's change time. A stale push
+    // (including from legacy clients without baseRev) is ignored non-destructively;
+    // settingsApplied=false tells the client to pull the newer server settings.
     let settingsApplied = false
+    let settingsUpdatedAt = user.settings_updated
     if (settings && settings.updatedAt >= user.settings_updated) {
       db.prepare('UPDATE users SET settings = ?, settings_updated = ?, settings_rev = ? WHERE id = ?').run(settings.data, settings.updatedAt, rev, userId)
       settingsApplied = true
+      settingsUpdatedAt = settings.updatedAt
     }
     db.prepare('UPDATE users SET rev = ?, last_seen = ? WHERE id = ?').run(rev, Date.now(), userId)
-    return { rev, settingsApplied }
+    return { rev, settingsApplied, settingsUpdatedAt }
   })
 }

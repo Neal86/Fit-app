@@ -17,10 +17,12 @@ import { prepareStripeSandbox } from './stripe-sandbox.mjs'
 import { pull, push } from './sync.mjs'
 import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
+import { retentionSettings, startRetention } from './retention.mjs'
 import { addFamilyMember, billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, FAMILY_EXTRA, familyConfigured, freeAiWeekly, handleEvent, prices, removeFamilyMember, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
 import { aiConfig, estimateFood, coachReply, buildPlan, setUsageRecorder } from './ai.mjs'
 import { socialSchema, socialProfile, updateSocial, recordReferral, leaderboard } from './social.mjs'
 import { aiSpend } from './costs.mjs'
+import { legalConfig, renderLegalContact } from './legal.mjs'
 
 const scrypt = promisify(scryptCb)
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)))
@@ -40,6 +42,7 @@ familySchema(db)
 challengeSchema(db)
 nativeSchema(db)
 operationsSchema(db)
+startRetention(db, DATA_DIR)
 startBackups(db, DATA_DIR)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
 const APP_VERSION = '4.7.0'
@@ -454,14 +457,16 @@ route('GET', /^\/api\/studio\/metrics$/, (req,res) => {
 })
 route('GET', /^\/api\/admin\/launch$/, (req,res) => {
   requireAdmin(req)
+  const retention = retentionSettings()
   json(res,200,{checks:[
     {name:'AI',configured:aiConfig().enabled},
     {name:'Web payments',configured:billingConfigured()},
     {name:'Email',configured:mailConfigured()},
-    {name:'Legal contact',configured:[process.env.LEGAL_NAME,process.env.LEGAL_ADDRESS,process.env.SUPPORT_EMAIL].every(value=>!!value?.trim())},
+    {name:'Legal contact',configured:LEGAL.ok},
     {name:'Native purchases',configured:nativeConfigured()},
-    {name:'Database backups',configured:listBackups(DATA_DIR).length>0}
-  ],note:'Configuration checks only. Store approval, physical-device testing, payment delivery and backup restoration require separate validation.'})
+    {name:'Database backups',configured:listBackups(DATA_DIR).length>0},
+    {name:'Data retention',configured:true,settings:retention}
+  ],retention,note:'Configuration checks only. Store approval, physical-device testing, payment delivery and backup restoration require separate validation.'})
 })
 route('GET', /^\/api\/admin\/studio$/, async (req,res) => {
   requireAdmin(req)
@@ -593,13 +598,9 @@ route('POST', /^\/api\/food\/barcode\/(\d{8,14})$/, async (req, res, match) => {
 const r1 = (v) => Math.round((Number(v) || 0) * 10) / 10
 
 // ---------- static files ----------
-const esc = (v) => String(v).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 /** Operator details shown in the terms and privacy policy (LEGAL_NAME, SUPPORT_EMAIL, LEGAL_ADDRESS). */
-const LEGAL_CONTACT = (() => {
-  const { LEGAL_NAME: name, SUPPORT_EMAIL: email, LEGAL_ADDRESS: address } = process.env
-  if (!name && !email) return ''
-  return [name && esc(name), address && esc(address), email && `<a href="mailto:${esc(email)}">${esc(email)}</a>`].filter(Boolean).join(' · ')
-})()
+const LEGAL = legalConfig(process.env)
+const LEGAL_CONTACT = renderLegalContact(process.env)
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.ico': 'image/x-icon', '.txt': 'text/plain; charset=utf-8', '.woff2': 'font/woff2' }
 const COMPRESSIBLE = new Set(['.html', '.js', '.css', '.svg', '.json', '.webmanifest', '.txt'])
 const fileCache = new Map()
@@ -610,7 +611,7 @@ function loadFile(path) {
   if (cached && cached.mtime === stat.mtimeMs) return cached
   const ext = extname(path)
   let body = readFileSync(path)
-  if (ext === '.html' && LEGAL_CONTACT) body = Buffer.from(body.toString('utf8').replace(/<!--LEGAL-->[\s\S]*?<!--\/LEGAL-->/g, LEGAL_CONTACT))
+  if (ext === '.html') body = Buffer.from(body.toString('utf8').replace(/<!--LEGAL-->[\s\S]*?<!--\/LEGAL-->/g, LEGAL_CONTACT))
   const entry = { body, gz: COMPRESSIBLE.has(ext) && body.length > 1024 ? gzipSync(body) : undefined, type: MIME[ext] || 'application/octet-stream', mtime: stat.mtimeMs, etag: `"${sha256(body).slice(0, 16)}"` }
   fileCache.set(path, entry)
   return entry
@@ -682,7 +683,7 @@ setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(no
 server.requestTimeout = 120_000
 server.listen(PORT, () => {
   const cfg = aiConfig()
-  console.log(`okifit ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · family ${FAMILY_EXTRA + 1} · legal ${LEGAL_CONTACT ? 'set' : 'NOT SET'} · admins ${ADMIN_EMAILS.size}`)
+  console.log(`okifit ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · family ${FAMILY_EXTRA + 1} · legal ${LEGAL.ok ? 'set' : 'NOT SET'} · admins ${ADMIN_EMAILS.size}`)
 })
 
 const shutdown = () => { server.close(() => { db.close(); process.exit(0) }); setTimeout(() => process.exit(0), 5000).unref() }

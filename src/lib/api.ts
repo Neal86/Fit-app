@@ -76,7 +76,7 @@ export const api = {
   logout: (token: string) => request<{ ok: true }>('/api/auth/logout', { method: 'POST', token }),
   deleteAccount: (token: string, password: string) => request<{ ok: true }>('/api/account', { method: 'DELETE', token, body: JSON.stringify({ password }) }),
   pull: (token: string, since: number) => request<PullResult>(`/api/sync?since=${since}`, { token, timeoutMs: 30000 }),
-  push: (token: string, body: ReturnType<typeof buildPush>) => request<{ rev: number }>('/api/sync', { method: 'POST', token, body: JSON.stringify(body), timeoutMs: 30000 }),
+  push: (token: string, body: ReturnType<typeof buildPush>) => request<{ rev: number; settingsApplied?: boolean; settingsUpdatedAt?: number }>('/api/sync', { method: 'POST', token, body: JSON.stringify(body), timeoutMs: 30000 }),
   adminUsers: (token: string, q = '', offset = 0) => request<{items: AdminUser[]; total: number; offset: number}>(`/api/admin/users?q=${encodeURIComponent(q)}&offset=${offset}`, {token}),
   adminAccess: (token: string, id: string, suspended: boolean) => request('/api/admin/users/'+encodeURIComponent(id)+'/access', {token,method:'POST',body:JSON.stringify({suspended})}),
   adminLaunch: (token: string) => request<{checks:{name:string;configured:boolean}[];note:string}>('/api/admin/launch',{token}),

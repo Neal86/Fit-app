@@ -75,16 +75,24 @@ export function StoreProvider({ children }: PropsWithChildren) {
     try {
       // 1. Upload local changes.
       const p = pending.current
+      let settingsStale = false
       if (hasPending(p)) {
         const snapshot: Pending = { settings: p.settings, records: { ...p.records } }
-        await api.push(s.token, buildPush(stateRef.current, snapshot, loadRev()))
+        const ack = await api.push(s.token, buildPush(stateRef.current, snapshot, loadRev()))
         if (!stillCurrent()) return
+        const settingsUnchanged = p.settings === snapshot.settings
         for (const [k, v] of Object.entries(snapshot.records)) if (p.records[k] === v) delete p.records[k]
-        if (p.settings === snapshot.settings) p.settings = 0
+        if (settingsUnchanged) p.settings = 0
         savePending(p)
+        settingsStale = snapshot.settings > 0 && ack.settingsApplied === false
+        // The server may clamp a future-skewed settings timestamp to server time.
+        if (ack.settingsApplied === true && settingsUnchanged && typeof ack.settingsUpdatedAt === 'number' && stateRef.current.settingsUpdatedAt !== ack.settingsUpdatedAt) {
+          commit({ ...stateRef.current, settingsUpdatedAt: ack.settingsUpdatedAt }, undefined, true)
+        }
       }
-      // 2. Download what other devices changed.
-      const result = await api.pull(s.token, loadRev())
+      // 2. Download what other devices changed. A stale settings push needs a full
+      // pull because the newer server settings revision may not exceed our saved rev.
+      const result = await api.pull(s.token, settingsStale ? 0 : loadRev())
       if (!stillCurrent()) return
       if (result.records.length || result.settings) {
         const merged = applyPull(stateRef.current, result, pending.current)

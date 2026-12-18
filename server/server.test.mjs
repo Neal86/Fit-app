@@ -145,6 +145,8 @@ test('telemetry, admin stats and backups', async () => {
   assert.equal(stats.status, 200)
   const launch=await call('/api/admin/launch',{token:admin.body.token})
   assert.equal(launch.body.checks.find(c=>c.name==='Legal contact').configured,false,'support email alone is not complete legal information')
+  assert.equal(launch.body.checks.find(c=>c.name==='Data retention').configured,true)
+  assert.ok('backupMaxAgeDays' in launch.body.retention && 'ledgerAnonymizeDays' in launch.body.retention)
   assert.ok(stats.body.users.total >= 2)
   assert.equal(stats.body.events.find((e) => e.name === 'app_open').count, 2)
   assert.ok(!stats.body.events.some((e) => e.name === 'bogus'))
