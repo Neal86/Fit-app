@@ -21,6 +21,10 @@ services:
       - MAIL_FROM=${MAIL_FROM:-}
       - MAIL_CENTER_URL=${MAIL_CENTER_URL:-}
       - MAIL_CENTER_TOKEN=${MAIL_CENTER_TOKEN:-}
+      # OkiMonkey CRM customer events (all three empty disables delivery)
+      - CRM_EVENTS_URL=${CRM_EVENTS_URL:-}
+      - CRM_EVENT_SECRET=${CRM_EVENT_SECRET:-}
+      - CRM_MODE=${CRM_MODE:-}
       # Public URL used in email links (defaults to the request host)
       - APP_URL=${APP_URL:-}
       # Comma-separated emails that can open /admin
