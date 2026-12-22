@@ -30,7 +30,7 @@ export type Store = {
   showUpgrade: (reason?: string) => void
   refreshAccount: () => Promise<void>
   /** Sign in with a session obtained elsewhere (e.g. after a password reset). */
-  adoptSession: (session: Session) => void
+  adoptSession: (session: Session) => Promise<void>
 }
 
 export const StoreContext = createContext<Store | null>(null)

@@ -43,16 +43,36 @@ export function allRecordKeys(state: AppState) {
   return COLLECTIONS.flatMap((coll) => (state[coll] as Item[]).map((i) => key(coll, i.id)))
 }
 
-export function buildPush(state: AppState, pending: Pending) {
+export function buildPush(state: AppState, pending: Pending, baseRev?: number, accountId?: string) {
   const records: SyncRecord[] = Object.keys(pending.records).map((k) => {
     const { coll, id } = splitKey(k)
     const item = (state[coll] as Item[]).find((i) => i.id === id)
     return { coll, id, data: item ?? null }
   })
   return {
+    ...(baseRev === undefined ? {} : { baseRev }),
+    ...(accountId ? { accountId } : {}),
     records,
     settings: pending.settings ? { data: settingsOf(state), updatedAt: state.settingsUpdatedAt ?? state.updatedAt } : undefined,
   }
+}
+
+/** A change made during a network request may overlap a remote delta.
+ * The revision must not advance unless the delta is our own acknowledged push.
+ * Keep local edits pending for an explicit conflict resolution instead. */
+const canonical = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k,v]) => [k,canonical(v)]))
+  return value
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
+export function pullConflicts(result: PullResult, pending: Pending, sent?: ReturnType<typeof buildPush>) {
+  for (const r of result.records) {
+    if (!pending.records[key(r.coll,r.id)]) continue
+    const own = sent?.records.find(x => x.coll === r.coll && x.id === r.id)
+    if (!own || !same(own.data, r.data)) return true
+  }
+  return !!(result.settings && pending.settings && (!sent?.settings || !same(sent.settings.data, result.settings.data)))
 }
 
 const SORTERS: Partial<Record<Collection, (a: never, b: never) => number>> = {
@@ -89,7 +109,7 @@ export function applyPull(state: AppState, result: PullResult, pending: Pending)
     next = { ...next, [coll]: items }
   }
   const remote = result.settings
-  if (remote && !pending.settings && remote.updatedAt > (state.settingsUpdatedAt ?? 0)) {
+  if (remote && !pending.settings) {
     const d = remote.data
     // Only settings keys: never let a settings payload overwrite record collections.
     next = { ...next, profile: d.profile ?? next.profile, preferences: { ...next.preferences, ...d.preferences }, workouts: d.workouts ?? next.workouts, planSource: d.planSource ?? next.planSource, settingsUpdatedAt: remote.updatedAt }
@@ -105,6 +125,7 @@ export function loadPending(): Pending {
   return { settings: 0, records: {} }
 }
 export function savePending(p: Pending) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)) } catch { /* ignore */ } }
+export const maxPendingCounter = (p: Pending) => Object.values(p.records).reduce((max, v) => Math.max(max, v), Math.max(0, p.settings))
 export const hasPending = (p: Pending) => p.settings > 0 || Object.keys(p.records).length > 0
 export const loadRev = () => Number(localStorage.getItem(REV_KEY) || 0)
 export const saveRev = (rev: number) => { try { localStorage.setItem(REV_KEY, String(rev)) } catch { /* ignore */ } }

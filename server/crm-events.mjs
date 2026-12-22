@@ -68,6 +68,8 @@ export async function crmFlush(db, { env = process.env, fetchImpl = globalThis.f
     let sent = 0, failed = 0, dropped = Number(expired.changes || 0)
     const rows = db.prepare('SELECT id, body, attempts FROM crm_outbox WHERE next_at <= ? ORDER BY created_at, rowid LIMIT 50').all(now())
     for (const row of rows) {
+      // Account deletion may have purged this queued activity during an earlier awaited send.
+      if(!db.prepare('SELECT 1 FROM crm_outbox WHERE id=?').get(row.id))continue
       const t = String(now())
       const signature = createHmac('sha256', env.CRM_EVENT_SECRET).update(t + '.' + row.body).digest('hex')
       let status

@@ -1,10 +1,10 @@
-// Daily consistent SQLite snapshots (VACUUM INTO), keeping the most recent BACKUP_KEEP files.
+// Daily consistent SQLite snapshots (VACUUM INTO), retaining at most 14 UTC dates.
+// A lower BACKUP_KEEP count is allowed; never lengthen beyond the stated maximum.
 import { mkdirSync, readdirSync, statSync, unlinkSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 
 export function startBackups(db, dataDir) {
   const dir = join(dataDir, 'backups')
-  const keep = Math.max(1, Number(process.env.BACKUP_KEEP || 14))
   mkdirSync(dir, { recursive: true })
 
   const run = () => {
@@ -15,8 +15,7 @@ export function startBackups(db, dataDir) {
         db.exec(`VACUUM INTO '${path.replace(/'/g, "''")}'`)
         console.log(`[backup] wrote ${name}`)
       }
-      const files = listBackups(dataDir)
-      for (const f of files.slice(keep)) unlinkSync(join(dir, f.name))
+      pruneBackups(dataDir)
     } catch (err) {
       console.error('[backup] failed:', err?.message || err)
     }
@@ -26,6 +25,18 @@ export function startBackups(db, dataDir) {
   const timer = setInterval(run, 3600_000)
   timer.unref()
   return run
+}
+
+export function pruneBackups(dataDir, now = new Date(), configured = process.env.BACKUP_KEEP) {
+  const requested = Number(configured || 14)
+  const keep = Number.isInteger(requested) && requested > 0 ? Math.min(requested,14) : 14
+  const cutoff = new Date(now.getTime())
+  cutoff.setUTCDate(cutoff.getUTCDate() - 13)
+  const day = cutoff.toISOString().slice(0,10)
+  const files = listBackups(dataDir)
+  const expire = files.filter((f,i) => i >= keep || f.name.slice(8,18) < day)
+  for (const f of expire) unlinkSync(join(dataDir,'backups',f.name))
+  return expire.map(f => f.name)
 }
 
 export function listBackups(dataDir) {

@@ -34,7 +34,7 @@ function ResetForm({ token }: { token: string }) {
     setBusy(true); setError('')
     try {
       const res = await api.reset(token, password)
-      adoptSession({ token: res.token, email: res.email })
+      await adoptSession({ token: res.token, email: res.email, accountId: res.id })
       notify(t('Password updated — you are signed in'))
       navigate('/', { replace: true })
     } catch (err) { setError(t((err as Error).message)) } finally { setBusy(false) }

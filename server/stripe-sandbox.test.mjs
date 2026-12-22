@@ -43,7 +43,7 @@ test('existing production-like data cannot be adopted by staging', () => {
 test('missing or unsafe sandbox config rejects before creating a marker', () => {
   const {dir,env,cleanup} = fixture()
   try {
-    for (const patch of [{ FIT_STRIPE_SANDBOX:'yes' }, {STRIPE_SECRET_KEY:'sk_live_fixture'}, {STRIPE_API_BASE:'http://localhost'}, {STRIPE_PRICE_FAMILY:'price_month'}, {STRIPE_WEBHOOK_SECRET:''}, {STRIPE_PORTAL_CONFIGURATION:''}, {DATA_DIR:''}, {SMTP_URL:'smtps://example.test'}, {AI_API_KEY:'fixture'}, {PRO_EMAILS:'qa@example.test'}]) {
+    for (const patch of [{ FIT_STRIPE_SANDBOX:'yes' }, {STRIPE_SECRET_KEY:'sk_live_fixture'}, {STRIPE_API_BASE:'http://localhost'}, {STRIPE_PRICE_FAMILY:'price_month'}, {STRIPE_WEBHOOK_SECRET:''}, {STRIPE_PORTAL_CONFIGURATION:''}, {DATA_DIR:''}, {SMTP_URL:'smtps://example.test'}, {AI_API_KEY:'fixture'}, {PRO_EMAILS:'qa@example.test'}, {CRM_EVENTS_URL:'https://example.invalid/mail-center/events/fit'}, {CRM_EVENT_SECRET:'fixture'}, {CRM_MODE:'live'}]) {
       assert.throws(() => prepareStripeSandbox({...env,...patch},dir))
       assert.ok(!existsSync(join(dir,'.okifit-stripe-sandbox')))
     }

@@ -16,6 +16,25 @@ export function openDatabase(path) {
       salt TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    -- One durable Checkout attempt per account, until the signed subscription
+    -- event resolves it or Stripe confirms the session expired.
+    CREATE TABLE IF NOT EXISTS stripe_checkout_attempts (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      attempt_id TEXT NOT NULL UNIQUE,
+      plan TEXT NOT NULL,
+      origin TEXT NOT NULL,
+      request_json TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      session_id TEXT
+    );
+    -- Durable per-user critical section across app processes sharing this DB.
+    -- Deliberately not a lease: an orphaned lock requires verified reconciliation.
+    CREATE TABLE IF NOT EXISTS stripe_user_locks (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      lock_id TEXT NOT NULL UNIQUE,
+      operation TEXT NOT NULL CHECK(operation IN ('checkout','webhook','delete')),
+      acquired_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS stripe_subscription_events (
       event_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -109,6 +128,7 @@ export function openDatabase(path) {
   const addCol = (name, ddl) => { if (!userCols.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${ddl}`) }
   // Accounts created before verification existed are treated as verified.
   addCol('verified', 'verified INTEGER NOT NULL DEFAULT 1')
+  addCol('checkout_delete_lock', 'checkout_delete_lock INTEGER NOT NULL DEFAULT 0')
   addCol('last_seen', 'last_seen INTEGER')
   addCol('rev', 'rev INTEGER NOT NULL DEFAULT 0')
   addCol('settings', 'settings TEXT')

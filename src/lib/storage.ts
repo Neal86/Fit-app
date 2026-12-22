@@ -114,4 +114,4 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
 }
 
 /** True when the state holds nothing the user entered. */
-export const isPristine = (s: AppState) => !s.profile.onboardingComplete && !s.logs.length && !s.foodLog.length && !s.weightHistory.length
+export const isPristine = (s: AppState) => !s.profile.onboardingComplete && !s.activeSession && [s.logs,s.foodLog,s.weightHistory,s.water,s.customFoods,s.coachChat,s.savedMeals,s.checkins,s.bodyFatHistory,s.goals,s.measurements,s.healthSteps,s.healthDaily].every(items => !items?.length)

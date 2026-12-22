@@ -4,8 +4,12 @@ const cell = (v: unknown) => {
   if (v === undefined || v === null) return ''
   const s = String(v)
   // Quote when needed; neutralise spreadsheet formulas.
-  const safe = /^[=+\-@]/.test(s) && !/^-?\d/.test(s) ? `'${s}` : s
-  return /[",\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
+  const numeric = typeof v === 'number' || /^[+-]?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(s)
+  // Spreadsheet engines may ignore leading whitespace/control characters.
+  // eslint-disable-next-line no-control-regex -- control prefixes can bypass spreadsheet formula guards
+  const unsafe = /^[\s\u0000-\u001f\ufeff]*[=+\-@]/.test(s) || /^[\t\r\n]/.test(s)
+  const safe = unsafe && !numeric ? `'${s}` : s
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe
 }
 const rows = (header: string[], data: unknown[][]) => [header, ...data].map((r) => r.map(cell).join(',')).join('\n') + '\n'
 

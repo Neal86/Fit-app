@@ -1,3 +1,4 @@
+import { deleteAccountAndNotify } from './account-data.mjs'
 import { challengeSchema, listChallenges, changeChallenge } from './challenges.mjs'
 import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
 import { studioOverview, metrics } from './studio.mjs'
@@ -189,7 +190,7 @@ route('POST', /^\/api\/auth\/register$/, async (req, res) => {
   recordCampaign(db, id, campaign)
   countEvent('signup')
   await sendVerification(req, id, normalized, langOf(lang)).catch(() => console.error('[mail] verification delivery failed'))
-  json(res, 201, { token: createSession(id), email: normalized, verified: !!verified, admin: false })
+  json(res, 201, { id, token: createSession(id), email: normalized, verified: !!verified, admin: false })
 })
 
 route('POST', /^\/api\/auth\/login$/, async (req, res) => {
@@ -203,7 +204,7 @@ route('POST', /^\/api\/auth\/login$/, async (req, res) => {
   if (user.suspended) throw new HttpError(403, 'Account access is suspended. Contact support.')
   db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id)
   crmEmit(db, 'login', user.id, { key: new Date().toISOString().slice(0, 10) })
-  json(res, 200, { token: createSession(user.id), email: user.email, verified: !!user.verified && (!ADMIN_EMAILS.has(user.email) || !!user.email_confirmed_at), admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
+  json(res, 200, { id:user.id, token: createSession(user.id), email: user.email, verified: !!user.verified && (!ADMIN_EMAILS.has(user.email) || !!user.email_confirmed_at), admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
 })
 
 route('POST', /^\/api\/auth\/forgot$/, async (req, res) => {
@@ -230,7 +231,7 @@ route('POST', /^\/api\/auth\/reset$/, async (req, res) => {
   })
   crmEmit(db, 'reset', userId)
   const user = db.prepare('SELECT email,email_confirmed_at FROM users WHERE id = ?').get(userId)
-  json(res, 200, { token: createSession(userId), email: user.email, verified: true, admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
+  json(res, 200, { id:userId, token: createSession(userId), email: user.email, verified: true, admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
 })
 
 route('POST', /^\/api\/auth\/verify$/, async (req, res) => {
@@ -271,13 +272,7 @@ route('DELETE', /^\/api\/account$/, async (req, res) => {
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(user.id)
   if (!row || !(await verifyPassword(row, password))) throw new HttpError(403, 'Password is incorrect.')
   await cancelSubscription(db, user.id)
-  db.exec('BEGIN')
-  try {
-    for (const table of ['states', 'records', 'tokens', 'sessions', 'ai_usage']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(user.id)
-    db.prepare('DELETE FROM users WHERE id = ?').run(user.id)
-    db.exec('COMMIT')
-  } catch (err) { db.exec('ROLLBACK'); throw err }
-  crmEmit(db, 'withdraw', user.id, { key: 'withdraw' })
+  deleteAccountAndNotify(db, user.id)
   json(res, 200, { ok: true })
 })
 
@@ -290,8 +285,10 @@ route('GET', /^\/api\/sync$/, async (req, res, _m, url) => {
 })
 
 route('POST', /^\/api\/sync$/, async (req, res) => {
-  const user = requireUser(req)
-  json(res, 200, push(db, user.id, await readJson(req, 20 * 1024 * 1024)))
+  requireUser(req)
+  const body=await readJson(req, 20 * 1024 * 1024)
+  const user=requireUser(req) // deletion/suspension may have revoked the session during body upload
+  json(res, 200, push(db, user.id, body))
 })
 
 const nativeLimit = limiter(20, 60000)
@@ -432,28 +429,14 @@ function crmStripeUser(event) {
   const customer = stripeCustomerId(o)
   return customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(customer)?.id
 }
-function crmStripeCustomerUser(o) {
-  const customer = stripeCustomerId(o)
-  return customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(customer)?.id
-}
-
 route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
   const event = verifyWebhook(await readRaw(req, 1024 * 1024), req.headers['stripe-signature'])
   const outcome = await handleEvent(db, event)
-  recordMoney(db, event)
+  transaction(db,()=>{const money=recordMoney(db,event);if(money)crmEmit(db,money.type,money.userId,money)})
   if (outcome) countEvent(`pro_${outcome}`)
   if (outcome === 'checkout' || outcome === 'subscribed' || outcome === 'churned') {
     const userId = crmStripeUser(event)
     if (userId && event.id) crmEmit(db, 'subscription', userId, { key: event.id })
-  }
-  const o = event.data?.object
-  if (o && (event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded') && o.amount_paid > 0) {
-    const userId = crmStripeCustomerUser(o)
-    if (userId) crmEmit(db, 'order', userId, { key: 'inv/' + o.id, currency: o.currency, cents: o.amount_paid, payment: o.id })
-  }
-  if (o && event.type === 'charge.refunded' && o.amount_refunded > 0) {
-    const userId = crmStripeCustomerUser(o)
-    if (userId) crmEmit(db, 'refund', userId, { key: 'ref/' + o.id + '/' + o.amount_refunded, currency: o.currency, cents: o.amount_refunded, payment: o.id })
   }
   json(res, 200, { received: true })
 })
@@ -470,8 +453,8 @@ route('POST', /^\/api\/telemetry$/, async (req, res) => {
   if (err && typeof err.message === 'string') {
     countEvent('client_error')
     db.prepare('INSERT INTO client_errors (ts, message, stack, url, ua, version) VALUES (?, ?, ?, ?, ?, ?)').run(
-      now(), err.message.slice(0, 500), String(err.stack || '').slice(0, 4000) || null,
-      String(err.url || '').replace(/[?#].*$/, '').slice(0, 300) || null, String(req.headers['user-agent'] || '').slice(0, 300), String(err.version || '').slice(0, 20) || null)
+      now(), /^(app|promise|window): (Error|TypeError|RangeError)$/.test(err.message) ? err.message : 'app: Error', null,
+      null, null, typeof err.version === 'string' && /^[0-9]{1,4}[.][0-9]{1,4}[.][0-9]{1,4}$/.test(err.version) ? err.version : null)
     db.prepare('DELETE FROM client_errors WHERE id <= (SELECT MAX(id) - 5000 FROM client_errors)').run()
   }
   json(res, 202, { ok: true })
@@ -729,7 +712,7 @@ const server = http.createServer(async (req, res) => {
 setInterval(() => db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(now()), 3600_000).unref()
 
 server.requestTimeout = 120_000
-server.listen(PORT, () => {
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => {
   const cfg = aiConfig()
   console.log(`okifit ${APP_VERSION} listening on :${PORT} · data ${DATA_DIR} · billing ${billingConfigured() ? 'on' : 'off'} · AI ${cfg.enabled ? `on (${cfg.model}${cfg.vision ? `, vision ${cfg.visionModel}` : ''})` : 'off'} · mail ${mailConfigured() ? 'on' : 'off'} · family ${FAMILY_EXTRA + 1} · legal ${LEGAL_CONTACT ? 'set' : 'NOT SET'} · admins ${ADMIN_EMAILS.size}`)
 })

@@ -27,12 +27,18 @@ export function recordMoney(db,event) {
  if(!/^[a-z]{3}$/.test(currency)||typeof o.id!=='string')return
  if(event.type==='charge.refunded'){
   if(!Number.isSafeInteger(o.amount_refunded)||o.amount_refunded<0)return
+  const previous=db.prepare('SELECT amount,customer_id,currency FROM payment_refunds WHERE charge_id=?').get(o.id)
+  if(previous && (previous.customer_id!==customer || previous.currency!==currency))return
+  const delta=o.amount_refunded-(previous?.amount??0)
+  if(delta<=0)return
   db.prepare(`INSERT INTO payment_refunds VALUES (?,?,?,?,?,?) ON CONFLICT(charge_id) DO UPDATE SET
-   amount=MAX(payment_refunds.amount,excluded.amount),updated_at=MAX(payment_refunds.updated_at,excluded.updated_at)`)
+   amount=excluded.amount,updated_at=MAX(payment_refunds.updated_at,excluded.updated_at)`)
    .run(o.id,user.id,customer,o.amount_refunded,currency,Math.min(Date.now(),Number(event.created||0)*1000||Date.now()))
+  return {type:'refund',userId:user.id,key:'ref/'+o.id+'/'+o.amount_refunded,currency,cents:delta,payment:o.id}
  }else{
   if(!Number.isSafeInteger(o.amount_paid)||o.amount_paid<0||o.paid===false)return
-  db.prepare('INSERT OR IGNORE INTO payment_receipts VALUES (?,?,?,?,?,?)').run(o.id,user.id,customer,o.amount_paid,currency,Number(o.status_transitions?.paid_at??event.created??Date.now()/1000)*1000)
+  const added=db.prepare('INSERT OR IGNORE INTO payment_receipts VALUES (?,?,?,?,?,?)').run(o.id,user.id,customer,o.amount_paid,currency,Number(o.status_transitions?.paid_at??event.created??Date.now()/1000)*1000)
+  if(added.changes && o.amount_paid>0)return {type:'order',userId:user.id,key:'inv/'+o.id,currency,cents:o.amount_paid,payment:o.id}
  }
 }
 export function moneyReport(db) {

@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../i18n'
 import { api } from '../lib/api'
+import { detachDeletedAccount } from '../lib/accountScope'
 import { useStore } from '../storeContext'
 
 export default function DeleteAccount() {
   const { t } = useI18n()
-  const { session, signOut } = useStore()
+  const { session, deleteAccount } = useStore()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [deleted, setDeleted] = useState(false)
@@ -20,9 +21,13 @@ export default function DeleteAccount() {
     setBusy(true)
     setError('')
     try {
-      const { token } = await api.login(email, password)
-      await api.deleteAccount(token, password)
-      if (session?.email.toLowerCase() === email) await signOut()
+      if (session?.email.toLowerCase() === email) {
+        await deleteAccount(password)
+      } else {
+        const { token } = await api.login(email, password)
+        await api.deleteAccount(token, password)
+        detachDeletedAccount(localStorage, email)
+      }
       setDeleted(true)
     } catch (err) {
       setError(t((err as Error).message))
@@ -40,7 +45,7 @@ export default function DeleteAccount() {
           <p role="status">{t('Account and cloud data deleted')}</p>
         ) : (
           <>
-            <p>{t('This permanently deletes your account and all cloud data. Data on this device stays unless you reset the app.')}</p>
+            <p>{t('This deletes your account and live cloud fitness data. Disconnected payment records and time-limited backups may remain. Local data and exported files are not automatically erased; export or clear them yourself.')}</p>
             <form className="form auth-form" onSubmit={submit}>
               <label>{t('Email')}<input name="email" type="email" autoComplete="username" required /></label>
               <label>{t('Confirm with your password')}<input name="password" type="password" autoComplete="current-password" required /></label>

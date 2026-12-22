@@ -9,6 +9,7 @@ import { Modal, PageHeader, SectionTitle, Segmented, Toggle } from '../component
 import { AuthForm } from '../components/AuthForm'
 import { createInitialState } from '../data'
 import { mergeStates, migrate } from '../lib/storage'
+import { unboundBackupExports } from '../lib/accountScope'
 import { generatePlan } from '../lib/training'
 import { ACTIVITY_LABEL, dailyTargets } from '../lib/nutrition'
 import { today } from '../lib/dates'
@@ -66,6 +67,13 @@ export default function ProfilePage() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
   const exportData = () => download(JSON.stringify(state, null, 2), `oakifit-backup-${today()}.json`, 'application/json')
+  const exportLegacy = () => {
+    if(session)return
+    if(!confirm(lang==='zh'?'这些是本设备上无法确认账号归属的旧备份，可能含私人健康记录。仅在你拥有这些数据时导出；不会自动上传或绑定。':'These are unverified older backups on this device and may contain private health data. Export only data you own. Nothing will be uploaded or linked automatically.'))return
+    const backups=unboundBackupExports(localStorage)
+    if(!backups.length){notify(lang==='zh'?'没有可读取的旧备份；原始文件未改动。':'No readable legacy backups; originals remain untouched.');return}
+    backups.forEach((backup,i)=>download(JSON.stringify(backup,null,2),`oakifit-legacy-local-${today()}-${i+1}.json`,'application/json'))
+  }
   const exportCsv = (kind: 'food' | 'workouts' | 'weight') => {
     // BOM so Excel opens UTF-8 (Chinese food names) correctly.
     download('\ufeff' + toCsv(state, kind), `oakifit-${kind}-${today()}.csv`, 'text/csv;charset=utf-8')
@@ -257,6 +265,7 @@ export default function ProfilePage() {
           <SectionTitle title={t('Your data')} subtitle={t('Portable and under your control')} />
           <div className="data-actions">
             <button className="secondary-button" onClick={exportData}><Download size={16} />{t('Export backup')}</button>
+            {!session && <button className="secondary-button" onClick={exportLegacy}><Download size={16} />{lang==='zh'?'导出隔离旧备份':'Export isolated older backups'}</button>}
             <button className="secondary-button" onClick={() => fileRef.current?.click()}><Upload size={16} />{t('Import backup')}</button>
             <input ref={fileRef} hidden type="file" accept="application/json,.json" onChange={(e) => void importData(e.target.files?.[0])} />
             <button className="secondary-button danger" onClick={reset}><RotateCcw size={16} />{t('Reset app')}</button>
@@ -288,7 +297,7 @@ export default function ProfilePage() {
 
       {deleting && <Modal title={t('Delete account')} onClose={() => setDeleting(false)}>
         <p>{t('Apple and Google subscriptions must be cancelled in your store account before deleting your account.')}</p>
-        <p>{t('This permanently deletes your account and all cloud data. Data on this device stays unless you reset the app.')}</p>
+        <p>{t('This deletes your account and live cloud fitness data. Disconnected payment records and time-limited backups may remain. Local data and exported files are not automatically erased; export or clear them yourself.')}</p>
         <label className="form"><span>{t('Confirm with your password')}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></span></label>
         {deleteError && <p className="form-note warn" role="alert">{deleteError}</p>}
         <div className="modal-actions"><button className="secondary-button" onClick={() => setDeleting(false)}>{t('Cancel')}</button><button className="primary-button danger-fill" disabled={!password} onClick={() => void doDelete()}>{t('Delete permanently')}</button></div>
