@@ -2,7 +2,7 @@ import { transaction } from './db.mjs'
 import { nativeEntitlement } from './native-billing.mjs'
 import { isSandboxEventAllowed } from './stripe-sandbox.mjs'
 // Pro subscriptions via Stripe Checkout + webhooks, using the REST API directly (no SDK).
-import { createHmac, timingSafeEqual } from 'node:crypto'
+import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
 
 const API = process.env.STRIPE_API_BASE || 'https://api.stripe.com/v1'
 const DEFAULT_PRICES = { monthly: { amount: 999, currency: 'usd' }, yearly: { amount: 5999, currency: 'usd' }, family: { amount: 8999, currency: 'usd' } }
@@ -32,10 +32,10 @@ function form(obj, prefix = '', out = new URLSearchParams()) {
   return out
 }
 
-async function stripe(method, path, body) {
+async function stripe(method, path, body, idempotencyKey) {
   const res = await fetch(`${API}${path}`, {
     method,
-    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20' },
+    headers: { Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`, 'Content-Type': 'application/x-www-form-urlencoded', 'Stripe-Version': '2024-06-20', ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) },
     body: body ? form(body).toString() : undefined,
     signal: AbortSignal.timeout(20000),
   }).catch(() => { throw new BillingError('The payment service is not responding. Try again.') })
@@ -122,25 +122,80 @@ export function useAi(db, user, now = Date.now()) {
   return () => db.prepare('DELETE FROM ai_usage WHERE rowid = ?').run(lastInsertRowid)
 }
 
+// A durable reservation precedes any provider call, so simultaneous requests
+// (including different plans) cannot both create a trial. A retry uses the same
+// Stripe idempotency key and the exact persisted request, not current settings.
+const checkoutInFlight = new Set()
+const ATTEMPT_RETRY_MS = 15 * 60_000
+const attemptFor = (db, id) => db.prepare('SELECT * FROM stripe_checkout_attempts WHERE user_id=?').get(id)
+const removeAttempt = (db, id, key) => db.prepare('DELETE FROM stripe_checkout_attempts WHERE user_id=? AND attempt_id=?').run(id,key)
+function checkoutConflict() {
+  return new BillingError('A checkout is already open or awaiting confirmation. Finish it or wait for it to expire before trying again.', 409)
+}
+function requireOpenSession(session) {
+  if (session?.status !== 'open' || typeof session.id !== 'string' || !session.id || typeof session.url !== 'string' || !session.url) throw checkoutConflict()
+  return session.url
+}
 export async function createCheckout(db, user, plan, origin) {
   if (!billingConfigured()) throw new BillingError('Subscriptions are not available yet.', 503)
   if (!Object.hasOwn(PRICE_ENV, plan) || (plan === 'family' && !familyConfigured())) throw new BillingError('Unknown plan.', 400)
-  const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until FROM users WHERE id = ?').get(user.id)
-  if ((row.pro_until ?? 0) > Date.now() || nativeEntitlement(db, user.id)) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
-  const session = await stripe('POST', '/checkout/sessions', {
-    mode: 'subscription',
-    line_items: { 0: { price: process.env[PRICE_ENV[plan]], quantity: 1 } },
-    ...(row.stripe_customer_id ? { customer: row.stripe_customer_id } : { customer_email: row.email }),
-    client_reference_id: user.id,
-    allow_promotion_codes: 'true',
-    // Optional: let Stripe Tax add sales tax / VAT (needs Stripe Tax set up in the dashboard).
-    ...(process.env.STRIPE_AUTOMATIC_TAX === '1' ? { automatic_tax: { enabled: 'true' }, ...(row.stripe_customer_id ? { customer_update: { address: 'auto' } } : {}) } : {}),
-    subscription_data: { metadata: { user_id: user.id }, ...(plan !== 'monthly' && !row.trial_used ? { trial_period_days: TRIAL_DAYS } : {}) },
-    metadata: { user_id: user.id },
-    success_url: `${origin}/pro?checkout=success`,
-    cancel_url: `${origin}/pro?checkout=cancel`,
+  const attempt = transaction(db, () => {
+    const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until, suspended, checkout_delete_lock FROM users WHERE id = ?').get(user.id)
+    if (!row || row.suspended) throw new BillingError('Account unavailable.', 403)
+    if (row.checkout_delete_lock) throw checkoutConflict()
+    if ((row.pro_until ?? 0) > Date.now() || nativeEntitlement(db, user.id)) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
+    const old = attemptFor(db,user.id)
+    if (old) return old
+    const key=randomUUID(), created=Date.now()
+    const payload={
+      mode: 'subscription',
+      line_items: { 0: { price: process.env[PRICE_ENV[plan]], quantity: 1 } },
+      ...(row.stripe_customer_id ? { customer: row.stripe_customer_id } : { customer_email: row.email }),
+      client_reference_id: user.id,
+      allow_promotion_codes: 'true',
+      ...(process.env.STRIPE_AUTOMATIC_TAX === '1' ? { automatic_tax: { enabled: 'true' }, ...(row.stripe_customer_id ? { customer_update: { address: 'auto' } } : {}) } : {}),
+      subscription_data: { metadata: { user_id: user.id, checkout_attempt: key }, ...(plan !== 'monthly' && !row.trial_used ? { trial_period_days: TRIAL_DAYS } : {}) },
+      metadata: { user_id: user.id, checkout_attempt: key },
+      // Explicit one-hour expiry; never assume expiry locally. Stripe confirms it.
+      expires_at: Math.floor(created/1000)+3600,
+      success_url: `${origin}/pro?checkout=success`,
+      cancel_url: `${origin}/pro?checkout=cancel`,
+    }
+    db.prepare('INSERT INTO stripe_checkout_attempts(user_id,attempt_id,plan,origin,request_json,created_at) VALUES(?,?,?,?,?,?)')
+      .run(user.id,key,plan,origin,JSON.stringify(payload),created)
+    return attemptFor(db,user.id)
   })
-  return session.url
+  if (checkoutInFlight.has(attempt.attempt_id)) throw checkoutConflict()
+  checkoutInFlight.add(attempt.attempt_id)
+  let expired=false
+  try {
+    if (attempt.session_id) {
+      const session=await stripe('GET',`/checkout/sessions/${encodeURIComponent(attempt.session_id)}`)
+      if (session.id !== attempt.session_id) throw checkoutConflict()
+      if (session.status==='expired') {
+        removeAttempt(db,user.id,attempt.attempt_id)
+        expired=true
+      } else {
+        if (attempt.plan!==plan || attempt.origin!==origin) throw checkoutConflict()
+        if (attemptFor(db,user.id)?.attempt_id!==attempt.attempt_id) throw checkoutConflict()
+        return requireOpenSession(session)
+      }
+    } else {
+      if (attempt.plan!==plan || attempt.origin!==origin) throw checkoutConflict()
+      // Unknown provider outcome: retry with exactly the same key only well
+      // inside Stripe's idempotency retention window; later require support.
+      if (Date.now()-attempt.created_at>ATTEMPT_RETRY_MS) throw checkoutConflict()
+      const session=await stripe('POST','/checkout/sessions',JSON.parse(attempt.request_json),attempt.attempt_id)
+      const url=requireOpenSession(session)
+      const stored=db.prepare('UPDATE stripe_checkout_attempts SET session_id=? WHERE user_id=? AND attempt_id=?').run(session.id,user.id,attempt.attempt_id)
+      if (!stored.changes) throw checkoutConflict()
+      return url
+    }
+  } finally {
+    checkoutInFlight.delete(attempt.attempt_id)
+  }
+  if(expired) return createCheckout(db,user,plan,origin)
+  throw checkoutConflict()
 }
 
 export async function createPortal(db, user, origin) {
@@ -152,11 +207,34 @@ export async function createPortal(db, user, origin) {
 
 /** Cancel immediately (used when an account is deleted). */
 export async function cancelSubscription(db, userId) {
+  const locked=db.prepare('UPDATE users SET checkout_delete_lock=1 WHERE id=? AND checkout_delete_lock=0').run(userId)
+  if(!locked.changes) throw checkoutConflict()
+  try {
+  // Account deletion must not discard an outstanding provider Checkout.
+  // Unknown / completed-but-unconfirmed outcomes are intentionally fail-closed.
+  const attempt=attemptFor(db,userId)
+  if (attempt) {
+    if (!billingConfigured() || !attempt.session_id || checkoutInFlight.has(attempt.attempt_id)) throw checkoutConflict()
+    checkoutInFlight.add(attempt.attempt_id)
+    try {
+      let session=await stripe('GET',`/checkout/sessions/${encodeURIComponent(attempt.session_id)}`)
+      if(session.id!==attempt.session_id) throw checkoutConflict()
+      if(session.status==='open') session=await stripe('POST',`/checkout/sessions/${encodeURIComponent(attempt.session_id)}/expire`,{},attempt.attempt_id+'-expire')
+      if(session.id!==attempt.session_id || session.status!=='expired') throw checkoutConflict()
+      // Keep the reservation until the account deletion cascade removes it;
+      // a concurrent checkout cannot start while cancellation is in flight.
+    } finally { checkoutInFlight.delete(attempt.attempt_id) }
+  }
   const row = db.prepare('SELECT sub_id, sub_status FROM users WHERE id = ?').get(userId)
   if (!row?.sub_id || !PRO_STATUSES.has(row.sub_status)) return
   // Never discard the account's only subscription reference if cancellation failed.
   if (!billingConfigured()) throw new BillingError('Subscription cancellation is unavailable. Contact support before deleting this account.', 503)
   await stripe('DELETE', `/subscriptions/${encodeURIComponent(row.sub_id)}`)
+  } catch(err) {
+    db.prepare('UPDATE users SET checkout_delete_lock=0 WHERE id=?').run(userId)
+    throw err
+  }
+
 }
 
 export function verifyWebhook(raw, header, secret = process.env.STRIPE_WEBHOOK_SECRET, now = Date.now()) {
@@ -213,6 +291,12 @@ export async function handleEvent(db, event) {
       .run(event.id, userId, sub.id, created, Number(terminal))
     if (!inserted.changes) return
     applySubscription(db, userId, sub)
+    const pending=attemptFor(db,userId)
+    if (pending && (PRO_STATUSES.has(sub.status) || terminal) &&
+        (sub.metadata?.checkout_attempt===pending.attempt_id ||
+          (checkout && (obj.metadata?.checkout_attempt===pending.attempt_id || obj.id===pending.session_id)))) {
+      removeAttempt(db,userId,pending.attempt_id)
+    }
     if (checkout) return 'checkout'
     return event.type === 'customer.subscription.created' ? 'subscribed' : event.type === 'customer.subscription.deleted' ? 'churned' : undefined
   })

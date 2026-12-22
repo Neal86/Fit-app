@@ -26,7 +26,7 @@ const CASES=[
 ['T15','Guest/Pro ad-free; AI and diagnostics opt-out','browser request domains, explicit permissions; native separate'],
 ['T16','Cancel/expire and cleanup test accounts','cancel failure prevents deletion; success removes account; no production touched']
 ];
-const sha='287f02d6b4cc7c9c986b1bad46d2c95bced394f7';
+const stagedBaseline='287f02d6b4cc7c9c986b1bad46d2c95bced394f7';
 const safeRef=/^[A-Za-z0-9][A-Za-z0-9._-]{2,79}$/;
 function result(id,status,evidence){assert(CASES.some(c=>c[0]===id));assert(['operator-pass','operator-fail','blocked','mock-pass'].includes(status));assert(safeRef.test(evidence));return {id,status,evidence}}
 function save(path,data){if(existsSync(path))throw Error('output exists: choose a new filename');writeFileSync(path,JSON.stringify(data,null,2)+'\n',{flag:'wx'})}
@@ -48,7 +48,7 @@ async function mock(){
     const form=new URLSearchParams(opt.body||'');calls.push({path:u.pathname,method:opt.method,form});
     const reply=(obj,status=200)=>new Response(JSON.stringify(obj),{status});
     if(u.pathname.startsWith('/v1/prices/'))return reply({unit_amount:({price_m:999,price_y:5999,price_f:8999})[u.pathname.split('/').pop()],currency:'usd',livemode:false,active:true});
-    if(u.pathname==='/v1/checkout/sessions')return decline?reply({error:{message:'synthetic decline'}},402):reply({url:'https://checkout.stripe.invalid/test'});
+    if(u.pathname==='/v1/checkout/sessions')return decline?reply({error:{message:'synthetic decline'}},402):reply({id:'cs_'+form.get('client_reference_id'),status:'open',url:'https://checkout.stripe.invalid/test'});
     if(u.pathname==='/v1/billing_portal/sessions')return reply({url:'https://billing.stripe.invalid/test'});
     if(u.pathname.startsWith('/v1/subscriptions/'))return opt.method==='DELETE'?reply(cancelFail?{error:{message:'synthetic failure'}}:{},cancelFail?503:200):reply(subscription);
     throw Error('Unexpected mocked path '+u.pathname);
@@ -64,9 +64,9 @@ async function mock(){
   const test=async(id,fn,label='application-code-mock')=>{await fn();rows.push(result(id,'mock-pass',label));console.log(id,'PASS',label)};
   try{
     await test('T01',async()=>{assert.equal((await prices()).monthly.amount,999);await createCheckout(db,{id:'a'},'monthly',origin);let f=calls.at(-1).form;assert.equal(f.get('line_items[0][price]'),'price_m');assert.equal(f.get('cancel_url'),origin+'/pro?checkout=cancel');assert(!isPro('a'))});
-    await test('T02',async()=>{decline=true;await assert.rejects(createCheckout(db,{id:'a'},'monthly',origin));decline=false;assert(!isPro('a'));assert.equal(db.prepare('SELECT count(*) n FROM payment_receipts').get().n,0)},'provider-error-mock-not-3DS');
-    await test('T03',async()=>{await send('checkout.session.completed',{mode:'subscription',client_reference_id:'a',customer:'cus_a',subscription:'sub_a'});assert(isPro('a'));assert(!isPro('b'))});
-    await test('T04',async()=>{await createCheckout(db,{id:'c'},'yearly',origin);assert.equal(calls.at(-1).form.get('subscription_data[trial_period_days]'),'7');let c={id:'sub_c',customer:'cus_c',status:'trialing',trial_end:sec+7*day,current_period_end:sec+7*day,metadata:{user_id:'c'},items:{data:[{price:{id:'price_y',recurring:{interval:'year'}}}]}};await send('customer.subscription.created',c);await assert.rejects(createCheckout(db,{id:'c'},'yearly',origin),{status:409});await send('customer.subscription.deleted',{...c,status:'canceled'});await createCheckout(db,{id:'c'},'yearly',origin);assert.equal(calls.at(-1).form.has('subscription_data[trial_period_days]'),false);assert.equal(db.prepare('SELECT count(*) n FROM payment_receipts').get().n,0)},'sequential-trial-mock');
+    await test('T02',async()=>{decline=true;await assert.rejects(createCheckout(db,{id:'e'},'monthly',origin));decline=false;assert(!isPro('e'));assert.equal(db.prepare('SELECT count(*) n FROM payment_receipts').get().n,0)},'provider-error-mock-not-3DS');
+    await test('T03',async()=>{await send('checkout.session.completed',{id:'cs_a',mode:'subscription',client_reference_id:'a',customer:'cus_a',subscription:'sub_a'});assert(isPro('a'));assert(!isPro('b'))});
+    await test('T04',async()=>{await createCheckout(db,{id:'c'},'yearly',origin);assert.equal(calls.at(-1).form.get('subscription_data[trial_period_days]'),'7');let c={id:'sub_c',customer:'cus_c',status:'trialing',trial_end:sec+7*day,current_period_end:sec+7*day,metadata:{user_id:'c',checkout_attempt:db.prepare('SELECT attempt_id FROM stripe_checkout_attempts WHERE user_id=?').get('c').attempt_id},items:{data:[{price:{id:'price_y',recurring:{interval:'year'}}}]}};await send('customer.subscription.created',c);await assert.rejects(createCheckout(db,{id:'c'},'yearly',origin),{status:409});await send('customer.subscription.deleted',{...c,status:'canceled'});await createCheckout(db,{id:'c'},'yearly',origin);assert.equal(calls.at(-1).form.has('subscription_data[trial_period_days]'),false);assert.equal(db.prepare('SELECT count(*) n FROM payment_receipts').get().n,0)},'sequential-trial-mock');
     await test('T05',async()=>{await createPortal(db,{id:'a'},origin);assert.equal(calls.at(-1).form.get('customer'),'cus_a');assert.equal(calls.at(-1).form.get('return_url'),origin+'/profile');await assert.rejects(createPortal(db,{id:'b'},origin),{status:400})});
     await test('T06',async()=>{await send('customer.subscription.updated',change({cancel_at_period_end:true}));assert(entitlement(db,{id:'a'},now).cancelAtPeriodEnd);assert(isPro('a'));assert(!isPro('a',(sec+30*day+1)*1000))});
     await test('T07',async()=>{await send('customer.subscription.updated',change({cancel_at_period_end:false}));assert(isPro('a'));assert(!entitlement(db,{id:'a'},now).cancelAtPeriodEnd)});
@@ -79,7 +79,7 @@ async function mock(){
     await test('T14',async()=>{await send('invoice.paid',{id:'in_foreign',customer:'cus_other',currency:'usd',amount_paid:9999,paid:true});assert.deepEqual(moneyReport(db).currencies,[{currency:'usd',gross:999,refunds:250,invoices:1}])});
     await test('T15',async()=>{assert.throws(()=>result('T15','operator-pass','https://secret.invalid'));assert.throws(()=>result('T15','auto-pass','fixture'));assert.equal(result('T15','blocked','native-traffic-pending').status,'blocked')},'checklist-evidence-guard-only');
     await test('T16',async()=>{cancelFail=true;await assert.rejects(cancelSubscription(db,'d'));assert(db.prepare('SELECT id FROM users WHERE id=?').get('d'));cancelFail=false;await cancelSubscription(db,'d');assert(deleteAccountData(db,'d'));assert(!db.prepare('SELECT id FROM users WHERE id=?').get('d'));assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])});
-    assert.equal(rows.length,16);return {mode:'mock',stageSourceReference:sha,actualStripeRequests:0,realPayments:0,rows,fixtureOnly:true}
+    assert.equal(rows.length,16);return {mode:'mock',stageSourceReference:stagedBaseline,actualStripeRequests:0,realPayments:0,rows,fixtureOnly:true}
   }finally{db.close()}
 }
 async function checklist(path){

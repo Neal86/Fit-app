@@ -40,6 +40,7 @@ http.createServer(async (req, res) => {
 
 // ---------- Stripe ----------
 const PRICES = { price_m: { unit_amount: 999, interval: 'month' }, price_y: { unit_amount: 5999, interval: 'year' }, price_f: { unit_amount: 8999, interval: 'year' } }
+const checkoutKeys = new Map()
 const sessions = new Map() // cs id → { price, user, success, cancel, trial, customer }
 const subs = new Map() // sub id → subscription object
 const stripeCalls = []
@@ -76,10 +77,13 @@ http.createServer(async (req, res) => {
     if (!s) return send(res, 404, 'unknown session', 'text/plain')
     if (url.searchParams.get('do') === 'cancel') { res.writeHead(302, { Location: s.cancel }); return res.end() }
     if (url.searchParams.get('do') === 'pay') {
+      if (s.status !== 'open') return send(res,409,'checkout not open','text/plain')
+      s.status='complete'
       const subId = `sub_${++seq}`
       const sub = subscription(subId, s.customer, s.price, s.user, { trial: s.trial })
+      sub.metadata.checkout_attempt=s.attempt
       subs.set(subId, sub)
-      await webhook('checkout.session.completed', { id: path.slice(5), mode: 'subscription', client_reference_id: s.user, customer: s.customer, subscription: subId, metadata: { user_id: s.user } })
+      await webhook('checkout.session.completed', { id: path.slice(5), mode: 'subscription', client_reference_id: s.user, customer: s.customer, subscription: subId, metadata: { user_id: s.user, checkout_attempt: s.attempt } })
       await webhook('customer.subscription.created', sub)
       res.writeHead(302, { Location: s.success }); return res.end()
     }
@@ -104,9 +108,18 @@ http.createServer(async (req, res) => {
   let m
   if ((m = path.match(/^\/v1\/prices\/(\w+)$/)) && PRICES[m[1]]) return send(res, 200, { id: m[1], unit_amount: PRICES[m[1]].unit_amount, currency: 'usd' })
   if (path === '/v1/checkout/sessions' && req.method === 'POST') {
+    const key=req.headers['idempotency-key']
+    const known=checkoutKeys.get(key)
+    if(known) return send(res,200,{id:known,status:sessions.get(known).status,url:`http://127.0.0.1:3398/pay/${known}`})
     const id = `cs_${++seq}`
-    sessions.set(id, { price: form['line_items[0][price]'], user: form.client_reference_id, success: form.success_url, cancel: form.cancel_url, trial: !!form['subscription_data[trial_period_days]'], customer: form.customer || `cus_${seq}` })
-    return send(res, 200, { id, url: `http://127.0.0.1:3398/pay/${id}` })
+    sessions.set(id, { price: form['line_items[0][price]'], user: form.client_reference_id, success: form.success_url, cancel: form.cancel_url, trial: !!form['subscription_data[trial_period_days]'], customer: form.customer || `cus_${seq}`, attempt: form['metadata[checkout_attempt]'], status:'open' })
+    if(key)checkoutKeys.set(key,id)
+    return send(res, 200, { id, status:'open', url: `http://127.0.0.1:3398/pay/${id}` })
+  }
+  if ((m=path.match(/^\/v1\/checkout\/sessions\/(\w+)(\/expire)?$/)) && sessions.has(m[1])) {
+    const session=sessions.get(m[1])
+    if(m[2] && req.method==='POST') { if(session.status!=='open')return send(res,409,{error:{message:'not open'}});session.status='expired' }
+    return send(res,200,{id:m[1],status:session.status,url:session.status==='open'?`http://127.0.0.1:3398/pay/${m[1]}`:null})
   }
   if (path === '/v1/billing_portal/sessions' && req.method === 'POST') return send(res, 200, { url: `http://127.0.0.1:3398/portal/${form.customer}?return=${encodeURIComponent(form.return_url)}` })
   if ((m = path.match(/^\/v1\/subscriptions\/(\w+)$/)) && subs.has(m[1])) {
