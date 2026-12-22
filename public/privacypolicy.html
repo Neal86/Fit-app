@@ -23,6 +23,8 @@
 <p>After you confirm an AI request, a summary of your profile, plan and this week's totals, your message, or your meal photo is sent to the AI provider for processing. Photos are not stored by okifit.</p>
 <h2>Payments</h2>
 <p>Web subscriptions are processed by Stripe. Mobile subscriptions are processed by Apple or Google through RevenueCat, which receives your OkiFit account ID and purchase information to verify access and may derive approximate country from IP. No precise location or advertising attribution is requested by OkiFit application code; native SDK and provider settings require separate verification. We receive your subscription status, not your card details.</p>
+<h2>Customer service and account operations</h2>
+<p>If the operator enables the OkiMonkey CRM connection, the server sends a pseudonymous customer reference, event type and time, and for orders/refunds a payment reference, amount and currency. Raw fitness records, passwords and email are not in this event payload. Account deletion queues a withdrawal event when configured. Pending events are limited to 1,000 entries; entries older than three days are pruned when flushing. Receiving-system retention and deletion handling require separate verification.</p>
 <h2>Diagnostics</h2>
 <p>Optional diagnostics are off by default. Enable or disable feature counts and error categories in Profile on each device. The server separately counts operations such as signups and subscription changes. Both plans are ad-free.</p>
 <h2>Your control</h2>
@@ -41,6 +43,8 @@
 <p>你确认每次 AI 请求后，会把你的资料摘要、计划和本周数据、你的消息或餐食照片发送给 AI 服务商处理。okifit 不保存照片。</p>
 <h2>支付</h2>
 <p>网页订阅由 Stripe 处理；手机订阅由 Apple 或 Google 通过 RevenueCat 处理。RevenueCat 会收到 OkiFit 账号标识和购买信息，用于验证订阅权限。其服务可能通过 IP 推断大致国家或地区。OkiFit 应用源码未请求精确定位或广告归因；原生 SDK 及供应商设置需另行验证。我们只会收到订阅状态，不会接触你的银行卡信息。</p>
+<h2>客户服务与账户运营</h2>
+<p>运营方启用 OkiMonkey CRM 连接时，服务器发送假名化客户引用、事件类型和时间；订单/退款事件还包含付款引用、金额及币种。事件负载不包含原始健身记录、密码或邮箱。启用连接时删号会排队发送撤回事件。待发队列最多 1,000 条，发送维护时剪裁超过三天的条目。接收方留存与删除处理需要单独核实。</p>
 <h2>诊断数据</h2>
 <p>可选诊断默认关闭。你可以在每台设备的个人设置中开启或关闭功能使用计数和错误类型上报。服务器另行统计注册、订阅变更等操作。免费版和会员版均无广告。</p>
 <h2>你的控制权</h2>

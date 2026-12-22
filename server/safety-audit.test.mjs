@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { openDatabase } from './db.mjs'
-import { deleteAccountData } from './account-data.mjs'
+import { deleteAccountData, deleteAccountAndNotify } from './account-data.mjs'
+import { crmSchema, crmCustomer, crmFlush } from './crm-events.mjs'
 import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
 import { operationsSchema } from './operations.mjs'
 import { socialSchema } from './social.mjs'
@@ -125,4 +126,26 @@ test('settings use revision, ignore forged device clocks, conflict atomically, a
   assert.equal(pull(db,'b',0).settings,undefined)
   assert.equal(push(db,'b',{settings:setting('legacy first',0)}).settingsApplied,true)
  }finally{db.close()}
+})
+
+test('merged account deletion preserves cascade and emits one pseudonymous CRM withdrawal, no real network',async()=>{
+ const db=setup()
+ try {
+  crmSchema(db)
+  const env={CRM_EVENTS_URL:'https://example.invalid/mail-center/events/fit',CRM_EVENT_SECRET:'fixture_only_secret_0123456789abcdef',CRM_MODE:'test'}
+  addFamilyMember(db,{id:'a'},'b@example.invalid')
+  push(db,'b',{baseRev:0,records:[{coll:'water',id:'w',data:{id:'w',ml:250}}]})
+  assert.equal(deleteAccountAndNotify(db,'b',env),true)
+  assert.equal(deleteAccountAndNotify(db,'b',env),false)
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM family_members WHERE email='b@example.invalid'").get().n,0)
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM records WHERE user_id='b'").get().n,0)
+  const rows=db.prepare('SELECT body FROM crm_outbox').all(); assert.equal(rows.length,1)
+  const body=JSON.parse(rows[0].body)
+  assert.equal(body.type,'withdraw');assert.equal(body.customer,crmCustomer('b'));assert.equal(body.mode,'test')
+  assert.deepEqual(Object.keys(body).sort(),['customer','id','mode','time','type'])
+  let calls=0
+  assert.equal((await crmFlush(db,{env,fetchImpl:async(_u,options)=>{calls++;assert.deepEqual(JSON.parse(options.body),body);return new Response('',{status:200})}})).sent,1)
+  assert.equal(calls,1);assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])
+  assert.equal(deleteAccountAndNotify(db,'c',{}),true);assert.equal(db.prepare('SELECT COUNT(*) n FROM crm_outbox').get().n,0)
+ } finally {db.close()}
 })
