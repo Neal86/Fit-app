@@ -68,7 +68,7 @@ test('known recurring subscription cancellation failure must not allow account d
   await assert.rejects(cancelSubscription(db,'a'),{status:502})
   assert.equal(called,1)
   assert.equal(db.prepare("SELECT sub_id FROM users WHERE id='a'").get().sub_id,'sub_test_fixture')
-  globalThis.fetch=async()=>new Response('{}',{status:200})
+  globalThis.fetch=async()=>new Response(JSON.stringify({id:'sub_test_fixture',status:'canceled'}),{status:200})
   await cancelSubscription(db,'a')
  }finally{
   globalThis.fetch=oldFetch;for(const n of names) if(prior[n]===undefined)delete process.env[n];else process.env[n]=prior[n];db.close()

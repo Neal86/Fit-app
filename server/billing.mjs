@@ -10,6 +10,9 @@ export const TRIAL_DAYS = 7
 /** People a family plan covers besides the owner. */
 export const FAMILY_EXTRA = Math.min(9, Math.max(1, Number(process.env.FAMILY_SIZE || 4) - 1))
 const PRO_STATUSES = new Set(['active', 'trialing', 'past_due'])
+const TERMINAL = new Set(['canceled', 'incomplete_expired'])
+const SUB_STATUSES = new Set([...PRO_STATUSES, ...TERMINAL, 'incomplete','unpaid','paused'])
+const customerId = obj => typeof obj?.customer === 'string' ? obj.customer : obj?.customer?.id
 
 export const billingConfigured = () => !!(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY)
 export const familyConfigured = () => billingConfigured() && !!process.env.STRIPE_PRICE_FAMILY
@@ -140,10 +143,10 @@ export async function createCheckout(db, user, plan, origin) {
   if (!billingConfigured()) throw new BillingError('Subscriptions are not available yet.', 503)
   if (!Object.hasOwn(PRICE_ENV, plan) || (plan === 'family' && !familyConfigured())) throw new BillingError('Unknown plan.', 400)
   const attempt = transaction(db, () => {
-    const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until, suspended, checkout_delete_lock FROM users WHERE id = ?').get(user.id)
+    const row = db.prepare('SELECT email, stripe_customer_id, trial_used, pro_until, suspended, checkout_delete_lock, sub_id, sub_status FROM users WHERE id = ?').get(user.id)
     if (!row || row.suspended) throw new BillingError('Account unavailable.', 403)
     if (row.checkout_delete_lock) throw checkoutConflict()
-    if ((row.pro_until ?? 0) > Date.now() || nativeEntitlement(db, user.id)) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
+    if ((row.sub_id && !TERMINAL.has(row.sub_status)) || (row.pro_until ?? 0) > Date.now() || nativeEntitlement(db, user.id)) throw new BillingError('You already have Pro. Manage it from your profile.', 409)
     const old = attemptFor(db,user.id)
     if (old) return old
     const key=randomUUID(), created=Date.now()
@@ -177,7 +180,7 @@ export async function createCheckout(db, user, plan, origin) {
         expired=true
       } else {
         if (attempt.plan!==plan || attempt.origin!==origin) throw checkoutConflict()
-        if (attemptFor(db,user.id)?.attempt_id!==attempt.attempt_id) throw checkoutConflict()
+        if (attemptFor(db,user.id)?.attempt_id!==attempt.attempt_id || db.prepare('SELECT checkout_delete_lock FROM users WHERE id=?').get(user.id)?.checkout_delete_lock !== 0) throw checkoutConflict()
         return requireOpenSession(session)
       }
     } else {
@@ -188,7 +191,7 @@ export async function createCheckout(db, user, plan, origin) {
       const session=await stripe('POST','/checkout/sessions',JSON.parse(attempt.request_json),attempt.attempt_id)
       const url=requireOpenSession(session)
       const stored=db.prepare('UPDATE stripe_checkout_attempts SET session_id=? WHERE user_id=? AND attempt_id=?').run(session.id,user.id,attempt.attempt_id)
-      if (!stored.changes) throw checkoutConflict()
+      if (!stored.changes || db.prepare('SELECT checkout_delete_lock FROM users WHERE id=?').get(user.id)?.checkout_delete_lock !== 0) throw checkoutConflict()
       return url
     }
   } finally {
@@ -220,16 +223,26 @@ export async function cancelSubscription(db, userId) {
       let session=await stripe('GET',`/checkout/sessions/${encodeURIComponent(attempt.session_id)}`)
       if(session.id!==attempt.session_id) throw checkoutConflict()
       if(session.status==='open') session=await stripe('POST',`/checkout/sessions/${encodeURIComponent(attempt.session_id)}/expire`,{},attempt.attempt_id+'-expire')
-      if(session.id!==attempt.session_id || session.status!=='expired') throw checkoutConflict()
+      if(session.id!==attempt.session_id) throw checkoutConflict()
+      if(session.status!=='expired'){
+        // An incomplete subscription can already belong to a completed Checkout.
+        // Cancel only the exact bound subscription; uncertain states fail closed.
+        const row=db.prepare('SELECT sub_id FROM users WHERE id=?').get(userId)
+        const linked=typeof session.subscription==='string'?session.subscription:session.subscription?.id
+        if(session.status!=='complete'||!linked||row?.sub_id!==linked)throw checkoutConflict()
+      }
       // Keep the reservation until the account deletion cascade removes it;
       // a concurrent checkout cannot start while cancellation is in flight.
     } finally { checkoutInFlight.delete(attempt.attempt_id) }
   }
   const row = db.prepare('SELECT sub_id, sub_status FROM users WHERE id = ?').get(userId)
-  if (!row?.sub_id || !PRO_STATUSES.has(row.sub_status)) return
+  if (!row?.sub_id || TERMINAL.has(row.sub_status)) return
   // Never discard the account's only subscription reference if cancellation failed.
   if (!billingConfigured()) throw new BillingError('Subscription cancellation is unavailable. Contact support before deleting this account.', 503)
-  await stripe('DELETE', `/subscriptions/${encodeURIComponent(row.sub_id)}`)
+  const result = await stripe('DELETE', `/subscriptions/${encodeURIComponent(row.sub_id)}`)
+  if (result.id !== row.sub_id || !TERMINAL.has(result.status)) throw checkoutConflict()
+  const current = db.prepare('SELECT sub_id,sub_status FROM users WHERE id=?').get(userId)
+  if (current?.sub_id !== row.sub_id && current?.sub_id && !TERMINAL.has(current.sub_status)) throw checkoutConflict()
   } catch(err) {
     db.prepare('UPDATE users SET checkout_delete_lock=0 WHERE id=?').run(userId)
     throw err
@@ -266,40 +279,93 @@ function applySubscription(db, userId, sub) {
     sub.cancel_at_period_end ? 1 : 0, sub.trial_end ? 1 : 0, userId)
 }
 
-// Fetch checkout state before taking the lock. Recheck ordering inside the
-// transaction because another delivery may have completed during the fetch.
-export async function handleEvent(db, event) {
-  const obj = event.data?.object ?? {}
-  const checkout = event.type === 'checkout.session.completed' && obj.mode === 'subscription'
-  if (!checkout && !event.type?.startsWith('customer.subscription.')) return
-  const id = (checkout && obj.client_reference_id) || obj.metadata?.user_id
-  const userId = (id && db.prepare('SELECT id FROM users WHERE id = ?').get(id)?.id) ||
-    (obj.customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(obj.customer)?.id)
-  if (!userId || !event.id || (checkout && !obj.subscription)) return
+// Signed Checkout expiry resolves only the matching durable reservation. A
+// delayed signed event for an earlier attempt cannot free the current attempt.
+const handling = new Map()
+export async function handleEvent(db,event) {
+  const obj=event.data?.object ?? {}
+  const checkout=event.type==='checkout.session.completed' && obj.mode==='subscription'
+  const expiry=event.type==='checkout.session.expired' && obj.mode==='subscription'
+  if (!checkout && !expiry && !event.type?.startsWith('customer.subscription.')) return
+  if (!event.id) return
+  const id=(checkout || expiry) ? obj.client_reference_id || obj.metadata?.user_id : obj.metadata?.user_id
+  if (id && obj.metadata?.user_id && id !== obj.metadata.user_id) return
+  const customer=customerId(obj)
+  const direct=id && db.prepare('SELECT id FROM users WHERE id=?').get(id)?.id
+  // Do not fall back to a different account when a specified account was deleted.
+  if (id && !direct) return
+  const matches=customer ? db.prepare('SELECT id FROM users WHERE stripe_customer_id=?').all(customer) : []
+  if (matches.length>1 || (direct && matches[0] && matches[0].id!==direct)) return
+  const userId=direct || matches[0]?.id
+  if(!userId)return
+  // Process deliveries in order of local arrival per user, including provider
+  // reads. A failed fetch must not prevent the next delivery or mark it handled.
+  const previous=handling.get(userId) || Promise.resolve()
+  const task=previous.catch(()=>{}).then(()=>applyEvent(db,event,obj,userId,checkout,expiry,customer))
+  handling.set(userId,task)
+  try{return await task}finally{if(handling.get(userId)===task)handling.delete(userId)}
+}
+const matchesAttempt=(p,obj,sub)=>!!p && (
+  (!!sub?.metadata?.checkout_attempt && sub.metadata.checkout_attempt===p.attempt_id) ||
+  (!!obj.metadata?.checkout_attempt && obj.metadata.checkout_attempt===p.attempt_id) ||
+  (!!p.session_id && obj.id===p.session_id))
+async function applyEvent(db,event,obj,userId,checkout,expiry,eventCustomer) {
   if (db.prepare('SELECT 1 FROM stripe_subscription_events WHERE event_id=?').get(event.id)) return
-  const sub = checkout ? await stripe('GET', `/subscriptions/${obj.subscription}`) : obj
-  if (!sub.id || !sub.status) return
-  const created = Number(event.created ?? 0)
-  const terminal = sub.status === 'canceled' || sub.status === 'incomplete_expired'
-  return transaction(db, () => {
-    const user = db.prepare('SELECT sub_id,sub_status FROM users WHERE id=?').get(userId)
-    if (!user) return
-    if (user.sub_id === sub.id && ['canceled', 'incomplete_expired'].includes(user.sub_status)) return
-    if (user.sub_id && user.sub_id !== sub.id && !checkout && event.type !== 'customer.subscription.created') return
-    if (db.prepare('SELECT 1 FROM stripe_subscription_events WHERE user_id=? AND (created>? OR (subscription_id=? AND terminal=1)) LIMIT 1').get(userId, created, sub.id)) return
-    const inserted = db.prepare('INSERT OR IGNORE INTO stripe_subscription_events VALUES (?,?,?,?,?)')
-      .run(event.id, userId, sub.id, created, Number(terminal))
-    if (!inserted.changes) return
-    applySubscription(db, userId, sub)
-    const pending=attemptFor(db,userId)
-    if (pending && (PRO_STATUSES.has(sub.status) || terminal) &&
-        (sub.metadata?.checkout_attempt===pending.attempt_id ||
-          (checkout && (obj.metadata?.checkout_attempt===pending.attempt_id || obj.id===pending.session_id)))) {
-      removeAttempt(db,userId,pending.attempt_id)
-    }
-    if (checkout) return 'checkout'
-    return event.type === 'customer.subscription.created' ? 'subscribed' : event.type === 'customer.subscription.deleted' ? 'churned' : undefined
-  })
+  if(expiry){
+    if (obj.status!=='expired' || !obj.id) return
+    return transaction(db,()=>{
+      const p=attemptFor(db,userId)
+      if(p && matchesAttempt(p,obj) && (!p.session_id || p.session_id===obj.id))removeAttempt(db,userId,p.attempt_id)
+    })
+  }
+  if(checkout && !obj.subscription)return
+  const subId=checkout ? (typeof obj.subscription==='string'?obj.subscription:obj.subscription?.id) : obj.id
+  if(typeof subId!=='string'||!subId)return
+  let sub=checkout ? await stripe('GET', `/subscriptions/${encodeURIComponent(subId)}`) : obj
+  const created=Number(event.created??0)
+  if(!Number.isSafeInteger(created)||created<0)return
+  if(sub.id!==subId||!SUB_STATUSES.has(sub.status))return
+  // Same-second nonterminal snapshots have no reliable relative ordering.
+  // Read the current provider subscription instead of letting delivery order
+  // grant or revoke access. Terminal states are irreversible for that sub ID.
+  let canonical=checkout
+  for(let n=0;n<2;n++){
+    const result=transaction(db,()=>{
+      const user=db.prepare('SELECT * FROM users WHERE id=?').get(userId)
+      if(!user)return
+      const customer=customerId(sub)
+      if(!customer || (eventCustomer && customer!==eventCustomer) ||
+         (sub.metadata?.user_id && sub.metadata.user_id!==userId) ||
+         (user.stripe_customer_id && user.stripe_customer_id!==customer) ||
+         db.prepare('SELECT 1 FROM users WHERE stripe_customer_id=? AND id<>?').get(customer,userId))return
+      const p=attemptFor(db,userId)
+      const match=matchesAttempt(p,obj,sub)
+      if(p && !match && user.sub_id!==subId)return
+      // New subscription identity is only permitted for the initial legacy
+      // binding or an explicit new Checkout after the old sub is terminal.
+      if(user.sub_id && user.sub_id!==subId && (!TERMINAL.has(user.sub_status)||!match))return
+      if(user.checkout_delete_lock && user.sub_id!==subId)throw checkoutConflict()
+      if(user.sub_id===subId && TERMINAL.has(user.sub_status))return
+      if(db.prepare('SELECT 1 FROM stripe_subscription_events WHERE subscription_id=? AND terminal=1 LIMIT 1').get(subId))return
+      const last=db.prepare('SELECT MAX(created) AS last FROM stripe_subscription_events WHERE user_id=? AND subscription_id=?').get(userId,subId)?.last
+      const terminal=TERMINAL.has(sub.status)
+      if(!terminal && last!==null && last!==undefined && last>created)return
+      if(!canonical && !terminal && last===created)return 'read-provider'
+      const inserted=db.prepare('INSERT OR IGNORE INTO stripe_subscription_events VALUES (?,?,?,?,?)').run(event.id,userId,subId,created,Number(terminal))
+      if(!inserted.changes)return
+      applySubscription(db,userId,sub)
+      if(p && match && (PRO_STATUSES.has(sub.status)||terminal))removeAttempt(db,userId,p.attempt_id)
+      // A second event ID for the identical applied state must not grant a
+      // second entitlement/CRM subscription outcome.
+      if(user.sub_id===subId && user.sub_status===sub.status) return
+      if(checkout)return 'checkout'
+      return event.type==='customer.subscription.created'?'subscribed':event.type==='customer.subscription.deleted'?'churned':undefined
+    })
+    if(result!=='read-provider')return result
+    sub=await stripe('GET',`/subscriptions/${encodeURIComponent(subId)}`)
+    if(sub.id!==subId||!SUB_STATUSES.has(sub.status))throw new BillingError('Subscription confirmation unavailable.')
+    canonical=true
+  }
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/

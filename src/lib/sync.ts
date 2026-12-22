@@ -43,7 +43,7 @@ export function allRecordKeys(state: AppState) {
   return COLLECTIONS.flatMap((coll) => (state[coll] as Item[]).map((i) => key(coll, i.id)))
 }
 
-export function buildPush(state: AppState, pending: Pending, baseRev?: number) {
+export function buildPush(state: AppState, pending: Pending, baseRev?: number, accountId?: string) {
   const records: SyncRecord[] = Object.keys(pending.records).map((k) => {
     const { coll, id } = splitKey(k)
     const item = (state[coll] as Item[]).find((i) => i.id === id)
@@ -51,6 +51,7 @@ export function buildPush(state: AppState, pending: Pending, baseRev?: number) {
   })
   return {
     ...(baseRev === undefined ? {} : { baseRev }),
+    ...(accountId ? { accountId } : {}),
     records,
     settings: pending.settings ? { data: settingsOf(state), updatedAt: state.settingsUpdatedAt ?? state.updatedAt } : undefined,
   }

@@ -51,6 +51,10 @@ export function pull(db, userId, since) {
 export class SyncError extends Error { constructor(message, status = 400) { super(message); this.status = status; this.expose = true } }
 
 export function push(db, userId, body) {
+  const owner=db.prepare('SELECT suspended FROM users WHERE id=?').get(userId)
+  if(!owner)throw new SyncError('Your session expired. Please sign in again.',401)
+  if(owner.suspended)throw new SyncError('Account access is suspended.',403)
+  if(body?.accountId!==undefined && body.accountId!==userId)throw new SyncError('Offline data belongs to a different account. Export it before switching.',409)
   const baseRev = body?.baseRev
   if (baseRev !== undefined && (!Number.isSafeInteger(baseRev) || baseRev < 0)) throw new SyncError('Invalid sync revision.')
   const records = Array.isArray(body?.records) ? body.records : []
@@ -73,6 +77,7 @@ export function push(db, userId, body) {
   migrateLegacyState(db, userId)
   return transaction(db, () => {
     const user = db.prepare('SELECT rev, settings, settings_rev, settings_updated FROM users WHERE id = ?').get(userId)
+    if (!user) throw new SyncError('Your session expired. Please sign in again.',401)
     if (baseRev !== undefined && baseRev > user.rev) throw new SyncError('Sync revision changed. Review your local changes before retrying.', 409)
     // Legacy clients without a revision may read, create new IDs or replay identical
     // payloads. They must upgrade before altering an existing value or tombstone.

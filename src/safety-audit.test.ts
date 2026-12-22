@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createInitialState } from './data'
-import { activateAccount, detachDeletedAccount, initializeOwner, legacyOwner, ownsAccount } from './lib/accountScope'
+import { activateAccount, bindExistingSession, detachDeletedAccount, initializeOwner, legacyOwner, ownsAccount } from './lib/accountScope'
 import { buildPush, maxPendingCounter, pullConflicts, settingsOf, type Pending } from './lib/sync'
 import { isPristine, migrate } from './lib/storage'
 import { toCsv } from './lib/csv'
@@ -84,5 +84,25 @@ describe('sync and local deletion retention boundaries',()=>{
   const b=activateAccount(localStorage,'b@example.invalid',{state:state('Deleted'),pending:pending(),rev:0})
   expect(b.state.water).toEqual([])
   expect(Object.keys(localStorage).filter(k=>k.includes('snapshot')&&k.includes('deleted%3A'))).toEqual([])
+ })
+})
+
+describe('immutable account generation',()=>{
+ it('same email after remote deletion never adopts old pending queue or local snapshot',()=>{
+  initializeOwner(localStorage,'a@example.invalid',false,'id-old')
+  const old={state:state('Old'),pending:pending(),rev:8}
+  const next=activateAccount(localStorage,'a@example.invalid',old,false,'id-new')
+  expect(next.state.water).toEqual([])
+  expect(next.pending.records).toEqual({})
+  expect(next.rev).toBe(0)
+  expect(ownsAccount(localStorage,'a@example.invalid','id-new')).toBe(true)
+  expect(buildPush(old.state,old.pending,old.rev,'id-old').accountId).toBe('id-old')
+ })
+ it('valid existing session can bind email owner; fresh new account cannot adopt mailbox-only snapshot',()=>{
+  initializeOwner(localStorage,'a@example.invalid',false)
+  expect(bindExistingSession(localStorage,'a@example.invalid','id-verified')).toBe(true)
+  const local={state:state('A'),pending:pending(),rev:5}
+  expect(activateAccount(localStorage,'a@example.invalid',local,false,'id-verified').pending).toEqual(pending())
+  expect(activateAccount(localStorage,'a@example.invalid',local,false,'id-new').state.water).toEqual([])
  })
 })

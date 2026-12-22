@@ -9,7 +9,7 @@ import type { PullResult, buildPush } from './sync'
 export const API_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') ?? ''
 
 const AUTH_KEY = 'fitflow-auth'
-export type Session = { token: string; email: string }
+export type Session = { token: string; email: string; accountId?: string }
 
 export function loadSession(): Session | undefined {
   try { const raw = localStorage.getItem(AUTH_KEY); return raw ? (JSON.parse(raw) as Session) : undefined } catch { return undefined }
@@ -121,7 +121,7 @@ export type BillingConfig = { enabled: boolean; family?: boolean; familySize?: n
 export const formatPrice = (p: Price, locale?: string, divisor = 1) =>
   new Intl.NumberFormat(locale ?? 'en-US', { style: 'currency', currency: p.currency.toUpperCase(), currencyDisplay: 'narrowSymbol' }).format(p.amount / 100 / divisor)
 
-export type AuthResult = { token: string; email: string; verified: boolean; admin: boolean }
+export type AuthResult = { id?: string; token: string; email: string; verified: boolean; admin: boolean }
 export type AdminUser = {id:string;email:string;verified:number;email_confirmed_at:number;created_at:number;last_seen:number;sub_plan:string;sub_status:string;pro_until:number;suspended:number}
 export type StudioApp = {id:string;name:string;url:string;status:string;metrics:{users:number;active30d:number;pro:number}|null;metricsError?:string}
 export type AdminStats = {

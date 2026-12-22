@@ -22,14 +22,14 @@
 <h2>AI features</h2>
 <p>After you confirm an AI request, a summary of your profile, plan and this week's totals, your message, or your meal photo is sent to the AI provider for processing. Photos are not stored by okifit.</p>
 <h2>Payments</h2>
-<p>To prevent duplicate subscriptions, an unresolved web Checkout attempt retains its account reference, selected plan, provider request parameters (including account email or customer reference), random retry identifier, session reference and creation time. It is removed after confirmed subscription resolution, confirmed expiry and a new attempt, or account deletion; an uncertain provider result may require support review. No card number is stored by OkiFit. Managed backup retention also applies.</p>
+<p>To prevent duplicate subscriptions, an unresolved web Checkout attempt retains its account reference, selected plan, provider request parameters (including account email or customer reference), random retry identifier, session reference and creation time. It is removed after confirmed subscription resolution, provider-confirmed expiration (including a matching signed expiration event), or account deletion; an uncertain provider result may require support review. No card number is stored by OkiFit. Managed backup retention also applies.</p>
 <p>Web subscriptions are processed by Stripe. Mobile subscriptions are processed by Apple or Google through RevenueCat, which receives your OkiFit account ID and purchase information to verify access and may derive approximate country from IP. No precise location or advertising attribution is requested by OkiFit application code; native SDK and provider settings require separate verification. We receive your subscription status, not your card details.</p>
 <h2>Customer service and account operations</h2>
-<p>If the operator enables the OkiMonkey CRM connection, the server sends a pseudonymous customer reference, event type and time, and for orders/refunds a payment reference, amount and currency. Raw fitness records, passwords and email are not in this event payload. Account deletion queues a withdrawal event when configured. Pending events are limited to 1,000 entries; entries older than three days are pruned when flushing. Receiving-system retention and deletion handling require separate verification.</p>
+<p>If the operator enables the OkiMonkey CRM connection, the server sends a pseudonymous customer reference, event type and time, and for orders/refunds a payment reference, amount and currency. Raw fitness records, passwords and email are not in this event payload. Account deletion removes queued nonfinancial activity for that account and queues a withdrawal event when configured; financial order and incremental refund events may remain. An already in-flight message may still arrive. Pending events are limited to 1,000 entries; entries older than three days are pruned when flushing. Receiving-system retention and deletion handling require separate verification.</p>
 <h2>Diagnostics</h2>
 <p>Optional diagnostics are off by default. Enable or disable feature counts and error categories in Profile on each device. The server separately counts operations such as signups and subscription changes. Both plans are ad-free.</p>
 <h2>Your control</h2>
-<p>Export your local app data any time. Profile → Delete account removes the live account, sessions and linked fitness data. Scoped local copies and exported files may remain until you clear them separately. Managed daily server backups expire by a maximum 14 UTC dates during maintenance; external copies may have separate retention. Payment reference, amount, currency and date records may remain with the account link removed for reconciliation or applicable obligations; there is currently no automatic payment-ledger expiry. Provider-side retention and the final ledger period require operator confirmation.</p>
+<p>Export your local app data any time. Profile → Delete account removes the live account, sessions and linked fitness data. Scoped local copies and exported files may remain until you clear them separately. Current clients bind pending sync to an immutable account ID, preventing automatic re-upload after re-registering the same email. Export older email-only copies before switching and upgrade legacy clients before re-registering. Managed daily server backups expire by a maximum 14 UTC dates during maintenance; external copies may have separate retention. Payment reference, amount, currency and date records may remain with the account link removed for reconciliation or applicable obligations; there is currently no automatic payment-ledger expiry. Provider-side retention and the final ledger period require operator confirmation.</p>
 <hr />
 <h1>okifit 隐私政策</h1>
 <small>生效日期：2026 年 12 月 5 日</small>
@@ -43,14 +43,14 @@
 <h2>AI 功能</h2>
 <p>你确认每次 AI 请求后，会把你的资料摘要、计划和本周数据、你的消息或餐食照片发送给 AI 服务商处理。okifit 不保存照片。</p>
 <h2>支付</h2>
-<p>为避免重复订阅，尚未确认的网页结账会保留账号引用、所选套餐、供应商请求参数（包括账号邮箱或客户引用）、随机重试标识、会话引用及创建时间。订阅确认、供应商确认过期并重新发起结账或删除账号后移除相关待处理记录；供应商结果不确定时可能需要客服核查。OkiFit 不保存银行卡号码。受管理的备份留存规则同样适用。</p>
+<p>为避免重复订阅，尚未确认的网页结账会保留账号引用、所选套餐、供应商请求参数（包括账号邮箱或客户引用）、随机重试标识、会话引用及创建时间。订阅确认、供应商确认过期（含匹配的已签名过期事件）或删除账号后移除相关待处理记录；供应商结果不确定时可能需要客服核查。OkiFit 不保存银行卡号码。受管理的备份留存规则同样适用。</p>
 <p>网页订阅由 Stripe 处理；手机订阅由 Apple 或 Google 通过 RevenueCat 处理。RevenueCat 会收到 OkiFit 账号标识和购买信息，用于验证订阅权限。其服务可能通过 IP 推断大致国家或地区。OkiFit 应用源码未请求精确定位或广告归因；原生 SDK 及供应商设置需另行验证。我们只会收到订阅状态，不会接触你的银行卡信息。</p>
 <h2>客户服务与账户运营</h2>
-<p>运营方启用 OkiMonkey CRM 连接时，服务器发送假名化客户引用、事件类型和时间；订单/退款事件还包含付款引用、金额及币种。事件负载不包含原始健身记录、密码或邮箱。启用连接时删号会排队发送撤回事件。待发队列最多 1,000 条，发送维护时剪裁超过三天的条目。接收方留存与删除处理需要单独核实。</p>
+<p>运营方启用 OkiMonkey CRM 连接时，服务器发送假名化客户引用、事件类型和时间；订单/退款事件还包含付款引用、金额及币种。事件负载不包含原始健身记录、密码或邮箱。删号会移除该账号尚未发送的非财务活动，启用连接时排队发送撤回事件；订单与增量退款事件可能保留。已经在途的请求仍可能送达。待发队列最多 1,000 条，发送维护时剪裁超过三天的条目。接收方留存与删除处理需要单独核实。</p>
 <h2>诊断数据</h2>
 <p>可选诊断默认关闭。你可以在每台设备的个人设置中开启或关闭功能使用计数和错误类型上报。服务器另行统计注册、订阅变更等操作。免费版和会员版均无广告。</p>
 <h2>你的控制权</h2>
-<p>可随时导出本机应用数据。在“我的 → 删除账号”中删除在线账号、会话及关联健身数据。本机隔离副本及导出文件可能保留，需自行清除。受应用管理的每日服务器备份在维护运行时最多保留最近 14 个 UTC 日期；外部副本可能有独立保留期限。解除账号关联的付款引用、金额、币种和日期可能保留用于对账或适用义务，账本目前没有自动过期机制。供应商留存及最终账本期限须由运营方确认。</p>
+<p>可随时导出本机应用数据。在“我的 → 删除账号”中删除在线账号、会话及关联健身数据。本机隔离副本及导出文件可能保留，需自行清除。新版以不可变账号 ID 绑定待同步数据；同邮箱重新注册不会自动上传旧账号队列。旧版仅邮箱绑定的副本请先导出，重新注册前升级。受应用管理的每日服务器备份在维护运行时最多保留最近 14 个 UTC 日期；外部副本可能有独立保留期限。解除账号关联的付款引用、金额、币种和日期可能保留用于对账或适用义务，账本目前没有自动过期机制。供应商留存及最终账本期限须由运营方确认。</p>
 <h2>Contact / 联系我们</h2>
 <p><a href="/delete-account">Delete your okifit account / 删除 okifit 账号</a></p>
 <p><!--LEGAL-->OkiFit · <a href="mailto:support@okimonkey.com">support@okimonkey.com</a><!--/LEGAL--></p>

@@ -50,7 +50,7 @@ async function mock(){
     if(u.pathname.startsWith('/v1/prices/'))return reply({unit_amount:({price_m:999,price_y:5999,price_f:8999})[u.pathname.split('/').pop()],currency:'usd',livemode:false,active:true});
     if(u.pathname==='/v1/checkout/sessions')return decline?reply({error:{message:'synthetic decline'}},402):reply({id:'cs_'+form.get('client_reference_id'),status:'open',url:'https://checkout.stripe.invalid/test'});
     if(u.pathname==='/v1/billing_portal/sessions')return reply({url:'https://billing.stripe.invalid/test'});
-    if(u.pathname.startsWith('/v1/subscriptions/'))return opt.method==='DELETE'?reply(cancelFail?{error:{message:'synthetic failure'}}:{},cancelFail?503:200):reply(subscription);
+    if(u.pathname.startsWith('/v1/subscriptions/'))return opt.method==='DELETE'?reply(cancelFail?{error:{message:'synthetic failure'}}:{id:u.pathname.split('/').at(-1),status:'canceled'},cancelFail?503:200):reply(subscription);
     throw Error('Unexpected mocked path '+u.pathname);
   };
   const isPro=(id,t=now)=>entitlement(db,{id},t).pro;
@@ -79,7 +79,7 @@ async function mock(){
     await test('T14',async()=>{await send('invoice.paid',{id:'in_foreign',customer:'cus_other',currency:'usd',amount_paid:9999,paid:true});assert.deepEqual(moneyReport(db).currencies,[{currency:'usd',gross:999,refunds:250,invoices:1}])});
     await test('T15',async()=>{assert.throws(()=>result('T15','operator-pass','https://secret.invalid'));assert.throws(()=>result('T15','auto-pass','fixture'));assert.equal(result('T15','blocked','native-traffic-pending').status,'blocked')},'checklist-evidence-guard-only');
     await test('T16',async()=>{cancelFail=true;await assert.rejects(cancelSubscription(db,'d'));assert(db.prepare('SELECT id FROM users WHERE id=?').get('d'));cancelFail=false;await cancelSubscription(db,'d');assert(deleteAccountData(db,'d'));assert(!db.prepare('SELECT id FROM users WHERE id=?').get('d'));assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(),[])});
-    assert.equal(rows.length,16);return {mode:'mock',stageSourceReference:stagedBaseline,actualStripeRequests:0,realPayments:0,rows,fixtureOnly:true}
+    assert.equal(rows.length,16);return {mode:'mock',historicalStageReference:stagedBaseline,actualStripeRequests:0,realPayments:0,rows,fixtureOnly:true}
   }finally{db.close()}
 }
 async function checklist(path){
