@@ -2,6 +2,10 @@
 // pushed record or settings change is stamped with the new revision, so a device can
 // pull only what changed since the revision it last saw.
 import { transaction } from './db.mjs'
+import { isDeepStrictEqual } from 'node:util'
+
+// Compare JSON values structurally: retries may reorder object keys.
+const sameData = (a, b) => a === b || (a !== null && b !== null && isDeepStrictEqual(JSON.parse(a), JSON.parse(b)))
 
 export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals', 'measurements']
 const SETTINGS_KEYS = ['profile', 'preferences', 'workouts', 'planSource']
@@ -62,33 +66,43 @@ export function push(db, userId, body) {
   if (body?.settings) {
     const s = body.settings
     if (typeof s !== 'object' || typeof s.data !== 'object' || !s.data?.profile || !Array.isArray(s.data?.workouts)) throw new SyncError('Invalid settings.')
-    settings = { data: JSON.stringify(Object.fromEntries(SETTINGS_KEYS.map((k) => [k, s.data[k]]))), updatedAt: Number(s.updatedAt) || Date.now() }
+    settings = { data: JSON.stringify(Object.fromEntries(SETTINGS_KEYS.map((k) => [k, s.data[k]]))) }
     if (settings.data.length > 512 * 1024) throw new SyncError('Settings are too large.')
   }
   if (!clean.length && !settings) return { rev: db.prepare('SELECT rev FROM users WHERE id = ?').get(userId).rev }
   migrateLegacyState(db, userId)
   return transaction(db, () => {
-    const user = db.prepare('SELECT rev, settings_updated FROM users WHERE id = ?').get(userId)
-    // Older clients omit baseRev and retain their existing protocol. New clients
-    // must explicitly resolve same-record conflicts, including tombstones.
-    if (baseRev !== undefined) {
-      if (baseRev > user.rev) throw new SyncError('Sync revision changed. Review your local changes before retrying.', 409)
-      const existing = db.prepare('SELECT rev,data,deleted FROM records WHERE user_id=? AND coll=? AND id=?')
-      for (const r of clean) {
-        const row = existing.get(userId,r.coll,r.id)
-        if (row && row.rev > baseRev && (row.deleted ? null : row.data) !== r.data) {
-          throw new SyncError('Another device changed a record. Review local changes before retrying.', 409)
-        }
+    const user = db.prepare('SELECT rev, settings, settings_rev, settings_updated FROM users WHERE id = ?').get(userId)
+    if (baseRev !== undefined && baseRev > user.rev) throw new SyncError('Sync revision changed. Review your local changes before retrying.', 409)
+    // Legacy clients without a revision may read, create new IDs or replay identical
+    // payloads. They must upgrade before altering an existing value or tombstone.
+    const existing = db.prepare('SELECT rev,data,deleted FROM records WHERE user_id=? AND coll=? AND id=?')
+    const upgrade = 'Update okifit to sync changes to existing cloud data. Export local data before updating.'
+    const changes = []
+    for (const r of clean) {
+      const row = existing.get(userId,r.coll,r.id)
+      if (row && !sameData(row.deleted ? null : row.data, r.data) && (baseRev === undefined || row.rev > baseRev)) {
+        throw new SyncError(baseRev === undefined ? upgrade : 'Another device changed a record. Review local changes before retrying.', 409)
       }
+      if (!row && r.data === null && baseRev === undefined) throw new SyncError(upgrade, 409)
+      if (!row || !sameData(row.deleted ? null : row.data, r.data)) changes.push(r)
     }
+    const settingsChanged = !!settings && !sameData(user.settings, settings.data)
+    if (settingsChanged && user.settings_rev && (baseRev === undefined || user.settings_rev > baseRev)) {
+      throw new SyncError(baseRev === undefined ? upgrade : 'Another device changed your settings. Review local changes before retrying.', 409)
+    }
+    if (!changes.length && !settingsChanged) return { rev: user.rev, settingsApplied: false }
     const rev = user.rev + 1
     const upsert = db.prepare('INSERT INTO records (user_id, coll, id, data, rev, deleted) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(user_id, coll, id) DO UPDATE SET data = excluded.data, rev = excluded.rev, deleted = excluded.deleted')
-    for (const r of clean) upsert.run(userId, r.coll, r.id, r.data, rev, r.data === null ? 1 : 0)
-    // Settings are last-writer-wins by the client's change time.
-    let settingsApplied = false
-    if (settings && settings.updatedAt >= user.settings_updated) {
-      db.prepare('UPDATE users SET settings = ?, settings_updated = ?, settings_rev = ? WHERE id = ?').run(settings.data, settings.updatedAt, rev, userId)
-      settingsApplied = true
+    for (const r of changes) upsert.run(userId, r.coll, r.id, r.data, rev, r.data === null ? 1 : 0)
+    // Revisions, not untrusted device clocks, determine settings concurrency.
+    // Timestamp remains a compatibility/display field; the monotonic server revision
+    // determines which settings are returned in deltas.
+    const settingsApplied = settingsChanged
+    if (settingsChanged) {
+      const time = Date.now()
+      const stamp = Math.max(time, Math.min(time, Number(user.settings_updated) || 0) + 1)
+      db.prepare('UPDATE users SET settings = ?, settings_updated = ?, settings_rev = ? WHERE id = ?').run(settings.data, stamp, rev, userId)
     }
     db.prepare('UPDATE users SET rev = ?, last_seen = ? WHERE id = ?').run(rev, Date.now(), userId)
     return { rev, settingsApplied }

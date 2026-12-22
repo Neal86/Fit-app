@@ -26,7 +26,7 @@ export function activateAccount(storage: Storage, email: string, local: LocalSna
   let next: LocalSnapshot = { state: createInitialState(), pending: emptyPending(), rev: 0 }
   if (adopt) next = { state: local.state, pending: emptyPending(), rev: 0 }
   else {
-    storage.setItem(keyFor(previous), JSON.stringify(local))
+    if (!previous.startsWith('deleted:')) storage.setItem(keyFor(previous), JSON.stringify(local))
     const raw = storage.getItem(keyFor(target))
     if (raw) {
       const saved = JSON.parse(raw) as LocalSnapshot

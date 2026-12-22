@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createInitialState } from './data'
 import { activateAccount, detachDeletedAccount, initializeOwner, legacyOwner, ownsAccount } from './lib/accountScope'
-import { buildPush, maxPendingCounter, type Pending } from './lib/sync'
+import { buildPush, maxPendingCounter, pullConflicts, settingsOf, type Pending } from './lib/sync'
 import { isPristine, migrate } from './lib/storage'
 import { toCsv } from './lib/csv'
 import type { AppState } from './types'
@@ -65,5 +65,24 @@ describe('export',()=>{
   for(const k of collections) expect(restored[k],k).toEqual(s[k])
   expect(restored.profile).toEqual(s.profile)
   expect(restored.workouts).toEqual(s.workouts)
+ })
+})
+
+describe('sync and local deletion retention boundaries',()=>{
+ it('does not silently advance the revision over a new overlapping edit while the request is in flight',()=>{
+  const local=state('A')
+  const sent=buildPush(local,pending(),3)
+  const remote={rev:5,records:[{coll:'water' as const,id:'w',data:{id:'w',ml:999}}]}
+  expect(pullConflicts(remote,pending(),sent)).toBe(true)
+  expect(pullConflicts({rev:4,records:sent.records},pending(),sent)).toBe(false)
+  expect(pullConflicts({rev:4,records:[],settings:{data:settingsOf(state('Other')),updatedAt:1}},pending(),sent)).toBe(true)
+  expect(pullConflicts({rev:4,records:[],settings:{data:settingsOf(local),updatedAt:1}},pending(),sent)).toBe(false)
+ })
+ it('does not create an inaccessible snapshot for a deleted account when switching away',()=>{
+  initializeOwner(localStorage,'a@example.invalid',false)
+  detachDeletedAccount(localStorage,'a@example.invalid')
+  const b=activateAccount(localStorage,'b@example.invalid',{state:state('Deleted'),pending:pending(),rev:0})
+  expect(b.state.water).toEqual([])
+  expect(Object.keys(localStorage).filter(k=>k.includes('snapshot')&&k.includes('deleted%3A'))).toEqual([])
  })
 })

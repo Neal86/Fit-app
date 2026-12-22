@@ -37,7 +37,7 @@ describe('incremental sync', () => {
     expect(next.foodLog.map((f) => [f.id, f.kcal])).toEqual([['b', 100], ['z', 100]])
     expect(next.profile.name).toBe('Remote')
     const older = applyPull(s, { rev: 6, records: [], settings: { data: { ...s, profile: { ...s.profile, name: 'Old' } }, updatedAt: 5 } }, pending)
-    expect(older.profile.name).toBe(s.profile.name)
+    expect(older.profile.name).toBe('Old') // newer server revision, regardless of clock
   })
 })
 

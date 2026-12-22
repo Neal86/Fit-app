@@ -91,3 +91,38 @@ test('same-record offline conflict is atomic; unrelated edits and idempotent rep
   assert.equal(pull(db,'b',0).records.length,0)
  }finally{db.close()}
 })
+
+test('legacy protocol permits safe insert and replay, never stale mutation or deletion',()=>{
+ const db=setup()
+ try {
+  const item=(id,ml)=>({coll:'water',id,data:{id,ml}})
+  assert.equal(push(db,'a',{records:[item('fresh',100)]}).rev,1)
+  assert.equal(push(db,'a',{records:[{coll:'water',id:'fresh',data:{ml:100,id:'fresh'}}]}).rev,1)
+  assert.throws(()=>push(db,'a',{records:[item('new',50),item('fresh',200)]}),{status:409})
+  assert.equal(pull(db,'a',0).records.length,1,'mixed batch is atomic')
+  assert.throws(()=>push(db,'a',{records:[{coll:'water',id:'fresh',data:null}]}),{status:409})
+  const rev=push(db,'a',{baseRev:1,records:[{coll:'water',id:'fresh',data:null}]}).rev
+  assert.throws(()=>push(db,'a',{records:[item('fresh',300)]}),{status:409})
+  assert.equal(push(db,'a',{records:[{coll:'water',id:'fresh',data:null}]}).rev,rev)
+  assert.throws(()=>push(db,'a',{records:[{coll:'water',id:'never-seen',data:null}]}),{status:409})
+  assert.equal(push(db,'a',{records:[item('fresh2',400)]}).rev,rev+1)
+ } finally {db.close()}
+})
+test('settings use revision, ignore forged device clocks, conflict atomically, and allow explicitly rebased overwrite',()=>{
+ const db=setup()
+ try{
+  const setting=(name,updatedAt)=>({data:{profile:{name},preferences:{},workouts:[],planSource:'generated'},updatedAt})
+  const a=push(db,'a',{baseRev:0,settings:setting('new',Number.MAX_SAFE_INTEGER)})
+  const initial=pull(db,'a',0).settings
+  assert.ok(initial.updatedAt < Date.now()+2000)
+  assert.throws(()=>push(db,'a',{baseRev:0,settings:setting('stale',Number.MAX_SAFE_INTEGER),records:[{coll:'water',id:'no-write',data:{id:'no-write'}}]}),{status:409})
+  assert.equal(pull(db,'a',0).records.length,0)
+  assert.throws(()=>push(db,'a',{settings:setting('legacy change',Date.now())}),{status:409})
+  assert.equal(push(db,'a',{settings:setting('new',0)}).rev,a.rev)
+  const b=push(db,'a',{baseRev:a.rev,settings:setting('confirmed',1)})
+  assert.equal(pull(db,'a',a.rev).settings.data.profile.name,'confirmed')
+  assert.equal(b.rev,a.rev+1)
+  assert.equal(pull(db,'b',0).settings,undefined)
+  assert.equal(push(db,'b',{settings:setting('legacy first',0)}).settingsApplied,true)
+ }finally{db.close()}
+})

@@ -56,6 +56,24 @@ export function buildPush(state: AppState, pending: Pending, baseRev?: number) {
   }
 }
 
+/** A change made during a network request may overlap a remote delta.
+ * The revision must not advance unless the delta is our own acknowledged push.
+ * Keep local edits pending for an explicit conflict resolution instead. */
+const canonical = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(canonical)
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([k,v]) => [k,canonical(v)]))
+  return value
+}
+const same = (a: unknown, b: unknown) => JSON.stringify(canonical(a)) === JSON.stringify(canonical(b))
+export function pullConflicts(result: PullResult, pending: Pending, sent?: ReturnType<typeof buildPush>) {
+  for (const r of result.records) {
+    if (!pending.records[key(r.coll,r.id)]) continue
+    const own = sent?.records.find(x => x.coll === r.coll && x.id === r.id)
+    if (!own || !same(own.data, r.data)) return true
+  }
+  return !!(result.settings && pending.settings && (!sent?.settings || !same(sent.settings.data, result.settings.data)))
+}
+
 const SORTERS: Partial<Record<Collection, (a: never, b: never) => number>> = {
   logs: (a: { completedAt: string }, b: { completedAt: string }) => b.completedAt.localeCompare(a.completedAt),
   measurements: (a: { date: string }, b: { date: string }) => a.date.localeCompare(b.date),
@@ -90,7 +108,7 @@ export function applyPull(state: AppState, result: PullResult, pending: Pending)
     next = { ...next, [coll]: items }
   }
   const remote = result.settings
-  if (remote && !pending.settings && remote.updatedAt > (state.settingsUpdatedAt ?? 0)) {
+  if (remote && !pending.settings) {
     const d = remote.data
     // Only settings keys: never let a settings payload overwrite record collections.
     next = { ...next, profile: d.profile ?? next.profile, preferences: { ...next.preferences, ...d.preferences }, workouts: d.workouts ?? next.workouts, planSource: d.planSource ?? next.planSource, settingsUpdatedAt: remote.updatedAt }
