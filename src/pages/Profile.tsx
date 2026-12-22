@@ -288,7 +288,7 @@ export default function ProfilePage() {
 
       {deleting && <Modal title={t('Delete account')} onClose={() => setDeleting(false)}>
         <p>{t('Apple and Google subscriptions must be cancelled in your store account before deleting your account.')}</p>
-        <p>{t('This permanently deletes your account and all cloud data. Data on this device stays unless you reset the app.')}</p>
+        <p>{t('This deletes your account and live cloud fitness data. Disconnected payment records and time-limited backups may remain. Local data and exported files are not automatically erased; export or clear them yourself.')}</p>
         <label className="form"><span>{t('Confirm with your password')}<input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></span></label>
         {deleteError && <p className="form-note warn" role="alert">{deleteError}</p>}
         <div className="modal-actions"><button className="secondary-button" onClick={() => setDeleting(false)}>{t('Cancel')}</button><button className="primary-button danger-fill" disabled={!password} onClick={() => void doDelete()}>{t('Delete permanently')}</button></div>

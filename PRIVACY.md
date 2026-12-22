@@ -21,11 +21,11 @@ Account data: your email address, whether it is verified, and a salted, hashed p
 
 - **Sync and backup:** your app data is stored on our server, linked to your account, so it can be restored on other devices.
 - **AI features:** when you use the AI coach, AI plan builder or AI food estimates, the request is sent through our server to a third-party AI provider. For coaching and plans this includes a summary of your profile (goal, sex, age, height, weight, targets), training plan, this week's totals and your message. For food estimates it includes your description or the meal photo. Photos are not stored by okifit. The AI provider processes the request under its own terms; we do not use your data to train models.
-- **Payments:** if you subscribe to Pro, Stripe processes your payment. We receive your subscription status and a customer reference, never your card number.
+- **Payments:** Stripe processes web subscriptions; Apple or Google and RevenueCat process native purchases. We receive subscription status and provider references, not card numbers. RevenueCat receives the account ID and purchase information to verify access; its service may derive approximate country from IP. We do not use advertising attribution in app code; provider integrations and final native declarations require verification.
 - **Barcode lookup:** the barcode number (only) is sent to Open Food Facts.
-- **Apple Health / Health Connect (optional):** if you turn it on, okifit reads your weight and daily step count from the last 30 days, and sleep, resting heart rate and heart-rate variability from the last 21 days, on your device. Imported weights are stored like weights you enter yourself; steps, sleep and heart data stay on the device and are only used to work out your daily readiness. okifit never writes to your health app and never uses health data for advertising.
+- **Apple Health / Health Connect (optional):** if you turn it on, okifit reads your weight and daily step count from the last 30 days, and sleep, resting heart rate and heart-rate variability from the last 21 days, on your device. Imported weights are stored like weights you enter yourself; raw steps, sleep and heart data are excluded from application cloud sync and are used locally for daily readiness; these may be included in an explicit local export. OS or third-party SDK behavior requires separate verification. okifit never writes to your health app and never uses health data for advertising.
 - **Diagnostics:** disabled by default. Enable or withdraw in Profile on each device. Optional reports contain event counts and error categories with app version, without free text or stack traces. Essential server operational counters remain separate.
-- **Backups:** the server keeps daily database snapshots for 14 days to recover from failures. Deleted accounts disappear from snapshots as they age out.
+- **Backups:** the server creates daily database snapshots. While backup maintenance is running, managed snapshots are limited to the most recent 14 UTC dates (a smaller configured count may apply). Deleted accounts can remain in those snapshots until expiration. Other exported or infrastructure-level copies are not covered by this automatic rule.
 
 We do not sell or rent personal data, show ads, or share data with advertisers.
 
@@ -40,13 +40,13 @@ We do not sell or rent personal data, show ads, or share data with advertisers.
 - Barcode labels you add: the product name, brand and nutrition values are shared with every okifit user who scans that barcode. Your name and email are never shown with them
 - Voice logging: dictation uses your browser's or phone's built-in speech recognition, which may send the audio to that provider (for example Google or Apple). okifit only receives the resulting text
 
-okifit does not access contacts or location. Optional voice dictation invokes the browser or operating system speech recognition service, which may request microphone access and process audio under its own policy. okifit does not directly receive or store the audio; it receives the transcript.
+okifit does not request contacts or precise device location in its application code. Payment services may derive approximate country from IP; native SDK behavior and provider settings require verification. Optional voice dictation invokes the browser or operating system speech recognition service, which may request microphone access and process audio under its own policy. okifit does not directly receive or store the audio; it receives the transcript.
 
 ## Retention and deletion
 
-- Device data stays until you reset the app, clear storage or uninstall.
-- Account data stays until you delete your account. **Profile → Delete account** permanently deletes your account, sessions and all cloud data immediately.
-- You can export all your data as JSON at any time from Profile.
+- Signing out retains account-scoped device data and unsent edits; switching accounts isolates them. Deleting an account removes its saved local account snapshot and prevents automatic re-upload of the current local copy. The current local copy may remain until you reset or switch; browser/app storage, other devices and exported files must be cleared separately.
+- **Profile → Delete account** removes the live account, sessions and linked fitness data. Backup copies expire under the managed backup rule above. Payment records such as provider invoice/charge/customer references, amounts, currency and dates may remain with the account link removed for reconciliation, disputes or applicable obligations. Provider references are not anonymous. The app currently has no automatic payment-ledger expiry; the final retention period and provider-side deletion rules require operator confirmation.
+- Export your locally stored app data as JSON from Profile; it is not a complete copy of third-party processor records.
 
 ## Security
 

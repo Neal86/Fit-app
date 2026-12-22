@@ -4,7 +4,7 @@ import { activateAccount, detachDeletedAccount, initializeOwner, legacyOwner, ow
 import { api, ApiError, loadSession, saveSession, type BillingConfig, type Session } from './lib/api'
 import { UpgradeSheet } from './components/UpgradeSheet'
 import { isPristine, loadState, saveState } from './lib/storage'
-import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, maxPendingCounter, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
+import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, maxPendingCounter, pullConflicts, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
 import { initTelemetry, track } from './lib/telemetry'
 import { StoreContext, type Store, type SyncStatus } from './storeContext'
 
@@ -75,9 +75,11 @@ export function StoreProvider({ children }: PropsWithChildren) {
     try {
       // 1. Upload local changes.
       const p = pending.current
+      let sent: ReturnType<typeof buildPush> | undefined
       if (hasPending(p)) {
         const snapshot: Pending = { settings: p.settings, records: { ...p.records } }
-        await api.push(s.token, buildPush(stateRef.current, snapshot, loadRev()))
+        sent = buildPush(stateRef.current, snapshot, loadRev())
+        await api.push(s.token, sent)
         if (!stillCurrent()) return
         for (const [k, v] of Object.entries(snapshot.records)) if (p.records[k] === v) delete p.records[k]
         if (p.settings === snapshot.settings) p.settings = 0
@@ -86,6 +88,9 @@ export function StoreProvider({ children }: PropsWithChildren) {
       // 2. Download what other devices changed.
       const result = await api.pull(s.token, loadRev())
       if (!stillCurrent()) return
+      if (pullConflicts(result, pending.current, sent)) {
+        setSyncStatus('error'); setSyncError('Another device changed data while you were editing. Sync again to review your pending edits.'); return
+      }
       if (result.records.length || result.settings) {
         const merged = applyPull(stateRef.current, result, pending.current)
         if (merged !== stateRef.current) commit(merged, undefined, true)
@@ -100,7 +105,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
       if (e.status === 409 && resolveConflict) {
         // Only an explicit sync action may choose to retain local edits over a
         // changed cloud record; automatic sync leaves all edits pending.
-        if (window.confirm(stateRef.current.preferences.language === 'zh' ? '其他设备已修改同一记录。是否保留本机待同步修改？取消将保留未同步修改，可先导出备份。' : 'Another device changed the same records. Keep this device’s pending edits? Cancel to keep them unsynced and export a backup first.')) {
+        if (window.confirm(stateRef.current.preferences.language === 'zh' ? '其他设备已修改记录或设置。是否保留本机待同步修改？取消将保留未同步修改，可先导出备份。' : 'Another device changed records or settings. Keep this device’s pending edits? Cancel to keep them unsynced and export a backup first.')) {
           try {
             const remote = await api.pull(s.token, 0)
             if (!stillCurrent()) return
