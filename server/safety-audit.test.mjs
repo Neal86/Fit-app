@@ -24,7 +24,7 @@ test('account deletion cascades invites keyed by the deleted email, private cont
     changeFamilyBoard(db,{id:'b'},{action:'join'})
     changeFamilyBoard(db,{id:'b'},{action:'add',kind:'shopping',text:'synthetic'})
     db.prepare('INSERT INTO sessions VALUES (?,?,?,?)').run('synthetic','b',0,Date.now()+10000)
-    push(db,'b',{records:[{coll:'water',id:'w',data:{id:'w',ml:250}}]})
+    push(db,'b',{accountId:'b',baseRev:0,records:[{coll:'water',id:'w',data:{id:'w',ml:250}}]})
     db.prepare("INSERT INTO payment_receipts(invoice_id,user_id,customer_id,amount,currency,paid_at) VALUES(?,?,?,?,?,?)").run('invoice-b','b','cus-fixture',100,'usd',0)
     db.prepare("INSERT INTO admin_audit(actor_id,action,target_id,detail,ts) VALUES(?,?,?,?,?)").run('a','test','b','fixture',0)
     assert.equal(deleteAccountData(db,'b'),true)
@@ -78,53 +78,56 @@ test('same-record offline conflict is atomic; unrelated edits and idempotent rep
  const db=setup()
  try{
   const food=(id,n)=>({coll:'foodLog',id,data:{id,kcal:n}})
-  push(db,'a',{baseRev:0,records:[food('x',100)]})
-  push(db,'a',{baseRev:1,records:[food('x',200)]})
-  assert.throws(()=>push(db,'a',{baseRev:1,records:[food('unrelated',1),food('x',500)]}),{status:409})
+  push(db,'a',{accountId:'a',baseRev:0,records:[food('x',100)]})
+  push(db,'a',{accountId:'a',baseRev:1,records:[food('x',200)]})
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:1,records:[food('unrelated',1),food('x',500)]}),{status:409})
   assert.deepEqual(pull(db,'a',0).records.map(r=>[r.id,r.data.kcal]),[['x',200]])
-  push(db,'a',{baseRev:1,records:[food('y',300)]})
-  push(db,'a',{baseRev:1,records:[food('x',200)]})
+  push(db,'a',{accountId:'a',baseRev:1,records:[food('y',300)]})
+  push(db,'a',{accountId:'a',baseRev:1,records:[food('x',200)]})
   const rev=pull(db,'a',0).rev
-  push(db,'a',{baseRev:rev,records:[{coll:'foodLog',id:'x',data:null}]})
-  assert.throws(()=>push(db,'a',{baseRev:rev,records:[food('x',900)]}),{status:409})
-  assert.throws(()=>push(db,'a',{baseRev:999,records:[food('z',1)]}),{status:409})
-  assert.throws(()=>push(db,'a',{baseRev:-1,records:[food('z',1)]}),{status:400})
+  push(db,'a',{accountId:'a',baseRev:rev,records:[{coll:'foodLog',id:'x',data:null}]})
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:rev,records:[food('x',900)]}),{status:409})
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:999,records:[food('z',1)]}),{status:409})
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:-1,records:[food('z',1)]}),{status:400})
   assert.equal(pull(db,'b',0).records.length,0)
  }finally{db.close()}
 })
 
-test('legacy protocol permits safe insert and replay, never stale mutation or deletion',()=>{
+test('legacy unbound protocol permits exact replay only; never insert, mutate or delete',()=>{
  const db=setup()
  try {
   const item=(id,ml)=>({coll:'water',id,data:{id,ml}})
-  assert.equal(push(db,'a',{records:[item('fresh',100)]}).rev,1)
+  assert.throws(()=>push(db,'a',{records:[item('fresh',100)]}),{status:409,code:'sync_upgrade_required'})
+  assert.equal(push(db,'a',{accountId:'a',baseRev:0,records:[item('fresh',100)]}).rev,1)
   assert.equal(push(db,'a',{records:[{coll:'water',id:'fresh',data:{ml:100,id:'fresh'}}]}).rev,1)
   assert.throws(()=>push(db,'a',{records:[item('new',50),item('fresh',200)]}),{status:409})
   assert.equal(pull(db,'a',0).records.length,1,'mixed batch is atomic')
   assert.throws(()=>push(db,'a',{records:[{coll:'water',id:'fresh',data:null}]}),{status:409})
-  const rev=push(db,'a',{baseRev:1,records:[{coll:'water',id:'fresh',data:null}]}).rev
+  const rev=push(db,'a',{accountId:'a',baseRev:1,records:[{coll:'water',id:'fresh',data:null}]}).rev
   assert.throws(()=>push(db,'a',{records:[item('fresh',300)]}),{status:409})
   assert.equal(push(db,'a',{records:[{coll:'water',id:'fresh',data:null}]}).rev,rev)
   assert.throws(()=>push(db,'a',{records:[{coll:'water',id:'never-seen',data:null}]}),{status:409})
-  assert.equal(push(db,'a',{records:[item('fresh2',400)]}).rev,rev+1)
+  assert.throws(()=>push(db,'a',{baseRev:rev,records:[item('fresh2',400)]}),{status:409,code:'sync_upgrade_required'})
+  assert.equal(push(db,'a',{accountId:'a',baseRev:rev,records:[item('fresh2',400)]}).rev,rev+1)
  } finally {db.close()}
 })
 test('settings use revision, ignore forged device clocks, conflict atomically, and allow explicitly rebased overwrite',()=>{
  const db=setup()
  try{
   const setting=(name,updatedAt)=>({data:{profile:{name},preferences:{},workouts:[],planSource:'generated'},updatedAt})
-  const a=push(db,'a',{baseRev:0,settings:setting('new',Number.MAX_SAFE_INTEGER)})
+  const a=push(db,'a',{accountId:'a',baseRev:0,settings:setting('new',Number.MAX_SAFE_INTEGER)})
   const initial=pull(db,'a',0).settings
   assert.ok(initial.updatedAt < Date.now()+2000)
-  assert.throws(()=>push(db,'a',{baseRev:0,settings:setting('stale',Number.MAX_SAFE_INTEGER),records:[{coll:'water',id:'no-write',data:{id:'no-write'}}]}),{status:409})
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:0,settings:setting('stale',Number.MAX_SAFE_INTEGER),records:[{coll:'water',id:'no-write',data:{id:'no-write'}}]}),{status:409})
   assert.equal(pull(db,'a',0).records.length,0)
   assert.throws(()=>push(db,'a',{settings:setting('legacy change',Date.now())}),{status:409})
   assert.equal(push(db,'a',{settings:setting('new',0)}).rev,a.rev)
-  const b=push(db,'a',{baseRev:a.rev,settings:setting('confirmed',1)})
+  const b=push(db,'a',{accountId:'a',baseRev:a.rev,settings:setting('confirmed',1)})
   assert.equal(pull(db,'a',a.rev).settings.data.profile.name,'confirmed')
   assert.equal(b.rev,a.rev+1)
   assert.equal(pull(db,'b',0).settings,undefined)
-  assert.equal(push(db,'b',{settings:setting('legacy first',0)}).settingsApplied,true)
+  assert.throws(()=>push(db,'b',{settings:setting('legacy first',0)}),{status:409,code:'sync_upgrade_required'})
+  assert.equal(push(db,'b',{accountId:'b',baseRev:0,settings:setting('confirmed first',0)}).settingsApplied,true)
  }finally{db.close()}
 })
 
@@ -134,7 +137,7 @@ test('merged account deletion preserves cascade and emits one pseudonymous CRM w
   crmSchema(db)
   const env={CRM_EVENTS_URL:'https://example.invalid/mail-center/events/fit',CRM_EVENT_SECRET:'fixture_only_secret_0123456789abcdef',CRM_MODE:'test'}
   addFamilyMember(db,{id:'a'},'b@example.invalid')
-  push(db,'b',{baseRev:0,records:[{coll:'water',id:'w',data:{id:'w',ml:250}}]})
+  push(db,'b',{accountId:'b',baseRev:0,records:[{coll:'water',id:'w',data:{id:'w',ml:250}}]})
   assert.equal(deleteAccountAndNotify(db,'b',env),true)
   assert.equal(deleteAccountAndNotify(db,'b',env),false)
   assert.equal(db.prepare("SELECT COUNT(*) n FROM family_members WHERE email='b@example.invalid'").get().n,0)

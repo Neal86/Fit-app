@@ -128,6 +128,30 @@ export function useAi(db, user, now = Date.now()) {
 // A durable reservation precedes any provider call, so simultaneous requests
 // (including different plans) cannot both create a trial. A retry uses the same
 // Stripe idempotency key and the exact persisted request, not current settings.
+// Protect provider I/O across processes, not just within one JS heap. Never
+// steal a lock by elapsed time: the first worker may still have a provider
+// request in flight. The operator runbook resolves an orphan fail-closed.
+async function withPaymentLock(db,userId,operation,fn) {
+  const lockId=randomUUID()
+  const acquired=transaction(db,()=>{
+    if(!db.prepare('SELECT 1 FROM users WHERE id=?').get(userId))return 'missing'
+    return db.prepare('INSERT OR IGNORE INTO stripe_user_locks(user_id,lock_id,operation,acquired_at) VALUES(?,?,?,?)')
+      .run(userId,lockId,operation,Date.now()).changes ? 'ok':'busy'
+  })
+  if(acquired==='missing'){
+    if(operation==='webhook')return
+    throw new BillingError('Account unavailable.',403)
+  }
+  if(acquired!=='ok'){
+    const err=new BillingError('Payment confirmation is already running or awaiting reconciliation. Please retry later.',operation==='webhook'?503:409)
+    err.code='payment_reconciliation_pending'
+    throw err
+  }
+  try{return await fn()}finally{
+    // Ownership token prevents an old worker from freeing a replacement lock.
+    db.prepare('DELETE FROM stripe_user_locks WHERE user_id=? AND lock_id=?').run(userId,lockId)
+  }
+}
 const checkoutInFlight = new Set()
 const ATTEMPT_RETRY_MS = 15 * 60_000
 const attemptFor = (db, id) => db.prepare('SELECT * FROM stripe_checkout_attempts WHERE user_id=?').get(id)
@@ -139,7 +163,10 @@ function requireOpenSession(session) {
   if (session?.status !== 'open' || typeof session.id !== 'string' || !session.id || typeof session.url !== 'string' || !session.url) throw checkoutConflict()
   return session.url
 }
-export async function createCheckout(db, user, plan, origin) {
+export async function createCheckout(db,user,plan,origin) {
+  return withPaymentLock(db,user.id,'checkout',()=>createCheckoutLocked(db,user,plan,origin))
+}
+async function createCheckoutLocked(db, user, plan, origin) {
   if (!billingConfigured()) throw new BillingError('Subscriptions are not available yet.', 503)
   if (!Object.hasOwn(PRICE_ENV, plan) || (plan === 'family' && !familyConfigured())) throw new BillingError('Unknown plan.', 400)
   const attempt = transaction(db, () => {
@@ -197,7 +224,7 @@ export async function createCheckout(db, user, plan, origin) {
   } finally {
     checkoutInFlight.delete(attempt.attempt_id)
   }
-  if(expired) return createCheckout(db,user,plan,origin)
+  if(expired) return createCheckoutLocked(db,user,plan,origin)
   throw checkoutConflict()
 }
 
@@ -209,7 +236,10 @@ export async function createPortal(db, user, origin) {
 }
 
 /** Cancel immediately (used when an account is deleted). */
-export async function cancelSubscription(db, userId) {
+export async function cancelSubscription(db,userId) {
+  return withPaymentLock(db,userId,'delete',()=>cancelSubscriptionLocked(db,userId))
+}
+async function cancelSubscriptionLocked(db, userId) {
   const locked=db.prepare('UPDATE users SET checkout_delete_lock=1 WHERE id=? AND checkout_delete_lock=0').run(userId)
   if(!locked.changes) throw checkoutConflict()
   try {
@@ -243,6 +273,7 @@ export async function cancelSubscription(db, userId) {
   if (result.id !== row.sub_id || !TERMINAL.has(result.status)) throw checkoutConflict()
   const current = db.prepare('SELECT sub_id,sub_status FROM users WHERE id=?').get(userId)
   if (current?.sub_id !== row.sub_id && current?.sub_id && !TERMINAL.has(current.sub_status)) throw checkoutConflict()
+  db.prepare('UPDATE users SET sub_status=?,pro_until=0,cancel_at_period_end=0 WHERE id=? AND sub_id=?').run(result.status,userId,row.sub_id)
   } catch(err) {
     db.prepare('UPDATE users SET checkout_delete_lock=0 WHERE id=?').run(userId)
     throw err
@@ -301,7 +332,7 @@ export async function handleEvent(db,event) {
   // Process deliveries in order of local arrival per user, including provider
   // reads. A failed fetch must not prevent the next delivery or mark it handled.
   const previous=handling.get(userId) || Promise.resolve()
-  const task=previous.catch(()=>{}).then(()=>applyEvent(db,event,obj,userId,checkout,expiry,customer))
+  const task=previous.catch(()=>{}).then(()=>withPaymentLock(db,userId,'webhook',()=>applyEvent(db,event,obj,userId,checkout,expiry,customer)))
   handling.set(userId,task)
   try{return await task}finally{if(handling.get(userId)===task)handling.delete(userId)}
 }

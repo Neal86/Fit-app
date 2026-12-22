@@ -71,13 +71,13 @@ export function StoreProvider({ children }: PropsWithChildren) {
     setSyncStatus('syncing')
     try {
       if(!s.accountId){
-        // Existing session is the only safe evidence for migrating an email-only owner.
+        // A token validates the target account, not the authorship of a mailbox-only queue.
         const me=await api.me(s.token)
         if(loadSession()?.token!==s.token)return
-        if(!me.id || me.email.toLowerCase()!==s.email.toLowerCase() || !bindExistingSession(localStorage,s.email,me.id))throw new ApiError(409,'Local data belongs to an unverified account. Export it before signing in again.')
+        if(!me.id || me.email.toLowerCase()!==s.email.toLowerCase() || !bindExistingSession(localStorage,s.email,me.id))throw new ApiError(409,'Local data belongs to an unverified account. Export it before signing in again.',{code:'account_binding_required'})
         s={...s,accountId:me.id};saveSession(s);setSession(s)
       }
-      if(!ownsAccount(localStorage,s.email,s.accountId))throw new ApiError(409,'Local data belongs to another account. Export it before switching.')
+      if(!ownsAccount(localStorage,s.email,s.accountId))throw new ApiError(409,'Local data belongs to another account. Export it before switching.',{code:'account_binding_required'})
       // 1. Upload local changes.
       const p = pending.current
       let sent: ReturnType<typeof buildPush> | undefined
@@ -107,6 +107,13 @@ export function StoreProvider({ children }: PropsWithChildren) {
     } catch (err) {
       if (loadSession()?.token !== s.token) return
       const e = err as ApiError
+      if(e.code==='account_binding_required'||e.code==='sync_upgrade_required'){
+        setSyncStatus('error')
+        setSyncError(stateRef.current.preferences.language==='zh'
+          ? '无法确认旧离线数据属于当前账号，已停止上传。请在个人资料导出备份，更新应用后退出并重新登录；旧数据将隔离，仅在确认本人所有后手动导入。'
+          : 'Old offline data has no verified account ID. Upload stopped. Export a backup in Profile, update the app, sign out and sign in again. Old data stays isolated; import manually only if it belongs to you.')
+        return
+      }
       if (e.status === 409 && resolveConflict && s.accountId && stillCurrent()) {
         // Only an explicit sync action may choose to retain local edits over a
         // changed cloud record; automatic sync leaves all edits pending.
@@ -187,7 +194,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
     initializeOwner(localStorage, previous?.email, isPristine(stateRef.current),previous?.accountId)
     if(unboundEmailOwner(localStorage,s.email) && !isPristine(stateRef.current) && !window.confirm(stateRef.current.preferences.language==='zh'?'旧设备数据仅按邮箱保存，无法确认属于本账号。建议先取消并导出备份。继续会隔离旧数据，不会自动上传。':'Old device data is linked only to an email, not this account ID. Cancel and export a backup first. Continue to isolate old data without uploading it.'))throw new Error('Export your local backup before switching accounts.')
     const isLegacy = legacyOwner(localStorage)
-    const allowLegacy = isLegacy && window.confirm(stateRef.current.preferences.language === 'zh' ? '本机旧数据的所属账号未知。仅当它属于你且愿意上传至本次账号时确认；取消保留本机数据并停止登录。' : 'This device has older local data with unknown account ownership. Upload it only if it is yours. Cancel to keep it local and stop sign-in.')
+    const allowLegacy = isLegacy && window.confirm(stateRef.current.preferences.language === 'zh' ? '本机旧数据所属账号未知。请先取消并导出备份；继续只会隔离旧数据，不会自动上传。' : 'This device has older local data with unknown account ownership. Cancel and export a backup first. Continue only to isolate the old data without uploading it.')
     const next = activateAccount(localStorage, s.email, { state: stateRef.current, pending: pending.current, rev: loadRev() }, allowLegacy, s.accountId)
     const p = next.pending
     counter.current = maxPendingCounter(p)

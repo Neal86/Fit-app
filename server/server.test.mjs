@@ -77,11 +77,11 @@ test('register, login, sync with optimistic concurrency, delete account', async 
   const empty = await call('/api/sync?since=0', { token })
   assert.equal(empty.body.rev, 0)
   assert.deepEqual(empty.body.records, [])
-  const p1 = await call('/api/sync', { method: 'POST', token, body: { baseRev: 0, settings: settings(10), records: [food('a'), food('b')] } })
+  const p1 = await call('/api/sync', { method: 'POST', token, body: { accountId: login.body.id, baseRev: 0, settings: settings(10), records: [food('a'), food('b')] } })
   assert.equal(p1.body.rev, 1)
-  const conflict = await call('/api/sync', { method: 'POST', token, body: { baseRev: 0, settings: settings(5), records: [food('new')] } })
+  const conflict = await call('/api/sync', { method: 'POST', token, body: { accountId: login.body.id, baseRev: 0, settings: settings(5), records: [food('new')] } })
   assert.equal(conflict.status, 409, 'stale settings reject the whole batch')
-  const p2 = await call('/api/sync', { method: 'POST', token, body: { baseRev: 1, records: [food('b', 250), { coll: 'foodLog', id: 'a', data: null }] } })
+  const p2 = await call('/api/sync', { method: 'POST', token, body: { accountId: login.body.id, baseRev: 1, records: [food('b', 250), { coll: 'foodLog', id: 'a', data: null }] } })
   assert.equal(p2.body.rev, 2)
   assert.equal(p2.body.settingsApplied, false, 'record-only push leaves settings unchanged')
   const delta = await call('/api/sync?since=1', { token })
@@ -277,7 +277,7 @@ test('social API authentication, invite attribution, opt-in and deletion', async
   assert.equal((await call('/api/social',{token})).body.invited,1)
   assert.equal((await call('/api/social',{method:'PUT',token,body:{nickname:'Runner',optedIn:true}})).status,200)
   const record={coll:'logs',id:'social-session',data:{completedAt:new Date().toISOString(),duration:20,completedExerciseIds:['squat']}}
-  await call('/api/sync',{method:'POST',token,body:{records:[record]}})
+  await call('/api/sync',{method:'POST',token,body:{accountId:a.body.id,baseRev:0,records:[record]}})
   const board=(await call('/api/social',{token})).body.leaderboard
   assert.equal(board.mine.days,1)
   await call('/api/account',{method:'DELETE',token,body:{password:'correct horse'}})

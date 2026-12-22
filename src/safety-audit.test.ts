@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createInitialState } from './data'
-import { activateAccount, bindExistingSession, detachDeletedAccount, initializeOwner, legacyOwner, ownsAccount } from './lib/accountScope'
+import { activateAccount, bindExistingSession, detachDeletedAccount, initializeOwner, legacyOwner, ownsAccount, unboundBackupExports } from './lib/accountScope'
 import { buildPush, maxPendingCounter, pullConflicts, settingsOf, type Pending } from './lib/sync'
 import { isPristine, migrate } from './lib/storage'
 import { toCsv } from './lib/csv'
@@ -35,7 +35,7 @@ describe('account scope and offline recovery',()=>{
   initializeOwner(localStorage,undefined,false)
   expect(legacyOwner(localStorage)).toBe(true)
   expect(()=>activateAccount(localStorage,'a@example.invalid',{state:state('Legacy'),pending:pending(),rev:0})).toThrow()
-  activateAccount(localStorage,'a@example.invalid',{state:state('Legacy'),pending:pending(),rev:0},true)
+  expect(activateAccount(localStorage,'a@example.invalid',{state:state('Legacy'),pending:pending(),rev:0},true).firstUpload).toBe(false)
   detachDeletedAccount(localStorage,'a@example.invalid')
   const a=activateAccount(localStorage,'a@example.invalid',{state:state('Deleted'),pending:pending(),rev:0})
   expect(a.firstUpload).toBe(false)
@@ -89,7 +89,8 @@ describe('sync and local deletion retention boundaries',()=>{
 
 describe('immutable account generation',()=>{
  it('same email after remote deletion never adopts old pending queue or local snapshot',()=>{
-  initializeOwner(localStorage,'a@example.invalid',false,'id-old')
+  initializeOwner(localStorage,undefined,true)
+  activateAccount(localStorage,'a@example.invalid',{state:state('Old'),pending:pending(),rev:0},false,'id-old')
   const old={state:state('Old'),pending:pending(),rev:8}
   const next=activateAccount(localStorage,'a@example.invalid',old,false,'id-new')
   expect(next.state.water).toEqual([])
@@ -98,11 +99,43 @@ describe('immutable account generation',()=>{
   expect(ownsAccount(localStorage,'a@example.invalid','id-new')).toBe(true)
   expect(buildPush(old.state,old.pending,old.rev,'id-old').accountId).toBe('id-old')
  })
- it('valid existing session can bind email owner; fresh new account cannot adopt mailbox-only snapshot',()=>{
+ it('even a valid existing token cannot prove mailbox-only queue ownership; isolated backup remains local',()=>{
   initializeOwner(localStorage,'a@example.invalid',false)
-  expect(bindExistingSession(localStorage,'a@example.invalid','id-verified')).toBe(true)
+  expect(bindExistingSession(localStorage,'a@example.invalid','id-verified')).toBe(false)
   const local={state:state('A'),pending:pending(),rev:5}
-  expect(activateAccount(localStorage,'a@example.invalid',local,false,'id-verified').pending).toEqual(pending())
-  expect(activateAccount(localStorage,'a@example.invalid',local,false,'id-new').state.water).toEqual([])
+  const next=activateAccount(localStorage,'a@example.invalid',local,false,'id-verified')
+  expect(next.firstUpload).toBe(false)
+  expect(next.pending.records).toEqual({})
+  expect(next.state.water).toEqual([])
+  expect(JSON.parse(localStorage.getItem('fitflow-account-snapshot-v1:account%3Aa%40example.invalid')!).state.water).toEqual(local.state.water)
+  expect(unboundBackupExports(localStorage)[0].water).toEqual(local.state.water)
+  expect(bindExistingSession(localStorage,'a@example.invalid','id-verified')).toBe(true)
+  expect(activateAccount(localStorage,'a@example.invalid',next,false,'id-new').state.water).toEqual([])
+ })
+ it('missing ownership marker with nonpristine data and account ID is ambiguous, not implicitly bound',()=>{
+  initializeOwner(localStorage,'a@example.invalid',false,'id-new')
+  expect(legacyOwner(localStorage)).toBe(true)
+  expect(bindExistingSession(localStorage,'a@example.invalid','id-new')).toBe(false)
+  const local={state:state('Old'),pending:pending(),rev:5}
+  expect(()=>activateAccount(localStorage,'a@example.invalid',local,false,'id-new')).toThrow()
+  const next=activateAccount(localStorage,'a@example.invalid',local,true,'id-new')
+  expect(next.state.water).toEqual([])
+  expect(next.firstUpload).toBe(false)
+ })
+})
+
+describe('unbound backup recovery scope',()=>{
+ it('exports only unbound snapshots, keeps corrupt backups intact, excludes immutable account snapshots',()=>{
+  const snapshot=(name:string)=>JSON.stringify({state:state(name),pending:pending(),rev:5})
+  localStorage.clear()
+  localStorage.setItem('fitflow-account-snapshot-v1:account%3Aa%40example.invalid',snapshot('Mailbox'))
+  localStorage.setItem('fitflow-account-snapshot-v1:legacy-unknown',snapshot('Unknown'))
+  localStorage.setItem('fitflow-account-snapshot-v1:account-id%3Abound',snapshot('Bound'))
+  localStorage.setItem('fitflow-account-snapshot-v1:account%3Abad','broken')
+  const exports=unboundBackupExports(localStorage)
+  expect(exports.map(s=>s.profile.name).sort()).toEqual(['Mailbox','Unknown'])
+  expect(localStorage.getItem('fitflow-account-snapshot-v1:account%3Abad')).toBe('broken')
+  expect(localStorage.getItem('fitflow-account-snapshot-v1:account-id%3Abound')).not.toBeNull()
+  localStorage.clear()
  })
 })

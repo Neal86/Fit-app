@@ -106,20 +106,20 @@ test('S01 two-device same-field revision conflict, explicit new-revision resolut
  const db=fixture();try{
   const settings=name=>({data:{profile:{name},preferences:{},workouts:[],planSource:'generated'},updatedAt:9e15})
   const rec=(id,kcal)=>({coll:'foodLog',id,data:{id,kcal}})
-  push(db,'a',{baseRev:0,settings:settings('initial'),records:[rec('x',10)]});const v=pull(db,'a',0).rev
-  push(db,'a',{baseRev:v,settings:settings('A'),records:[rec('x',20)]})
-  assert.throws(()=>push(db,'a',{baseRev:v,settings:settings('B'),records:[rec('x',30)]}),{status:409})
-  push(db,'a',{baseRev:v,records:[rec('independent',40)]})
+  push(db,'a',{accountId:'a',baseRev:0,settings:settings('initial'),records:[rec('x',10)]});const v=pull(db,'a',0).rev
+  push(db,'a',{accountId:'a',baseRev:v,settings:settings('A'),records:[rec('x',20)]})
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:v,settings:settings('B'),records:[rec('x',30)]}),{status:409})
+  push(db,'a',{accountId:'a',baseRev:v,records:[rec('independent',40)]})
   assert.equal(pull(db,'a',0).settings.data.profile.name,'A')
-  const latest=pull(db,'a',0).rev;push(db,'a',{baseRev:latest,settings:settings('B'),records:[rec('x',30)]})
+  const latest=pull(db,'a',0).rev;push(db,'a',{accountId:'a',baseRev:latest,settings:settings('B'),records:[rec('x',30)]})
   assert.deepEqual(pull(db,'a',0).records.map(x=>[x.id,x.data.kcal]).sort(),[['independent',40],['x',30]])
   assert.equal(pull(db,'b',0).records.length,0)
  }finally{db.close()}
 })
 test('S02 delayed push after deletion denied with 401, no recreated records',()=>{
  const db=fixture();try{
-  push(db,'a',{baseRev:0,records:[{coll:'foodLog',id:'x',data:{id:'x',kcal:10}}]});deleteAccountAndNotify(db,'a',e)
-  assert.throws(()=>push(db,'a',{baseRev:1,records:[{coll:'foodLog',id:'offline',data:{id:'offline',kcal:99}}]}),{status:401})
+  push(db,'a',{accountId:'a',baseRev:0,records:[{coll:'foodLog',id:'x',data:{id:'x',kcal:10}}]});deleteAccountAndNotify(db,'a',e)
+  assert.throws(()=>push(db,'a',{accountId:'a',baseRev:1,records:[{coll:'foodLog',id:'offline',data:{id:'offline',kcal:99}}]}),{status:401})
   assert.equal(db.prepare("SELECT COUNT(*) n FROM records WHERE user_id='a'").get().n,0)
  }finally{db.close()}
 })

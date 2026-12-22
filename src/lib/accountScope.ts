@@ -10,16 +10,14 @@ const keyFor = (owner: string) => 'fitflow-account-snapshot-v1:' + encodeURIComp
 export type LocalSnapshot = { state: AppState; pending: Pending; rev: number }
 const emptyPending = (): Pending => ({ settings: 0, records: {} })
 export function initializeOwner(storage: Storage, email: string | undefined, pristine: boolean, accountId?: string) {
-  if (!storage.getItem(OWNER)) storage.setItem(OWNER, email ? ownerFor(email, accountId) : pristine ? GUEST : LEGACY)
+  if (!storage.getItem(OWNER)) storage.setItem(OWNER, email ? (accountId && !pristine ? LEGACY : ownerFor(email, accountId)) : pristine ? GUEST : LEGACY)
 }
 export function ownsAccount(storage: Storage, email: string, accountId?: string) {
   return storage.getItem(OWNER) === ownerFor(email, accountId)
 }
-// Only a successful /me with the *existing* saved session can migrate its
-// current email-scoped data. A fresh sign-in cannot prove that an old email
-// snapshot belongs to the new immutable account.
+// A valid token proves the current account, not who created a legacy queue.
+// Never silently convert a mailbox-only snapshot to an immutable account ID.
 export function bindExistingSession(storage: Storage,email:string,accountId:string) {
-  if(storage.getItem(OWNER)===ownerFor(email))storage.setItem(OWNER,ownerFor(email,accountId))
   return ownsAccount(storage,email,accountId)
 }
 export function unboundEmailOwner(storage: Storage,email:string) { return ownsAccount(storage,email) }
@@ -28,9 +26,9 @@ export function activateAccount(storage: Storage, email: string, local: LocalSna
   const target = ownerFor(email, accountId)
   const previous = storage.getItem(OWNER) || LEGACY
   if (previous === target) return { ...local, firstUpload: false }
-  if (previous === LEGACY && !allowLegacy) throw new Error('Local data ownership is unclear. Export your backup or confirm that it belongs to you before signing in.')
+  if (previous === LEGACY && !allowLegacy) throw new Error('Local data ownership is unclear. Export a backup before signing in; continue only to isolate the old local data.')
   // A new guest can opt into its first cloud account; an earlier account cannot.
-  const adopt = previous === GUEST || previous === LEGACY
+  const adopt = previous === GUEST
   let next: LocalSnapshot = { state: createInitialState(), pending: emptyPending(), rev: 0 }
   if (adopt) next = { state: local.state, pending: emptyPending(), rev: 0 }
   else {
@@ -57,4 +55,21 @@ export function activateAccount(storage: Storage, email: string, local: LocalSna
 export function detachDeletedAccount(storage: Storage, email: string, accountId?: string) {
   storage.removeItem(keyFor(ownerFor(email,accountId)))
   if (ownsAccount(storage, email, accountId)) storage.setItem(OWNER, 'deleted:' + email + ':' + Date.now())
+}
+
+
+// Export-only local recovery. Never include immutable-account snapshots and
+// never migrate an unverified snapshot into a signed-in account automatically.
+export function unboundBackupExports(storage: Storage): AppState[] {
+  const result: AppState[]=[]
+  for(let i=0;i<storage.length;i++){
+    const key=storage.key(i)
+    if(!key || !(key.startsWith(keyFor('account:')) || key===keyFor(LEGACY)))continue
+    try{
+      const raw=storage.getItem(key)
+      const state=raw && migrate((JSON.parse(raw) as LocalSnapshot).state)
+      if(state)result.push(state)
+    }catch { /* Leave the original snapshot untouched for manual recovery. */ }
+  }
+  return result
 }

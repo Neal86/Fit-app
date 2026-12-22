@@ -48,13 +48,14 @@ export function pull(db, userId, since) {
   }
 }
 
-export class SyncError extends Error { constructor(message, status = 400) { super(message); this.status = status; this.expose = true } }
+export class SyncError extends Error { constructor(message, status = 400, code) { super(message); this.status = status; this.expose = true; this.code=code } }
 
 export function push(db, userId, body) {
   const owner=db.prepare('SELECT suspended FROM users WHERE id=?').get(userId)
   if(!owner)throw new SyncError('Your session expired. Please sign in again.',401)
   if(owner.suspended)throw new SyncError('Account access is suspended.',403)
-  if(body?.accountId!==undefined && body.accountId!==userId)throw new SyncError('Offline data belongs to a different account. Export it before switching.',409)
+  if(body?.accountId!==undefined && body.accountId!==userId)throw new SyncError('Offline data belongs to a different account. Export it before switching.',409,'account_binding_required')
+  const unbound=body?.accountId===undefined
   const baseRev = body?.baseRev
   if (baseRev !== undefined && (!Number.isSafeInteger(baseRev) || baseRev < 0)) throw new SyncError('Invalid sync revision.')
   const records = Array.isArray(body?.records) ? body.records : []
@@ -79,13 +80,16 @@ export function push(db, userId, body) {
     const user = db.prepare('SELECT rev, settings, settings_rev, settings_updated FROM users WHERE id = ?').get(userId)
     if (!user) throw new SyncError('Your session expired. Please sign in again.',401)
     if (baseRev !== undefined && baseRev > user.rev) throw new SyncError('Sync revision changed. Review your local changes before retrying.', 409)
-    // Legacy clients without a revision may read, create new IDs or replay identical
-    // payloads. They must upgrade before altering an existing value or tombstone.
+    // Unbound clients may read and replay exact existing data only. A new ID,
+    // mutation, settings or tombstone cannot prove which account created it.
+    // A new token for the same email does not prove ownership of the old payload.
     const existing = db.prepare('SELECT rev,data,deleted FROM records WHERE user_id=? AND coll=? AND id=?')
     const upgrade = 'Update okifit to sync changes to existing cloud data. Export local data before updating.'
+    const bindingRequired=()=>new SyncError('This offline data has no verified account ID. Export a local backup, update okifit, then sign in again. No changes were uploaded.',409,'sync_upgrade_required')
     const changes = []
     for (const r of clean) {
       const row = existing.get(userId,r.coll,r.id)
+      if (unbound && (!row || !sameData(row.deleted ? null : row.data,r.data))) throw bindingRequired()
       if (row && !sameData(row.deleted ? null : row.data, r.data) && (baseRev === undefined || row.rev > baseRev)) {
         throw new SyncError(baseRev === undefined ? upgrade : 'Another device changed a record. Review local changes before retrying.', 409)
       }
@@ -93,6 +97,7 @@ export function push(db, userId, body) {
       if (!row || !sameData(row.deleted ? null : row.data, r.data)) changes.push(r)
     }
     const settingsChanged = !!settings && !sameData(user.settings, settings.data)
+    if (unbound && settingsChanged) throw bindingRequired()
     if (settingsChanged && user.settings_rev && (baseRev === undefined || user.settings_rev > baseRev)) {
       throw new SyncError(baseRev === undefined ? upgrade : 'Another device changed your settings. Review local changes before retrying.', 409)
     }

@@ -27,6 +27,14 @@ export function openDatabase(path) {
       created_at INTEGER NOT NULL,
       session_id TEXT
     );
+    -- Durable per-user critical section across app processes sharing this DB.
+    -- Deliberately not a lease: an orphaned lock requires verified reconciliation.
+    CREATE TABLE IF NOT EXISTS stripe_user_locks (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      lock_id TEXT NOT NULL UNIQUE,
+      operation TEXT NOT NULL CHECK(operation IN ('checkout','webhook','delete')),
+      acquired_at INTEGER NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS stripe_subscription_events (
       event_id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
