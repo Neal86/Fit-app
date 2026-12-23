@@ -54,7 +54,7 @@ function renderWithStore(ui: ReactElement, overrides: Partial<Store> = {}) {
       refreshAccount: async () => undefined,
       adoptSession: () => undefined,
       ...overrides,
-    }), [state, overrides])
+    }), [state])
     return (
       <StoreContext.Provider value={store}>
         <MemoryRouter>{ui}</MemoryRouter>
