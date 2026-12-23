@@ -4,6 +4,7 @@ import { ZH, ZH_CONTENT } from './i18n/zh'
 import { ZH_LANDING } from './i18n/zh-landing'
 import { ZH_ONBOARDING } from './i18n/zh-onboarding'
 import { ZH_COACH } from './i18n/zh-coach'
+import { ZH_COACHGUEST } from './i18n/zh-coachguest'
 import { ZH_FOOD } from './i18n/zh-food'
 import { EXERCISE_INFO } from './lib/exerciseInfo'
 import { setDateLocale } from './lib/dates'
@@ -24,7 +25,7 @@ const fill = (tpl: string, params?: Params) => (params ? tpl.replace(/\{(\w+)\}/
 
 /** Translate a UI string. English text is the key; missing entries fall back to English. */
 export function translate(lang: Lang, text: string, params?: Params) {
-  return fill(lang === 'zh' ? ZH[text] ?? ZH_LANDING[text] ?? ZH_ONBOARDING[text] ?? ZH_COACH[text] ?? ZH_FOOD[text] ?? text : text, params)
+  return fill(lang === 'zh' ? ZH[text] ?? ZH_LANDING[text] ?? ZH_ONBOARDING[text] ?? ZH_COACH[text] ?? ZH_FOOD[text] ?? ZH_COACHGUEST[text] ?? text : text, params)
 }
 
 /** Translate app content such as workout titles, categories, reps and day names. */

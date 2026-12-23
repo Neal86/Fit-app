@@ -65,7 +65,10 @@
   border: 0;
 }
 
+.coach-workspace { min-width: 0; }
+
 .coach-chat {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: clamp(480px, calc(100dvh - 250px), 680px);
@@ -121,6 +124,7 @@
 .coach-clear:hover { color: var(--cc-text); }
 
 .coach-chat-log {
+  position: relative;
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
@@ -186,6 +190,20 @@
   font-size: 13px;
   white-space: normal;
   text-align: center;
+}
+.coach-bubble-actions .primary-button,
+.coach-guest-cta {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+}
+.coach-page .primary-button {
+  background: var(--cc-action);
+  color: var(--cc-on-action);
 }
 
 .coach-time {
@@ -283,6 +301,19 @@ html[data-motion=reduced] .coach-dots { display: none; }
 .coach-skeleton i:last-child { width: 68%; }
 .coach-typing.reduced .coach-skeleton i,
 html[data-motion=reduced] .coach-skeleton i { animation: none; }
+
+.coach-first-load {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px;
+  background: var(--cc-surface);
+  pointer-events: none;
+}
+.coach-first-load .coach-skeleton { width: min(220px, 68vw); }
 
 .coach-composer-area {
   flex: none;
@@ -383,8 +414,128 @@ html[data-motion=reduced] .coach-skeleton i { animation: none; }
   font-size: 12px;
   line-height: 1.4;
 }
+.coach-guest-note {
+  margin: 0;
+  color: var(--cc-muted);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
 .coach-gate { margin: 0; color: var(--cc-muted); }
 .coach-gate a { color: var(--cc-action); font-weight: 700; text-decoration: underline; }
+
+.coach-rail { display: none; }
+.coach-rail-card {
+  background: var(--cc-surface);
+  color: var(--cc-text);
+  border: 1px solid var(--cc-line);
+  border-radius: 20px;
+  box-shadow: var(--cc-shadow);
+  padding: 16px;
+}
+.coach-rail-card h2 {
+  margin: 0 0 12px;
+  color: var(--cc-text);
+  font-size: 15px;
+  line-height: 1.3;
+}
+.coach-glance-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.coach-glance-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--cc-tint);
+}
+.coach-glance-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--cc-surface);
+  color: var(--cc-action);
+}
+.coach-glance-copy { min-width: 0; }
+.coach-glance-copy small {
+  display: block;
+  color: var(--cc-muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.coach-glance-copy strong {
+  display: block;
+  color: var(--cc-text);
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.coach-rail-prompts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.coach-rail-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--cc-text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color .12s ease;
+}
+.coach-rail-prompt span { min-width: 0; overflow-wrap: anywhere; }
+.coach-rail-prompt svg { flex: none; color: var(--cc-muted); }
+.coach-rail-prompt:hover:not(:disabled) { background: var(--cc-tint); }
+.coach-rail-prompt:hover:not(:disabled) svg { color: var(--cc-action); }
+.coach-rail-prompt:disabled { opacity: .55; cursor: not-allowed; }
+
+@media (min-width: 1024px) {
+  .coach-page.coach-chat-page { max-width: 1120px; }
+  .coach-workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 720px) minmax(240px, 320px);
+    justify-content: space-between;
+    gap: 20px;
+    align-items: start;
+  }
+  .coach-chat {
+    height: calc(100dvh - 220px);
+    min-height: 540px;
+    max-height: none;
+    margin-bottom: 18px;
+  }
+  .coach-rail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    position: sticky;
+    top: 24px;
+  }
+}
 
 .coach-insights {
   background: var(--cc-surface);
@@ -439,14 +590,40 @@ html[data-motion=reduced] .coach-skeleton i { animation: none; }
 }
 
 @media (max-width: 740px) {
-  .coach-page.coach-chat-page { max-width: none; }
+  .coach-page.coach-chat-page { max-width: none; padding-bottom: 148px; }
   .coach-chat {
     height: clamp(420px, calc(100dvh - 300px), 660px);
     border-radius: 20px;
   }
   .coach-chat-top { padding: 10px 12px; }
-  .coach-chat-log { padding: 12px; gap: 10px; }
-  .coach-composer-area { padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
+  .coach-chat-log { padding: 12px 12px 170px; gap: 10px; }
+  .coach-first-load { padding: 12px; }
+  .coach-composer-area {
+    position: fixed;
+    z-index: 19;
+    left: 0;
+    right: 0;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    padding: 10px max(12px, env(safe-area-inset-right)) 10px max(12px, env(safe-area-inset-left));
+    border-top: 1px solid var(--cc-line);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -10px 28px #0f172a14;
+  }
+  .coach-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .coach-chips::-webkit-scrollbar { display: none; }
+  .coach-chip {
+    flex: 0 0 auto;
+    max-width: none;
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
   .coach-insights-body { padding: 4px 12px 12px; }
   .coach-insights > summary { padding: 12px; }
 }
@@ -469,6 +646,6 @@ html[data-motion=reduced] .coach-skeleton i { animation: none; }
     white-space: normal;
   }
   .coach-skeleton i { animation: none; }
-  .coach-chip, .coach-send, .coach-insights-chevron { transition: none; }
+  .coach-chip, .coach-send, .coach-insights-chevron, .coach-rail-prompt { transition: none; }
   .coach-insights[open] .coach-insights-chevron { transform: none; }
 }

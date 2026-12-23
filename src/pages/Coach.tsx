@@ -17,6 +17,8 @@ import { shortDate } from '../lib/dates'
 import { CoachAvatar } from '../components/coach/CoachAvatar'
 import { ChatBubble } from '../components/coach/ChatBubble'
 import { ChatComposer } from '../components/coach/ChatComposer'
+import { CoachRail } from '../components/coach/CoachRail'
+import { FirstLoadSkeleton } from '../components/coach/FirstLoadSkeleton'
 import { PromptChips } from '../components/coach/PromptChips'
 import { TypingIndicator } from '../components/coach/TypingIndicator'
 import { formatChatTime, formatChatTimeTitle } from '../components/coach/chatTime'
@@ -30,6 +32,8 @@ const PROMPTS = [
   'Adjust my calories',
 ]
 
+const GUEST_REPLY = "I'd love to help with that. With a free account, your AI coach uses your plan, food log and training history to give real answers — like adjusting today's workout or suggesting a dinner that fits your {kcal} kcal target. Sign in or create a free account to get the real AI answer."
+
 export default function Coach() {
   const { state, update, session, ai, account, isPro, showUpgrade, refreshAccount } = useStore()
   const { t, tm, lang, locale } = useI18n()
@@ -39,7 +43,9 @@ export default function Coach() {
   const [error, setError] = useState('')
   const [errorAt, setErrorAt] = useState('')
   const [failed, setFailed] = useState('')
+  const [guestChat, setGuestChat] = useState<ChatMessage[]>([])
   const [greetingAt] = useState(() => new Date().toISOString())
+  const [warming, setWarming] = useState(() => !state.preferences.reducedMotion)
   const endRef = useRef<HTMLDivElement>(null)
   const report = weeklyReport(state)
   const chat = state.coachChat
@@ -59,11 +65,27 @@ export default function Coach() {
 
   useEffect(() => {
     endRef.current?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'end' })
-  }, [chat.length, busy, reducedMotion])
+  }, [chat.length, guestChat.length, busy, reducedMotion])
+
+  useEffect(() => {
+    if (!warming) return
+    const id = window.setTimeout(() => setWarming(false), 320)
+    return () => window.clearTimeout(id)
+  }, [warming])
 
   const send = async (text: string) => {
     const content = text.trim()
-    if (!content || !session || busy) return
+    if (!content || busy) return
+    if (!session) {
+      const now = new Date().toISOString()
+      setGuestChat((prev) => [
+        ...prev,
+        { id: uid(), role: 'user', content, createdAt: now },
+        { id: uid(), role: 'assistant', content: t(GUEST_REPLY, { kcal: Math.round(todayInfo.targets.kcal) }), createdAt: now },
+      ])
+      setInput('')
+      return
+    }
     if (!confirmAiRequest(lang, 'coach')) return
     const userMsg: ChatMessage = { id: uid(), role: 'user', content, createdAt: new Date().toISOString() }
     const history = [...state.coachChat, userMsg]
@@ -89,7 +111,14 @@ export default function Coach() {
   }
 
   const retry = () => { if (failed) void send(failed) }
-  const clear = () => { if (confirm(t('Clear the conversation?'))) update((s) => ({ ...s, deleted: [...s.deleted, ...s.coachChat.map((m) => m.id)], coachChat: [] })) }
+  const clear = () => {
+    if (!session) {
+      setGuestChat([])
+      if (chat.length) update((s) => ({ ...s, deleted: [...s.deleted, ...s.coachChat.map((m) => m.id)], coachChat: [] }))
+      return
+    }
+    if (confirm(t('Clear the conversation?'))) update((s) => ({ ...s, deleted: [...s.deleted, ...s.coachChat.map((m) => m.id)], coachChat: [] }))
+  }
   const apply = () => {
     if (!report.adjustment) return
     const delta = report.adjustment.kcal
@@ -114,6 +143,7 @@ export default function Coach() {
     <section className="coach-page coach-chat-page">
       <PageHeader eyebrow={t('AI coach')} title={t('Your coach')} subtitle={t('Weekly check-ins, nutrition help and plan adjustments, based on your own data.')} />
 
+      <div className="coach-workspace">
       <div className="coach-chat" aria-label={t('Coach chat')}>
         <div className="coach-chat-top">
           <div className="coach-identity">
@@ -123,7 +153,7 @@ export default function Coach() {
               <small>{t('Uses your plan, food and training log')}</small>
             </div>
           </div>
-          {chat.length > 0 && (
+          {(chat.length > 0 || guestChat.length > 0) && (
             <button type="button" className="icon-button coach-clear" aria-label={t('Clear conversation')} onClick={clear}>
               <Trash2 size={18} aria-hidden="true" />
             </button>
@@ -149,6 +179,17 @@ export default function Coach() {
               actions={m.role === 'assistant' && Array.isArray(m.actions) && m.actions.length > 0 ? m.actions.slice(0, 3).map(actionLink) : undefined}
             />
           ))}
+          {!session && guestChat.map((m) => (
+            <ChatBubble
+              key={m.id}
+              role={m.role}
+              content={m.content}
+              time={formatChatTime(m.createdAt, locale)}
+              dateTime={m.createdAt}
+              timeTitle={formatChatTimeTitle(m.createdAt, locale)}
+              actions={m.role === 'assistant' ? <Link className="primary-button small coach-guest-cta" to="/profile">{t('Sign in or create a free account')}</Link> : undefined}
+            />
+          ))}
           {busy && <TypingIndicator label={t('Thinking...')} reduced={reducedMotion} />}
           {error && (
             <ChatBubble
@@ -162,6 +203,7 @@ export default function Coach() {
               retryDisabled={busy}
             />
           )}
+          {warming && <FirstLoadSkeleton />}
           <div ref={endRef} />
         </div>
 
@@ -173,10 +215,19 @@ export default function Coach() {
               <ChatComposer value={input} onChange={setInput} onSend={() => void send(input)} busy={busy} />
               <p className="coach-disclaimer">{t('General fitness guidance, not medical advice. For pain, injury or health conditions, see a qualified professional.')}</p>
             </>
+          ) : !session ? (
+            <>
+              <p className="coach-guest-note">{t('Guest preview — sign in for real AI answers.')}</p>
+              <PromptChips prompts={PROMPTS} onPick={(p) => void send(p)} disabled={busy} />
+              <ChatComposer value={input} onChange={setInput} onSend={() => void send(input)} busy={busy} />
+              <p className="coach-disclaimer">{t('General fitness guidance, not medical advice. For pain, injury or health conditions, see a qualified professional.')}</p>
+            </>
           ) : (
             <p className="form-note coach-gate">{gateNote}</p>
           )}
         </div>
+      </div>
+      <CoachRail prompts={PROMPTS} onPick={(p) => void send(t(p))} disabled={busy} />
       </div>
 
       <details className="coach-insights">
