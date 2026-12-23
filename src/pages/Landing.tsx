@@ -8,23 +8,29 @@ import { AuthForm } from '../components/AuthForm'
 import { DemoChat } from '../components/landing/DemoChat'
 import { TrendCard } from '../components/landing/TrendCard'
 import { AdaptArt, GoalArt, PlanArt } from '../components/landing/Illustrations'
+import { CoachStepIcon, GoalStepIcon, PlanStepIcon } from '../components/landing/StepIcons'
+import { OneAppCompare } from '../components/landing/OneAppCompare'
+import { useInView } from '../components/landing/useInView'
 import '../landing.css'
 
 const STEPS = [
   {
     art: GoalArt,
+    icon: GoalStepIcon,
     title: 'Pick your goal',
     text: 'Tell us where you want to be, how often you can train and what equipment you have — gym, dumbbells or bodyweight.',
   },
   {
     art: PlanArt,
+    icon: PlanStepIcon,
     title: 'Get a plan in 60 seconds',
     text: 'Receive a weekly training plan, daily calorie and macro targets, and meal ideas built around your goal.',
   },
   {
     art: AdaptArt,
-    title: 'Log in a tap and let the coach adapt',
-    text: 'Log sets, meals or a photo. Your coach reads your progress and suggests the next change.',
+    icon: CoachStepIcon,
+    title: 'Chat with your coach and track progress',
+    text: 'Log sets, meals or a photo, ask your coach what to change next, and watch your progress charts update.',
   },
 ]
 
@@ -104,16 +110,24 @@ const FAQS = [
     a: 'Yes. You can build a plan, log workouts and food, and track progress for free, with no ads. Pro adds unlimited fair-use AI coaching and photo meal logging.',
   },
   {
-    q: 'Do I need equipment?',
-    a: 'No. Choose full gym, dumbbells at home or bodyweight only during setup, and your plan uses what you have.',
+    q: 'How much does Pro cost?',
+    a: 'Pro is $9.99 per month or $59.99 per year (about $5.00 per month — save 50%). The Family plan is $89.99 per year for up to 4 people. Prices are in USD and you can cancel anytime.',
+  },
+  {
+    q: 'Can I cancel anytime?',
+    a: 'Yes. Subscriptions renew automatically until canceled. Cancel anytime from Manage subscription after subscribing, and you keep Pro until the period ends.',
   },
   {
     q: 'Is my data private?',
     a: 'Your logs stay on your device unless you sign in to sync. We do not sell your data or show ads, and you can export or delete it anytime.',
   },
   {
-    q: 'Can I cancel anytime?',
-    a: 'Yes. Subscriptions renew automatically until canceled. Cancel anytime from Manage subscription after subscribing, and you keep Pro until the period ends.',
+    q: 'Which devices can I use?',
+    a: 'Use OkiFit in any modern web browser and install it to your phone or computer home screen as an app. Native iOS and Android apps are available from their app stores.',
+  },
+  {
+    q: 'Do I need equipment?',
+    a: 'No. Choose full gym, dumbbells at home or bodyweight only during setup, and your plan uses what you have.',
   },
   {
     q: 'Is this medical advice?',
@@ -125,6 +139,11 @@ export default function Landing() {
   const { update } = useStore()
   const { t, lang } = useI18n()
   const [showAuth, setShowAuth] = useState(false)
+  const [openFaq, setOpenFaq] = useState<string | null>(null)
+  const howReveal = useInView<HTMLElement>()
+  const featuresReveal = useInView<HTMLElement>()
+  const pricingReveal = useInView<HTMLElement>()
+  const faqReveal = useInView<HTMLElement>()
   const setLanguage = (language: 'en' | 'zh') => update((s) => ({ ...s, preferences: { ...s.preferences, language } }))
 
   return (
@@ -170,7 +189,7 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="lp-section lp-how" id="how-it-works" aria-labelledby="lp-how-title">
+        <section ref={howReveal.ref} className={`lp-section lp-how${howReveal.inView ? ' is-visible' : ''}`} id="how-it-works" aria-labelledby="lp-how-title">
           <div className="lp-section-head">
             <h2 id="lp-how-title">{t('How it works')}</h2>
             <p>{t('Three steps from goal to a plan that keeps up with you.')}</p>
@@ -178,10 +197,14 @@ export default function Landing() {
           <ol className="lp-steps">
             {STEPS.map((step, index) => {
               const Art = step.art
+              const Icon = step.icon
               return (
                 <li className="lp-step" key={step.title}>
                   <div className="lp-step-art"><Art /></div>
-                  <span className="lp-step-num">{t('Step {n}', { n: index + 1 })}</span>
+                  <div className="lp-step-head">
+                    <span className="lp-step-icon" aria-hidden="true"><Icon /></span>
+                    <span className="lp-step-num">{t('Step {n}', { n: index + 1 })}</span>
+                  </div>
                   <h3>{t(step.title)}</h3>
                   <p>{t(step.text)}</p>
                 </li>
@@ -190,7 +213,7 @@ export default function Landing() {
           </ol>
         </section>
 
-        <section className="lp-section lp-features" id="features" aria-labelledby="lp-features-title">
+        <section ref={featuresReveal.ref} className={`lp-section lp-features${featuresReveal.inView ? ' is-visible' : ''}`} id="features" aria-labelledby="lp-features-title">
           <div className="lp-section-head">
             <h2 id="lp-features-title">{t('Everything you need in one app')}</h2>
             <p>{t('Training, food and coaching share the same data — so advice actually fits your day.')}</p>
@@ -207,9 +230,10 @@ export default function Landing() {
               )
             })}
           </ul>
+          <OneAppCompare />
         </section>
 
-        <section className="lp-section lp-pricing" id="pricing" aria-labelledby="lp-pricing-title">
+        <section ref={pricingReveal.ref} className={`lp-section lp-pricing${pricingReveal.inView ? ' is-visible' : ''}`} id="pricing" aria-labelledby="lp-pricing-title">
           <div className="lp-section-head">
             <h2 id="lp-pricing-title">{t('Simple pricing')}</h2>
             <p>{t('Start free. Upgrade for unlimited AI coaching whenever you want more.')}</p>
@@ -240,21 +264,35 @@ export default function Landing() {
           <p className="lp-pricing-note">{t('*Pro AI features are unlimited within a fair-use limit — 50 AI requests per 24 hours by default — so coaching stays fast for everyone. Prices in USD. Cancel anytime.')}</p>
         </section>
 
-        <section className="lp-section lp-faq" id="faq" aria-labelledby="lp-faq-title">
+        <section ref={faqReveal.ref} className={`lp-section lp-faq${faqReveal.inView ? ' is-visible' : ''}`} id="faq" aria-labelledby="lp-faq-title">
           <div className="lp-section-head">
             <h2 id="lp-faq-title">{t('FAQ')}</h2>
             <p>{t('Short answers before you start.')}</p>
           </div>
           <div className="lp-faq-list">
-            {FAQS.map((item) => (
-              <details key={item.q}>
-                <summary>
-                  <span>{t(item.q)}</span>
-                  <ChevronDown className="lp-faq-chevron" size={20} aria-hidden="true" />
-                </summary>
-                <p>{t(item.a)}</p>
-              </details>
-            ))}
+            {FAQS.map((item, index) => {
+              const open = openFaq === item.q
+              const buttonId = `lp-faq-button-${index}`
+              const panelId = `lp-faq-panel-${index}`
+              return (
+                <div className={`lp-faq-item${open ? ' is-open' : ''}`} key={item.q}>
+                  <button
+                    type="button"
+                    className="lp-faq-q"
+                    id={buttonId}
+                    aria-expanded={open}
+                    aria-controls={panelId}
+                    onClick={() => setOpenFaq(open ? null : item.q)}
+                  >
+                    <span>{t(item.q)}</span>
+                    <ChevronDown className="lp-faq-chevron" size={20} aria-hidden="true" />
+                  </button>
+                  <div className="lp-faq-a" id={panelId} role="region" aria-labelledby={buttonId} hidden={!open}>
+                    <p>{t(item.a)}</p>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </section>
       </main>
