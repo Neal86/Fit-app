@@ -109,7 +109,7 @@ function setup(options: { foodLog?: FoodEntry[]; logs?: WorkoutLog[] } = {}) {
       showUpgrade: () => undefined,
       refreshAccount: async () => undefined,
       adoptSession: () => undefined,
-    }), [state, latest, notifications])
+    }), [state])
     const Screen = NutritionRef.current
     if (!Screen) throw new Error('Nutrition not loaded')
     return (
