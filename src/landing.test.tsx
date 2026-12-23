@@ -69,7 +69,7 @@ describe('public landing page', () => {
     renderApp('/')
 
     expect(screen.getByRole('heading', { level: 1, name: 'Your AI coach for training and food, in one plan.' })).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { level: 1, name: 'About you' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 1, name: 'Your goal' })).not.toBeInTheDocument()
 
     const primary = screen.getByRole('link', { name: /Build my free plan/ })
     expect(primary).toHaveAttribute('href', '/start')
@@ -93,7 +93,7 @@ describe('public landing page', () => {
 
     fireEvent.click(screen.getByRole('link', { name: /Build my free plan/ }))
 
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'About you' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Your goal' })).toBeInTheDocument())
     expect(screen.queryByRole('heading', { name: /Your AI coach for training and food/ })).not.toBeInTheDocument()
   })
 
@@ -114,7 +114,7 @@ describe('public landing page', () => {
     seed(false)
     renderApp('/start')
 
-    expect(screen.getByRole('heading', { level: 1, name: 'About you' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Your goal' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Your AI coach for training and food/ })).not.toBeInTheDocument()
   })
 
@@ -122,12 +122,12 @@ describe('public landing page', () => {
     seed(false)
     sessionStorage.setItem('oki-challenge-invite', 'a'.repeat(32))
     const first = renderApp('/')
-    expect(screen.getByRole('heading', { level: 1, name: 'About you' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Your goal' })).toBeInTheDocument()
     first.unmount()
 
     sessionStorage.clear()
     renderApp('/?start=1')
-    expect(screen.getByRole('heading', { level: 1, name: 'About you' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Your goal' })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /Your AI coach for training and food/ })).not.toBeInTheDocument()
   })
 
