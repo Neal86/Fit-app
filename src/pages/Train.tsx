@@ -1,8 +1,7 @@
 import { confirmAiRequest } from '../lib/aiConsent'
-import { MuscleMap } from '../components/MuscleMap'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bot, Dumbbell, Info, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
+import { Bot, CheckCircle2, Dumbbell, Info, Moon, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { ExerciseGuide } from '../components/ExerciseGuide'
@@ -11,52 +10,189 @@ import { isQuotaError } from '../lib/pro'
 import { track } from '../lib/telemetry'
 import { Empty, Modal, PageHeader, SectionTitle } from '../components/ui'
 import { EXERCISES, WEEKDAYS, estimateCalories, generatePlan, sanitizePlan } from '../lib/training'
+import { addDays, localDate, parseLocal, startOfWeek, today } from '../lib/dates'
 import { coachContext } from '../lib/progress'
 import { api } from '../lib/api'
+import { WeekStrip, type WeekDayInfo, type WeekDayStatus } from '../components/train/WeekStrip'
+import { MuscleRecoveryMap } from '../components/train/MuscleRecoveryMap'
+import { SessionCard } from '../components/train/SessionCard'
+import { SwapExerciseDialog } from '../components/train/SwapExerciseDialog'
 import type { Exercise, Workout } from '../types'
+import '../dashboard-train.css'
+
+const statusLabel = (status: WeekDayStatus, t: (s: string) => string) =>
+  status === 'done' ? t('Done') : status === 'planned' ? t('Planned') : t('Rest day')
 
 export default function Train() {
   const { state, update, session, ai } = useStore()
+  const { t, tc, exName, locale } = useI18n()
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<Workout>()
+  const [swapping, setSwapping] = useState<{ workout: Workout; exercise: Exercise }>()
   const [aiOpen, setAiOpen] = useState(false)
   const [guide, setGuide] = useState<Exercise>()
-  const { t, tc, exName } = useI18n()
   const p = state.profile
-  const order = (w: Workout) => (WEEKDAYS.indexOf(w.day) + 6) % 7
-  const workouts = [...state.workouts].sort((a, b) => order(a) - order(b))
-  const filtered = workouts.filter((w) => `${w.title} ${tc(w.title)} ${w.day} ${t(w.day)} ${w.exercises.map((e) => `${e.name} ${exName(e.id, e.name)}`).join(' ')}`.toLowerCase().includes(query.toLowerCase()))
+  const todayKey = today()
+  const weekStart = localDate(startOfWeek(new Date()))
+  const [selectedDate, setSelectedDate] = useState(todayKey)
+
+  const days = useMemo<WeekDayInfo[]>(() => {
+    const dayLocale = locale ?? 'en-US'
+    return Array.from({ length: 7 }, (_, i) => {
+      const date = addDays(weekStart, i)
+      const d = parseLocal(date)
+      const weekday = WEEKDAYS[d.getDay()]
+      const planned = state.workouts.some((w) => w.day === weekday)
+      const done = state.logs.some((l) => localDate(new Date(l.completedAt)) === date)
+      const status: WeekDayStatus = done ? 'done' : planned ? 'planned' : 'rest'
+      return {
+        date,
+        weekday,
+        weekdayLabel: d.toLocaleDateString(dayLocale, { weekday: 'short' }),
+        dayNumber: d.getDate(),
+        status,
+        isToday: date === todayKey,
+      }
+    })
+  }, [weekStart, locale, state.workouts, state.logs, todayKey])
+
+  const selectedDay = days.find((d) => d.date === selectedDate) ?? days.find((d) => d.isToday) ?? days[0]
+  const selectedPlanned = state.workouts.filter((w) => w.day === selectedDay.weekday)
+  const selectedLogs = state.logs.filter((l) => localDate(new Date(l.completedAt)) === selectedDay.date)
+  const nextPlanned = days.find((d) => d.status === 'planned' && d.date > selectedDay.date)
+    ?? days.find((d) => d.status === 'planned')
+  const selectedDayLabel = `${selectedDay.weekdayLabel} ${selectedDay.dayNumber}`
+  const extraLogs = selectedLogs.filter((l) => !selectedPlanned.some((w) => w.id === l.workoutId))
+
+  const sortedWorkouts = useMemo(() => {
+    const order = (w: Workout) => (WEEKDAYS.indexOf(w.day) + 6) % 7
+    return [...state.workouts].sort((a, b) => order(a) - order(b))
+  }, [state.workouts])
+  const trimmed = query.trim().toLowerCase()
+  const filtered = trimmed
+    ? sortedWorkouts.filter((w) => `${w.title} ${tc(w.title)} ${w.day} ${t(w.day)} ${w.exercises.map((e) => `${e.name} ${exName(e.id, e.name)}`).join(' ')}`.toLowerCase().includes(trimmed))
+    : sortedWorkouts
 
   const regenerate = () => {
-    if (!confirm(t('Replace your current plan with a new one based on your profile? Your workout history is kept.'))) return
+    if (state.workouts.length && !confirm(t('Replace your current plan with a new one based on your profile? Your workout history is kept.'))) return
     update((s) => ({ ...s, workouts: generatePlan(s.profile), planSource: 'generated' }), t('New plan generated'))
     track('plan_regenerated')
   }
 
+  const applySwap = (replacement: Exercise) => {
+    if (!swapping) return
+    const { workout, exercise } = swapping
+    update((s) => ({
+      ...s,
+      workouts: s.workouts.map((w) => (w.id === workout.id
+        ? { ...w, exercises: w.exercises.map((ex) => (ex.id === exercise.id ? replacement : ex)) }
+        : w)),
+    }), t('Exercise swapped'))
+    setSwapping(undefined)
+  }
+
   return (
-    <section>
-      <PageHeader eyebrow={t('Training plan')} title={t('Your week')} subtitle={[t('{n} sessions', { n: p.weeklyTarget }), t(p.goal), t(p.equipment === 'gym' ? 'Full gym' : p.equipment === 'dumbbells' ? 'Dumbbells' : 'No equipment'), state.planSource === 'ai' ? t('built by AI coach') : ''].filter(Boolean).join(' · ')}
+    <section className="train-page dt-page">
+      <PageHeader
+        eyebrow={t('Training plan')}
+        title={t('Your week')}
+        subtitle={[t('{n} sessions', { n: p.weeklyTarget }), t(p.goal), t(p.equipment === 'gym' ? 'Full gym' : p.equipment === 'dumbbells' ? 'Dumbbells' : 'No equipment'), state.planSource === 'ai' ? t('built by AI coach') : ''].filter(Boolean).join(' · ')}
         action={<div className="header-actions">
           <button className="secondary-button" onClick={regenerate}><RefreshCw size={17} />{t('Regenerate')}</button>
           <button className="primary-button" onClick={() => setAiOpen(true)}><Sparkles size={17} />{t('AI plan')}</button>
-        </div>} />
-      <div className="toolbar"><input aria-label={t('Search workouts')} placeholder={t('Search workouts or exercises…')} value={query} onChange={(e) => setQuery(e.target.value)} /><span>{t('{n} sessions', { n: filtered.length })}</span></div>
-      <div className="cards-grid">
-        {filtered.map((w) => (
-          <div key={w.id} className="workout-card">
-            <Link to={`/train/${w.id}`} className="card-link" aria-label={t('Open {title}', { title: tc(w.title) })} />
-            <div className="card-top"><div className="card-icon"><Dumbbell /></div><span className="difficulty">{t(w.kind === 'conditioning' ? 'Conditioning' : w.kind === 'mobility' ? 'Recovery' : w.difficulty)}</span></div>
-            <span>{t(w.day)}</span>
-            <h3>{tc(w.title)}</h3>
-            <p>{tc(w.description)}</p>
-            <ul className="exercise-preview">{w.exercises.slice(0, 4).map((e) => <li key={e.id}><button className="ex-link" onClick={() => setGuide(e)}>{exName(e.id, e.name)}<Info size={13} /></button> <small>{e.sets}×{tc(e.reps)}</small></li>)}{w.exercises.length > 4 && <li className="muted">{t('+{n} more', { n: w.exercises.length - 4 })}</li>}</ul>
-            <div className="card-meta"><span>{t('{n} min', { n: w.duration })} · ~{estimateCalories(w.kind ?? 'strength', w.duration, p.weightKg)} kcal</span><button className="icon-button" aria-label={t('Edit {title}', { title: tc(w.title) })} onClick={() => setEditing(structuredClone(w))}><Pencil /></button></div>
-          </div>
-        ))}
+        </div>}
+      />
+      <div className="toolbar dt-toolbar">
+        <input aria-label={t('Search workouts')} placeholder={t('Search workouts or exercises…')} value={query} onChange={(e) => setQuery(e.target.value)} />
+        {query && <button type="button" className="secondary-button small" onClick={() => setQuery('')}>{t('Clear')}</button>}
+        <span>{t('{n} sessions', { n: filtered.length })}</span>
       </div>
-      <MuscleMap />
-      {!filtered.length && <Empty title={t('No workouts found')} text={t('Try a different search or regenerate your plan.')} />}
+
+      <div className="dt-train-grid">
+        <div className="dt-train-main">
+          {!trimmed && <WeekStrip days={days} selected={selectedDay.date} onSelect={setSelectedDate} />}
+
+          {trimmed ? (
+        filtered.length ? (
+          <div className="cards-grid dt-cards-grid">
+            {filtered.map((w) => (
+              <div key={w.id} className="workout-card">
+                <Link to={`/train/${w.id}`} className="card-link" aria-label={t('Open {title}', { title: tc(w.title) })} />
+                <div className="card-top"><div className="card-icon"><Dumbbell /></div><span className="difficulty">{t(w.kind === 'conditioning' ? 'Conditioning' : w.kind === 'mobility' ? 'Recovery' : w.difficulty)}</span></div>
+                <span>{t(w.day)}</span>
+                <h3>{tc(w.title)}</h3>
+                <p>{tc(w.description)}</p>
+                <ul className="exercise-preview">{w.exercises.slice(0, 4).map((e) => <li key={e.id}><button className="ex-link" onClick={() => setGuide(e)}>{exName(e.id, e.name)}<Info size={13} /></button> <small>{e.sets}×{tc(e.reps)}</small></li>)}{w.exercises.length > 4 && <li className="muted">{t('+{n} more', { n: w.exercises.length - 4 })}</li>}</ul>
+                <div className="card-meta"><span>{t('{n} min', { n: w.duration })} · ~{estimateCalories(w.kind ?? 'strength', w.duration, p.weightKg)} kcal</span><button className="icon-button" aria-label={t('Edit {title}', { title: tc(w.title) })} onClick={() => setEditing(structuredClone(w))}><Pencil /></button></div>
+              </div>
+            ))}
+          </div>
+        ) : <Empty title={t('No workouts found')} text={t('Try a different search or regenerate your plan.')} />
+      ) : !state.workouts.length ? (
+        <div className="panel dt-empty-card">
+          <span className="dt-empty-icon"><Dumbbell size={22} /></span>
+          <h2>{t('No plan yet')}</h2>
+          <p>{t('No workouts in your week yet. Generate a starter plan or ask the AI coach.')}</p>
+          <button className="primary-button dt-start-button" onClick={regenerate}><Sparkles size={17} />{t('Generate starter plan')}</button>
+        </div>
+      ) : (
+        <section className="panel dt-day-panel" aria-labelledby="dt-day-title">
+          <div className="dt-day-head">
+            <div>
+              {selectedDay.isToday && <span className="dt-eyebrow">{t('Today')}</span>}
+              <h2 id="dt-day-title">{selectedDayLabel}</h2>
+            </div>
+            <span className={`dt-day-status is-${selectedDay.status}`}>
+              {selectedDay.status === 'done' && <CheckCircle2 size={15} aria-hidden="true" />}
+              {statusLabel(selectedDay.status, t)}
+            </span>
+          </div>
+          {selectedPlanned.length === 0 && extraLogs.length === 0 && (
+            <div className="dt-rest-state">
+              <span className="dt-rest-icon" aria-hidden="true"><Moon size={22} /></span>
+              <h3>{t('Rest day')}</h3>
+              <p>{t('Recovery is part of the plan. Your next session is ready when you are.')}</p>
+              {nextPlanned && (
+                <button type="button" className="secondary-button" onClick={() => setSelectedDate(nextPlanned.date)}>
+                  {t('Go to {day}', { day: `${nextPlanned.weekdayLabel} ${nextPlanned.dayNumber}` })}
+                </button>
+              )}
+            </div>
+          )}
+          {selectedPlanned.map((w) => (
+            <SessionCard
+              key={w.id}
+              workout={w}
+              log={selectedLogs.find((l) => l.workoutId === w.id)}
+              onEdit={(x) => setEditing(structuredClone(x))}
+              onSwap={(workout, exercise) => setSwapping({ workout, exercise })}
+              onGuide={setGuide}
+            />
+          ))}
+          {extraLogs.map((l) => (
+            <article key={l.id} className="dt-session-card is-done">
+              <div className="dt-session-head">
+                <span className="dt-session-icon" aria-hidden="true"><CheckCircle2 size={20} /></span>
+                <div className="dt-session-title">
+                  <span className="dt-pill">{t('Completed')}</span>
+                  <h3>{tc(l.title)}</h3>
+                </div>
+              </div>
+              <div className="dt-session-cta">
+                <Link className="secondary-button dt-start-button" to={`/summary/${l.id}`}>{t('View summary')}</Link>
+              </div>
+            </article>
+          ))}
+        </section>
+      )}
+        </div>
+        <aside className="dt-train-side">
+          <MuscleRecoveryMap logs={state.logs} />
+        </aside>
+      </div>
+
       {editing && <EditWorkout workout={editing} onClose={() => setEditing(undefined)} onSave={(w) => { update((s) => ({ ...s, workouts: s.workouts.map((x) => (x.id === w.id ? w : x)) }), t('Workout updated')); setEditing(undefined) }} onDelete={() => { if (state.workouts.length <= 1) return; update((s) => ({ ...s, workouts: s.workouts.filter((x) => x.id !== editing.id) }), t('Workout removed')); setEditing(undefined) }} />}
+      {swapping && <SwapExerciseDialog workout={swapping.workout} exercise={swapping.exercise} onClose={() => setSwapping(undefined)} onApply={applySwap} />}
       {aiOpen && <AiPlanDialog signedIn={!!session} enabled={ai.enabled} onClose={() => setAiOpen(false)} onApply={(workouts) => { update((s) => ({ ...s, workouts, planSource: 'ai' }), t('AI plan applied')); setAiOpen(false) }} context={() => coachContext(state)} token={session?.token} weightKg={p.weightKg} level={p.level} />}
       {guide && <ExerciseGuide exercise={guide} onClose={() => setGuide(undefined)} />}
     </section>

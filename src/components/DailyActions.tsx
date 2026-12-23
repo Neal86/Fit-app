@@ -14,9 +14,9 @@ export function DailyActions() {
   const [minutes, setMinutes] = useState(a.restart ? 20 : [15,20,30,45,60,90].find(n => n >= state.profile.sessionMinutes) ?? 90)
   const [equipment, setEquipment] = useState<Equipment>(state.profile.equipment)
   const preview = a.workout && adaptWorkout(a.workout, state.profile, minutes, equipment)
-  return <section className="panel daily-actions">
+  return <section className="panel daily-actions dt-actions">
     <h2>{zh ? '今天做好这三件事' : 'Your three actions today'}</h2>
-    <div className="action-grid">
+    <div className="action-grid dt-action-grid">
       <div><h3>{zh ? '1 · 训练与恢复' : '1 · Training & recovery'}</h3>
         <p>{a.done ? (zh ? '今天已完成训练，留出恢复时间。' : 'Training complete. Make room for recovery.') : a.recovery?.level === 'red' ? (zh ? '恢复状态偏低，今天优先休息或轻量活动。' : 'Recovery is low. Prioritize rest or gentle activity.') : a.restart ? (zh ? `已间隔 ${a.gap} 天，先用短训练重新开始，不补做漏掉的训练。` : `${a.gap} days since training. Restart short; no catch-up sessions.`) : (zh ? '按今天的时间和器械预览训练。' : 'Preview a session for your time and equipment.')}</p>
         {!a.done && <><div className="action-controls"><label>{zh ? '可用时间' : 'Available time'}<select aria-label={zh ? '可用时间' : 'Available time'} value={minutes} onChange={e => setMinutes(Number(e.target.value))}>{[15,20,30,45,60,90].map(n => <option key={n} value={n}>{n} min</option>)}</select></label>

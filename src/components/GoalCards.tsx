@@ -42,17 +42,17 @@ export function GoalCards() {
       bodyFatHistory:fat?[...s.bodyFatHistory.filter(w=>w.date!==date),{id:s.bodyFatHistory.find(w=>w.date===date)?.id??uid(),date,percent,source}].sort((a,b)=>a.date.localeCompare(b.date)):s.bodyFatHistory}))
     setWeight('');setFat('')
   }
-  return <section className="goal-section panel"><h2>{zh?'目标与分享卡':'Goals & share cards'}</h2>
+  return <section className="goal-section panel dt-goals"><h2>{zh?'目标与分享卡':'Goals & share cards'}</h2>
     <p>{zh?'当前 BMI':'Current BMI'}: <strong>{currentBmi?.toFixed(1)??'—'}</strong> · {zh?'BMI＝kg ÷ m²，不是体脂率。':'BMI = kg ÷ m², not body fat percentage.'}</p>
     <p>{zh?'目标由你设定，不代表健康诊断。体脂率只使用你记录的测量值。':'Goals are personal choices, not health assessments. Body fat uses only measurements you record.'}</p>
-    <form className="goal-form" onSubmit={record}>
+    <form className="goal-form dt-goal-form" onSubmit={record}>
       <label>{zh?'记录今日体重':'Log today’s weight'} ({wUnit(state.profile.unit)})<input aria-label={zh?'今日体重':'Today weight'} type="number" step="0.1" value={weight} onChange={e=>setWeight(e.target.value)} /></label>
       <label>{zh?'记录今日体脂率':'Log today’s body fat'} (%)<input aria-label={zh?'今日体脂率':'Today body fat'} type="number" min="0.1" max="99.9" step="0.1" value={fat} onChange={e=>setFat(e.target.value)} /></label>
       <label>{zh?'体脂率来源':'Body fat source'}<select aria-label="Body fat source" value={source} onChange={e=>setSource(e.target.value as typeof source)}><option value="manual">{zh?'手动记录测量结果':'Manually logged measurement'}</option><option value="device">{zh?'录入设备读数':'Entered device reading'}</option></select></label>
       <button className="secondary-button">{zh?'保存测量':'Save measurements'}</button>
     </form>
     <details><summary>{zh?'体脂率记录':'Body fat history'}</summary>{state.bodyFatHistory.map(x=><p key={x.id}>{x.date} · {x.percent}% · {x.source==='device'?(zh?'设备读数':'Device reading'):(zh?'手动记录':'Manual entry')} <button className="link-button" onClick={()=>{if(confirm(zh?'删除这条记录？相关达成卡会重新计算。':'Delete this reading? Achievements will be recalculated.'))update(s=>({...s,bodyFatHistory:s.bodyFatHistory.filter(b=>b.id!==x.id),deleted:[...s.deleted,x.id]}))}}>{zh?'删除':'Delete'}</button></p>)}</details>
-    <form className="goal-form" onSubmit={addGoal}>
+    <form className="goal-form dt-goal-form" onSubmit={addGoal}>
       <label>{zh?'目标类型':'Goal type'}<select aria-label="Goal type" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setTarget('')}}>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
       <label>{zh?'目标值':'Target value'} {kind==='weight'?`(${wUnit(state.profile.unit)})`:kind==='bodyFat'?'(%)':''}<input aria-label="Target value" type="number" required min="0.1" step={kind==='workouts'?'1':'0.1'} value={target} onChange={e=>setTarget(e.target.value)} /></label>
       <button className="primary-button">{zh?'设定目标':'Set goal'}</button>
