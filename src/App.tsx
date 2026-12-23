@@ -8,6 +8,7 @@ import { QuickAdd } from './components/QuickAdd'
 import { PwaInstallPage } from './components/Pwa'
 import { isNativeApp } from './native'
 import Onboarding from './pages/Onboarding'
+import Landing from './pages/Landing'
 import Dashboard from './pages/Dashboard'
 
 const Train = lazy(() => import('./pages/Train'))
@@ -41,7 +42,7 @@ const isActive = (pathname: string, to: string) => pathname === to || (to !== '/
 export default function App() {
   const { state, toast, toastAction } = useStore()
   const { t } = useI18n()
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const [quickAdd, setQuickAdd] = useState(false)
   useHealthSync()
   const loading = <div className="page-loading" aria-busy="true">{t('Loading…')}</div>
@@ -56,7 +57,14 @@ export default function App() {
   if (pathname === '/reset-password' || pathname === '/verify-email') {
     return <Suspense fallback={loading}><AccountLink />{toast && <Toast text={t(toast)} action={toastAction && { label: t(toastAction.label), run: toastAction.run }} />}</Suspense>
   }
-  if (!state.profile.onboardingComplete) return <><Onboarding />{toast && <Toast text={t(toast)} action={toastAction && { label: t(toastAction.label), run: toastAction.run }} />}</>
+  if (!state.profile.onboardingComplete) {
+    // Public landing page for new web visitors; every other entry keeps the onboarding flow.
+    let hasChallengeInvite = false
+    try { hasChallengeInvite = Boolean(sessionStorage.getItem('oki-challenge-invite')) } catch { /* storage unavailable */ }
+    const startRequested = new URLSearchParams(search).get('start') === '1'
+    const showLanding = pathname === '/' && !isNativeApp() && !hasChallengeInvite && !startRequested
+    return <>{showLanding ? <Landing /> : <Onboarding />}{toast && <Toast text={t(toast)} action={toastAction && { label: t(toastAction.label), run: toastAction.run }} />}</>
+  }
   return (
     <div className="app-shell">
       <Sidebar onAdd={() => setQuickAdd(true)} />
