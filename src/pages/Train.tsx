@@ -4,12 +4,14 @@ import { Link } from 'react-router-dom'
 import { Bot, CheckCircle2, Dumbbell, Info, Moon, Pencil, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
-import { ExerciseGuide } from '../components/ExerciseGuide'
+import { ExerciseDetailSheet } from '../components/exercise/ExerciseDetailSheet'
+import { ExerciseThumb } from '../components/exercise/ExerciseThumb'
 import { AiQuota } from '../components/AiQuota'
 import { isQuotaError } from '../lib/pro'
 import { track } from '../lib/telemetry'
 import { Empty, Modal, PageHeader, SectionTitle } from '../components/ui'
 import { EXERCISES, WEEKDAYS, estimateCalories, generatePlan, sanitizePlan } from '../lib/training'
+import { muscleLabels, musclesFor } from '../lib/muscles'
 import { addDays, localDate, parseLocal, startOfWeek, today } from '../lib/dates'
 import { coachContext } from '../lib/progress'
 import { api } from '../lib/api'
@@ -121,7 +123,25 @@ export default function Train() {
                 <span>{t(w.day)}</span>
                 <h3>{tc(w.title)}</h3>
                 <p>{tc(w.description)}</p>
-                <ul className="exercise-preview">{w.exercises.slice(0, 4).map((e) => <li key={e.id}><button className="ex-link" onClick={() => setGuide(e)}>{exName(e.id, e.name)}<Info size={13} /></button> <small>{e.sets}×{tc(e.reps)}</small></li>)}{w.exercises.length > 4 && <li className="muted">{t('+{n} more', { n: w.exercises.length - 4 })}</li>}</ul>
+                <ul className="exercise-preview">{w.exercises.slice(0, 4).map((e) => {
+                  const names = musclesFor(e.id).map((m) => muscleLabels[m][locale === 'zh-CN' ? 1 : 0])
+                  return (
+                    <li key={e.id} className="ev-plan-row">
+                      <ExerciseThumb id={e.id} name={exName(e.id, e.name)} size="sm" />
+                      <div className="ev-plan-info">
+                        <button type="button" className="ex-link" onClick={() => setGuide(e)}>{exName(e.id, e.name)}<Info size={13} aria-hidden="true" /></button>
+                        <div className="ev-plan-meta">
+                          <small>{e.sets}×{tc(e.reps)}</small>
+                          {names.length > 0 && (
+                            <span className="ev-muscle-chips">
+                              {names.slice(0, 2).map((muscle) => <span key={muscle} className="ev-muscle-chip">{muscle}</span>)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  )
+                })}{w.exercises.length > 4 && <li className="muted">{t('+{n} more', { n: w.exercises.length - 4 })}</li>}</ul>
                 <div className="card-meta"><span>{t('{n} min', { n: w.duration })} · ~{estimateCalories(w.kind ?? 'strength', w.duration, p.weightKg)} kcal</span><button className="icon-button" aria-label={t('Edit {title}', { title: tc(w.title) })} onClick={() => setEditing(structuredClone(w))}><Pencil /></button></div>
               </div>
             ))}
@@ -194,7 +214,7 @@ export default function Train() {
       {editing && <EditWorkout workout={editing} onClose={() => setEditing(undefined)} onSave={(w) => { update((s) => ({ ...s, workouts: s.workouts.map((x) => (x.id === w.id ? w : x)) }), t('Workout updated')); setEditing(undefined) }} onDelete={() => { if (state.workouts.length <= 1) return; update((s) => ({ ...s, workouts: s.workouts.filter((x) => x.id !== editing.id) }), t('Workout removed')); setEditing(undefined) }} />}
       {swapping && <SwapExerciseDialog workout={swapping.workout} exercise={swapping.exercise} onClose={() => setSwapping(undefined)} onApply={applySwap} />}
       {aiOpen && <AiPlanDialog signedIn={!!session} enabled={ai.enabled} onClose={() => setAiOpen(false)} onApply={(workouts) => { update((s) => ({ ...s, workouts, planSource: 'ai' }), t('AI plan applied')); setAiOpen(false) }} context={() => coachContext(state)} token={session?.token} weightKg={p.weightKg} level={p.level} />}
-      {guide && <ExerciseGuide exercise={guide} onClose={() => setGuide(undefined)} />}
+      {guide && <ExerciseDetailSheet exercise={guide} onClose={() => setGuide(undefined)} />}
     </section>
   )
 }

@@ -7,6 +7,7 @@ import { muscleLabels, musclesFor } from '../../lib/muscles'
 import { toDisplayWeight, wUnit } from '../../lib/units'
 import type { Exercise, Workout, WorkoutLog } from '../../types'
 import { CompactMuscleMap } from '../MuscleMap'
+import { ExerciseThumb } from '../exercise/ExerciseThumb'
 import { lastPerformance } from './freshness'
 
 export function SessionCard({
@@ -80,9 +81,7 @@ export function SessionCard({
             : t('Muscles: not mapped')
           return (
             <li key={ex.id} className="dt-exercise-row">
-              <span className="dt-exercise-thumb">
-                <CompactMuscleMap targets={muscles} size="xs" label={mapLabel} />
-              </span>
+              <ExerciseThumb id={ex.id} name={exName(ex.id, ex.name)} size="md" />
               <div className="dt-exercise-info">
                 <button type="button" className="dt-exercise-name" onClick={() => onGuide(ex)}>
                   {exName(ex.id, ex.name)}
@@ -90,9 +89,17 @@ export function SessionCard({
                 </button>
                 <div className="dt-exercise-meta">
                   <span className="dt-exercise-dose">{ex.sets} × {tc(ex.reps)}</span>
+                  {names.length > 0 && (
+                    <span className="ev-muscle-chips">
+                      {names.slice(0, 2).map((muscle) => <span key={muscle} className="ev-muscle-chip">{muscle}</span>)}
+                    </span>
+                  )}
                   <span className="dt-exercise-rest">{t('{n}s rest', { n: ex.restSeconds })}</span>
                   <span className="dt-exercise-last">{lastLabel(ex)}</span>
                 </div>
+                <span className="dt-visually-hidden">
+                  <CompactMuscleMap targets={muscles} size="xs" label={mapLabel} />
+                </span>
               </div>
               <div className="dt-exercise-actions">
                 {done && log ? (
