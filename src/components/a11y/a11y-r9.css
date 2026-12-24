@@ -1,0 +1,41 @@
+/* FIT-UX-16 lane a11y: WCAG 2.1 AA text contrast overrides.
+ * Scoped to token overrides and the day-type chip so brand fills and rings stay untouched.
+ * Selectors are deliberately more specific than app.css because component CSS is loaded
+ * before the app stylesheet in the Vite graph. */
+
+/* Light theme: muted grey (#6f7c8f was 4.24:1 on white, 3.95:1 on #f5f7fb).
+ * #5b6779 is 5.74:1 on white and 5.35:1 on #f5f7fb. */
+html:root,
+html:root:not([data-theme=dark]) {
+  --muted: #5b6779;
+  /* #15966d was 3.74:1 on white and 3.54:1 on tint-green; #00664f is 6.97:1 on white. */
+  --green-dark: #00664f;
+}
+
+/* Dark theme: #15966d was 4.06:1 on #192923; #34d399 is 7.90:1 there. */
+html:root[data-theme=dark] {
+  --green-dark: #34d399;
+}
+
+/* Day-type chip "Rest day": #3b82f6 on #f0f7ff was 3.41:1.
+ * #1d4ed8 is 6.21:1 in light; #60a5fa is 6.43:1 on dark tint #0f2038.
+ * Exclude the food hero variant, which paints its own hero-on-dark colours. */
+html:not([data-theme=dark]) .day-chip.rest:not(.fv-hero .day-chip) {
+  color: #1d4ed8;
+}
+html[data-theme=dark] .day-chip.rest:not(.fv-hero .day-chip) {
+  color: #60a5fa;
+}
+
+/* r9 supervisor follow-up (axe re-scan): */
+/* Visually hidden text that stays in the accessible name. */
+.a11y-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.dt-week-day { position: relative; }
+/* Today week strip: future days were opacity .45 (#95a09e, 2.69:1). Keep the dashed ring, use the AA muted token. */
+html body .week-day.future b,
+html body .dt-week-panel .week-day.future b { opacity: 1; color: var(--muted); }
+/* Desktop sidebar is dark (#0f172a) in both themes: muted #5b6779 was 3.11:1 there. */
+.sidebar .sync-badge.local, .sidebar .sync-badge.local span { color: #cbd5e1; }

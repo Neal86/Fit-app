@@ -125,7 +125,7 @@ describe('food log r8', () => {
     expect(within(hero).getByRole('img', { name: /^Carbs: 0 of \d+ g/ })).toBeTruthy()
     expect(within(hero).getByRole('img', { name: /^Fat: 0 of \d+ g/ })).toBeTruthy()
 
-    const snap = screen.getByRole('button', { name: 'Snap a meal' })
+    const snap = screen.getByRole('button', { name: /^Snap a meal/ })
     fireEvent.click(snap)
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('heading', { name: 'Add food' })).toBeTruthy()

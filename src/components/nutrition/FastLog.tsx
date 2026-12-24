@@ -23,7 +23,7 @@ export function FastLog({ onOpen, canScan, frequent, onQuickAdd, canCopyYesterda
         <h2 id="fv-fastlog-title"><Zap size={17} aria-hidden="true" />{t('Fast log')}</h2>
         <p className="fv-fastlog-hint">{t('Log a common food in a couple of taps.')}</p>
       </div>
-      <button type="button" className="fv-snap" aria-label={t('Snap a meal')} onClick={() => onOpen('photo')}>
+      <button type="button" className="fv-snap" onClick={() => onOpen('photo')}>
         <span className="fv-snap-icon" aria-hidden="true"><Camera size={24} /></span>
         <span className="fv-snap-text">
           <strong>{t('Snap a meal')}</strong>
