@@ -85,7 +85,7 @@ function visibleText(el: Element): string {
     .toLowerCase()
 }
 
-function expectNamesMatchVisibleText(page: string) {
+function expectNamesMatchVisibleText(page: string, requireLabelled = true) {
   const controls = Array.from(document.querySelectorAll<HTMLElement>('button, a'))
   let checked = 0
   for (const el of controls) {
@@ -99,7 +99,7 @@ function expectNamesMatchVisibleText(page: string) {
       `${page}: <${el.tagName.toLowerCase()} class="${el.className}"> aria-label "${aria}" must include visible text "${visible}"`,
     ).toContain(visible)
   }
-  expect(checked).toBeGreaterThan(0)
+  if (requireLabelled) expect(checked).toBeGreaterThan(0)
 }
 
 describe('a11y r9 label-in-name', () => {
@@ -118,7 +118,13 @@ describe('a11y r9 label-in-name', () => {
 
       renderPage(<Train />)
       await waitFor(() => expect(document.querySelector('.dt-week-strip')).toBeTruthy())
-      expectNamesMatchVisibleText(`Train (${language})`)
+      expectNamesMatchVisibleText(`Train (${language})`, false)
+      const days = Array.from(document.querySelectorAll<HTMLButtonElement>('.dt-week-day'))
+      expect(days.length).toBe(7)
+      for (const d of days) {
+        expect(d.getAttribute('aria-label')).toBeNull()
+        expect(d.textContent?.trim().length).toBeGreaterThan(0)
+      }
     })
   }
 })
