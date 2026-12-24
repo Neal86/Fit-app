@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { Pause, Play, Repeat2 } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { FAMILY_DEMO_DURATION } from './demoData'
+import { exercisePhotosFor } from './exercisePhotos'
 import type { ExerciseFamily, MuscleGroup } from './exerciseVisual'
 import './exercise-visual.css'
 
@@ -411,12 +412,14 @@ export function ExerciseDemo({
   family,
   group: _group,
   name,
+  exerciseId,
   controls = true,
   className,
 }: {
   family: ExerciseFamily
   group: MuscleGroup
   name: string
+  exerciseId?: string
   controls?: boolean
   className?: string
 }) {
@@ -424,9 +427,89 @@ export function ExerciseDemo({
   const reduced = useReducedMotion()
   const [playing, setPlaying] = useState(true)
   const [pose, setPose] = useState<'start' | 'end'>('end')
+  const photos = exerciseId ? exercisePhotosFor(exerciseId) : undefined
   const poses = POSES[family]
   const style = { '--ev-demo-dur': FAMILY_DEMO_DURATION[family] } as CSSProperties
   const stateClass = reduced ? ' is-static' : playing ? '' : ' is-paused'
+
+  if (photos) {
+    const [startPhoto, endPhoto] = photos
+    const startAlt = t('{name} - start position', { name })
+    const endAlt = t('{name} - end position', { name })
+    return (
+      <div className={`ev-demo${className ? ` ${className}` : ''}`}>
+        <div className="ev-demo-stage ev-photo-stage">
+          <div className={`ev-photo-frame${stateClass}`} data-pose={reduced ? pose : 'loop'}>
+            {reduced ? (
+              <img
+                className="ev-photo ev-photo-static"
+                src={pose === 'end' ? startPhoto : endPhoto}
+                alt={pose === 'end' ? startAlt : endAlt}
+                width={850}
+                height={567}
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <>
+                <img
+                  className="ev-photo ev-photo-start"
+                  src={startPhoto}
+                  alt={startAlt}
+                  width={850}
+                  height={567}
+                  loading="lazy"
+                  decoding="async"
+                />
+                <img
+                  className="ev-photo ev-photo-end"
+                  src={endPhoto}
+                  alt={endAlt}
+                  width={850}
+                  height={567}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </>
+            )}
+          </div>
+        </div>
+        <svg
+          className={`ev-demo-svg ev-thumb--lg ev-demo-svg-fallback${stateClass}`}
+          viewBox="0 0 120 96"
+          aria-label={name}
+          aria-hidden="true"
+          focusable="false"
+          data-family={family}
+          data-pose={reduced ? pose : 'loop'}
+          style={style}
+        >
+          <g className="ed-pose">{poses[pose]}</g>
+        </svg>
+        {controls && (reduced ? (
+          <button
+            type="button"
+            className="ev-demo-button"
+            onClick={() => setPose((p) => (p === 'end' ? 'start' : 'end'))}
+          >
+            <Repeat2 size={16} aria-hidden="true" />
+            {t('Step through demo')}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="ev-demo-button"
+            aria-pressed={playing}
+            onClick={() => setPlaying((p) => !p)}
+          >
+            {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
+            {playing ? t('Pause demo') : t('Play demo')}
+          </button>
+        ))}
+        <p className="ev-photo-credit">{t('Photo: free-exercise-db (public domain)')}</p>
+      </div>
+    )
+  }
 
   return (
     <div className={`ev-demo${className ? ` ${className}` : ''}`}>

@@ -94,7 +94,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
         </div>
 
         <div className="ev-sheet-hero">
-          <ExerciseDemo family={family} group={group} name={name} className="ev-sheet-demo" />
+          <ExerciseDemo family={family} group={group} name={name} exerciseId={exercise.id} className="ev-sheet-demo" />
           <div className="ev-sheet-map">
             <CompactMuscleMap targets={muscles} size="sm" label={mapLabel} />
             <span className="ev-map-caption">{t('Target muscles')}</span>
