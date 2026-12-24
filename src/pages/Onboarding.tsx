@@ -1,5 +1,5 @@
 import { PwaInstallLink } from '../components/Pwa'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Activity, Check, ChevronRight, Languages } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
@@ -15,6 +15,7 @@ import { Modal, Segmented } from '../components/ui'
 import { AuthForm } from '../components/AuthForm'
 import { OnboardingProgress } from '../components/onboarding/Progress'
 import { StepShell } from '../components/onboarding/StepShell'
+import { NumberStepper } from '../components/onboarding/NumberStepper'
 import { AboutArt, ActivityArt, ActivityIcon, EquipmentIcon, GoalArt, GoalIcon, PlanArt, RhythmArt } from '../components/onboarding/Illustrations'
 import '../onboarding.css'
 
@@ -32,6 +33,11 @@ const EQUIPMENT: { value: Equipment; label: string }[] = [
 ]
 
 const LEVELS: Level[] = ['Beginner', 'Intermediate', 'Advanced']
+const LEVEL_DETAILS: Record<Level, string> = {
+  Beginner: 'New or returning after a break',
+  Intermediate: 'Training regularly for 6+ months',
+  Advanced: 'Years of consistent training',
+}
 const ACTIVITY_LEVELS: ActivityLevel[] = ['sedentary', 'light', 'moderate', 'active']
 const MINUTES = [20, 30, 45, 60, 75, 90]
 const SESSIONS = [1, 2, 3, 4, 5, 6, 7]
@@ -44,6 +50,14 @@ const GENERATE_PHASES = ['Reading your training rhythm...', 'Balancing calories 
 
 function CheckBadge() {
   return <span className="ob-check" aria-hidden="true"><Check size={14} strokeWidth={3} /></span>
+}
+
+/** Enter/Space activation for option cards so keyboard use is explicit and consistent. */
+function selectOnKey(e: KeyboardEvent<HTMLButtonElement>, select: () => void) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault()
+    select()
+  }
 }
 
 export default function Onboarding() {
@@ -150,12 +164,23 @@ export default function Onboarding() {
   const targets = dailyTargets(form)
   const plan = preview ? generatePlan(form) : []
   const projection = (() => {
-    if (!preview || !form.targetWeightKg || !targets.weeklyChangeKg) return undefined
-    const delta = form.targetWeightKg - form.weightKg
-    if (Math.abs(delta) < 0.5 || Math.sign(delta) !== Math.sign(targets.weeklyChangeKg)) return undefined
-    const weeks = delta / targets.weeklyChangeKg
-    return { date: localDate(new Date(Date.now() + weeks * 7 * 86400000)), losing: delta < 0 }
+    if (!preview || !targets.weeklyChangeKg) return undefined
+    const weekly = targets.weeklyChangeKg
+    const typedTarget = form.targetWeightKg
+    const typedAligned = typedTarget !== undefined && Math.abs(typedTarget - form.weightKg) >= 0.5 && Math.sign(typedTarget - form.weightKg) === Math.sign(weekly)
+    // When no target weight is given, project 12 weeks at the same pace the plan already uses.
+    const targetWeightKg = typedAligned && typedTarget !== undefined ? typedTarget : Math.round((form.weightKg + weekly * 12) * 10) / 10
+    const delta = targetWeightKg - form.weightKg
+    if (Math.abs(delta) < 0.5) return undefined
+    const weeks = delta / weekly
+    return { targetWeightKg, date: localDate(new Date(Date.now() + weeks * 7 * 86400000)), losing: delta < 0 }
   })()
+  const macroCalories = targets.protein * 4 + targets.carbs * 4 + targets.fat * 9
+  const macroPct = {
+    protein: macroCalories > 0 ? (targets.protein * 4 * 100) / macroCalories : 33,
+    carbs: macroCalories > 0 ? (targets.carbs * 4 * 100) / macroCalories : 33,
+    fat: macroCalories > 0 ? (targets.fat * 9 * 100) / macroCalories : 34,
+  }
 
   let heading: string
   let lead = ''
@@ -172,7 +197,7 @@ export default function Onboarding() {
           {GOALS.map((g) => {
             const selected = form.goal === g.value
             return (
-              <button key={g.value} type="button" role="radio" aria-checked={selected} className="ob-card ob-goal" onClick={() => chooseGoal(g.value)}>
+              <button key={g.value} type="button" role="radio" aria-checked={selected} className="ob-card ob-goal" onClick={() => chooseGoal(g.value)} onKeyDown={(e) => selectOnKey(e, () => chooseGoal(g.value))}>
                 <span className="ob-icon" aria-hidden="true"><GoalIcon goal={g.value} /></span>
                 <strong>{t(g.value)}</strong>
                 <span className="ob-goal-text">{t(g.text)}</span>
@@ -199,12 +224,56 @@ export default function Onboarding() {
       <form className="ob-form" onSubmit={(e) => { e.preventDefault(); if (aboutValid) goTo(2, 'forward') }}>
         <label className="ob-span">{t('First name')}<input required maxLength={40} value={form.name} onChange={(e) => set('name', e.target.value.trimStart())} autoComplete="given-name" /></label>
         <div className="ob-field"><span>{t('Sex (for energy estimates)')}</span><Segmented label={t('Sex')} value={form.sex} onChange={(v) => set('sex', v)} options={[{ value: 'female', label: t('Female') }, { value: 'male', label: t('Male') }]} /></div>
-        <label>{t('Birth year')}<input type="number" inputMode="numeric" min={minBirthYear} max={maxBirthYear} value={form.birthYear} onChange={(e) => set('birthYear', Number(e.target.value))} /></label>
+        <NumberStepper
+          id="ob-birth-year"
+          label={t('Birth year')}
+          value={form.birthYear}
+          onChange={(v) => set('birthYear', v ?? 0)}
+          fallback={thisYear - 30}
+          min={minBirthYear}
+          max={maxBirthYear}
+          inputMode="numeric"
+        />
         <div className="ob-field ob-span"><span>{t('Units')}</span><Segmented label={t('Units')} value={unit} onChange={(v) => set('unit', v)} options={[{ value: 'metric', label: 'kg / cm' }, { value: 'imperial', label: 'lb / in' }]} /></div>
-        <label>{t('Height ({u})', { u: hUnit(unit) })}<input type="number" inputMode="decimal" value={toDisplayHeight(form.heightCm, unit)} onChange={(e) => set('heightCm', fromDisplayHeight(Number(e.target.value), unit))} /></label>
-        <label>{t('Weight ({u})', { u: wUnit(unit) })}<input type="number" inputMode="decimal" step=".1" value={toDisplayWeight(form.weightKg, unit)} onChange={(e) => set('weightKg', fromDisplayWeight(Number(e.target.value), unit))} /></label>
+        <NumberStepper
+          id="ob-height"
+          label={t('Height ({u})', { u: hUnit(unit) })}
+          unit={hUnit(unit)}
+          value={toDisplayHeight(form.heightCm, unit)}
+          onChange={(v) => set('heightCm', fromDisplayHeight(v ?? 0, unit))}
+          fallback={toDisplayHeight(175, unit)}
+          step={1}
+          min={unit === 'imperial' ? 48 : 120}
+          max={unit === 'imperial' ? 90 : 230}
+          inputMode="decimal"
+        />
+        <NumberStepper
+          id="ob-weight"
+          label={t('Weight ({u})', { u: wUnit(unit) })}
+          unit={wUnit(unit)}
+          value={toDisplayWeight(form.weightKg, unit)}
+          onChange={(v) => set('weightKg', fromDisplayWeight(v ?? 0, unit))}
+          fallback={toDisplayWeight(72, unit)}
+          step={1}
+          min={unit === 'imperial' ? 66 : 30}
+          max={unit === 'imperial' ? 660 : 300}
+          inputMode="decimal"
+        />
         {showTargets && <>
-          <label><span>{t('Target weight ({u})', { u: wUnit(unit) })} <small>{t('optional')}</small></span><input type="number" inputMode="decimal" step=".1" value={form.targetWeightKg ? toDisplayWeight(form.targetWeightKg, unit) : ''} onChange={(e) => set('targetWeightKg', e.target.value ? fromDisplayWeight(Number(e.target.value), unit) : undefined)} /></label>
+          <NumberStepper
+            id="ob-target-weight"
+            label={t('Target weight ({u})', { u: wUnit(unit) })}
+            hint={t('optional')}
+            unit={wUnit(unit)}
+            value={form.targetWeightKg === undefined ? undefined : toDisplayWeight(form.targetWeightKg, unit)}
+            onChange={(v) => set('targetWeightKg', v === undefined ? undefined : fromDisplayWeight(v, unit))}
+            fallback={toDisplayWeight(form.weightKg, unit)}
+            allowEmpty
+            step={1}
+            min={unit === 'imperial' ? 66 : 30}
+            max={unit === 'imperial' ? 660 : 300}
+            inputMode="decimal"
+          />
           <label><span>{t('Target date')} <small>{t('optional')}</small></span><input type="date" min={today()} value={form.targetDate ?? ''} onChange={(e) => set('targetDate', e.target.value || undefined)} /></label>
         </>}
         {form.birthYear > maxBirthYear && <p className="ob-note warn ob-span" role="status">{t('okifit is for people aged 13 and over.')}</p>}
@@ -225,7 +294,7 @@ export default function Onboarding() {
             <span>{t('Sessions per week')}</span>
             <div className="ob-chips ob-chips-7" role="radiogroup" aria-label={t('Sessions per week')}>
               {SESSIONS.map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={form.weeklyTarget === n} className="ob-chip" onClick={() => set('weeklyTarget', n)}>{n}</button>
+                <button key={n} type="button" role="radio" aria-checked={form.weeklyTarget === n} className="ob-chip" onClick={() => set('weeklyTarget', n)} onKeyDown={(e) => selectOnKey(e, () => set('weeklyTarget', n))}>{n}</button>
               ))}
             </div>
           </div>
@@ -233,7 +302,7 @@ export default function Onboarding() {
             <span>{t('Minutes per session')}</span>
             <div className="ob-chips" role="radiogroup" aria-label={t('Minutes per session')}>
               {MINUTES.map((m) => (
-                <button key={m} type="button" role="radio" aria-checked={form.sessionMinutes === m} className="ob-chip" aria-label={t('{n} min', { n: m })} onClick={() => set('sessionMinutes', m)}>{m}</button>
+                <button key={m} type="button" role="radio" aria-checked={form.sessionMinutes === m} className="ob-chip" aria-label={t('{n} min', { n: m })} onClick={() => set('sessionMinutes', m)} onKeyDown={(e) => selectOnKey(e, () => set('sessionMinutes', m))}>{m}</button>
               ))}
             </div>
           </div>
@@ -241,7 +310,7 @@ export default function Onboarding() {
             <span>{t('Equipment')}</span>
             <div className="ob-equip-grid" role="radiogroup" aria-label={t('Equipment')}>
               {EQUIPMENT.map((e) => (
-                <button key={e.value} type="button" role="radio" aria-checked={form.equipment === e.value} className="ob-card ob-equip" onClick={() => set('equipment', e.value)}>
+                <button key={e.value} type="button" role="radio" aria-checked={form.equipment === e.value} className="ob-card ob-equip" onClick={() => set('equipment', e.value)} onKeyDown={(ev) => selectOnKey(ev, () => set('equipment', e.value))}>
                   <span className="ob-icon" aria-hidden="true"><EquipmentIcon equipment={e.value} /></span>
                   <strong>{t(e.label)}</strong>
                   <CheckBadge />
@@ -251,7 +320,26 @@ export default function Onboarding() {
           </div>
           <div className="ob-field">
             <span>{t('Experience')}</span>
-            <Segmented label={t('Experience')} value={form.level} onChange={(v) => set('level', v)} options={LEVELS.map((l) => ({ value: l, label: t(l) }))} />
+            <div className="ob-level-grid" role="radiogroup" aria-label={t('Experience')}>
+              {LEVELS.map((level) => {
+                const selected = form.level === level
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    className="ob-card ob-level"
+                    onClick={() => set('level', level)}
+                    onKeyDown={(e) => selectOnKey(e, () => set('level', level))}
+                  >
+                    <strong>{t(level)}</strong>
+                    <span className="ob-level-text">{t(LEVEL_DETAILS[level])}</span>
+                    <CheckBadge />
+                  </button>
+                )
+              })}
+            </div>
           </div>
         </div>
         <div className="ob-actions">
@@ -270,7 +358,7 @@ export default function Onboarding() {
           {ACTIVITY_LEVELS.map((level) => {
             const selected = form.activityLevel === level
             return (
-              <button key={level} type="button" role="radio" aria-checked={selected} className="ob-card ob-activity" onClick={() => set('activityLevel', level)}>
+              <button key={level} type="button" role="radio" aria-checked={selected} className="ob-card ob-activity" onClick={() => set('activityLevel', level)} onKeyDown={(e) => selectOnKey(e, () => set('activityLevel', level))}>
                 <span className="ob-icon" aria-hidden="true"><ActivityIcon level={level} /></span>
                 <strong>{t(ACTIVITY_LABEL[level])}</strong>
                 <CheckBadge />
@@ -299,15 +387,24 @@ export default function Onboarding() {
     lead = t('Ready, {name}.', { name: form.name.trim() || form.name })
     art = <PlanArt />
     body = (
-      <form className="ob-step-form" onSubmit={(e) => { e.preventDefault(); finish() }}>
+      <form className="ob-step-form ob-reveal" onSubmit={(e) => { e.preventDefault(); finish() }}>
         {projection && <div className="projection ob-projection">
           <span>{t('Your projected progress')}</span>
-          <strong>{t('{w} by {date}', { w: fmtWeight(form.targetWeightKg!, unit), date: shortDate(projection.date) })}</strong>
-          <ProjectionChart from={fmtWeight(form.weightKg, unit)} to={fmtWeight(form.targetWeightKg!, unit)} losing={projection.losing} />
+          <strong>{t('{w} by {date}', { w: fmtWeight(projection.targetWeightKg, unit), date: shortDate(projection.date) })}</strong>
+          <ProjectionChart from={fmtWeight(form.weightKg, unit)} to={fmtWeight(projection.targetWeightKg, unit)} losing={projection.losing} />
           <small>{t('At a steady {rate} per week. Most people see the first changes within 2–3 weeks.', { rate: fmtWeight(Math.abs(targets.weeklyChangeKg), unit) })}</small>
         </div>}
         <div className="preview-grid ob-preview-grid">
-          <div className="preview-box ob-preview-box"><small>{t('Daily calories')}</small><strong>{targets.kcal.toLocaleString()} kcal</strong><span>{t('P {p} g · C {c} g · F {f} g', { p: targets.protein, c: targets.carbs, f: targets.fat })}</span></div>
+          <div className="preview-box ob-preview-box">
+            <small>{t('Daily calories')}</small>
+            <strong>{targets.kcal.toLocaleString()} kcal</strong>
+            <div className="ob-macro-split" aria-hidden="true">
+              <i className="protein" style={{ width: `${macroPct.protein}%` }} />
+              <i className="carbs" style={{ width: `${macroPct.carbs}%` }} />
+              <i className="fat" style={{ width: `${macroPct.fat}%` }} />
+            </div>
+            <span>{t('P {p} g · C {c} g · F {f} g', { p: targets.protein, c: targets.carbs, f: targets.fat })}</span>
+          </div>
           <div className="preview-box ob-preview-box"><small>{t('Training')}</small><strong>{t('{n} sessions / week', { n: plan.length })}</strong><span>{plan.map((w) => tc(w.day)).join(' · ')}</span></div>
         </div>
         <ul className="ob-session-list" aria-label={t('Weekly sessions')}>
@@ -322,9 +419,12 @@ export default function Onboarding() {
         {targets.warnings.map((w) => <p key={w.text} className="ob-note warn">{t(w.text, w.params)}</p>)}
         <p className="ob-note">{t('Estimates only, not medical advice. Check with a doctor before starting if you have a health condition, are pregnant, or have an injury.')}</p>
         <div className="ob-actions">
-          <button className="primary-button" type="submit">{t('Start training')}<ChevronRight size={18} aria-hidden="true" /></button>
+          <button className="primary-button" type="submit">{t('Start my plan')}<ChevronRight size={18} aria-hidden="true" /></button>
         </div>
-        <div className="ob-alt"><button type="button" className="link-button" onClick={finish}>{t('Start now and customize later')}</button></div>
+        <div className="ob-alt">
+          <button type="button" className="link-button" onClick={finish}>{t('Start now and customize later')}</button>
+          <button type="button" className="link-button" onClick={finish}>{t('Start training')}</button>
+        </div>
       </form>
     )
   }

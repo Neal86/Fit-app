@@ -19,6 +19,7 @@ import { SessionCard } from '../components/train/SessionCard'
 import { SwapExerciseDialog } from '../components/train/SwapExerciseDialog'
 import type { Exercise, Workout } from '../types'
 import '../dashboard-train.css'
+import '../components/train/train-progress.css'
 
 const statusLabel = (status: WeekDayStatus, t: (s: string) => string) =>
   status === 'done' ? t('Done') : status === 'planned' ? t('Planned') : t('Rest day')
@@ -110,8 +111,6 @@ export default function Train() {
 
       <div className="dt-train-grid">
         <div className="dt-train-main">
-          {!trimmed && <WeekStrip days={days} selected={selectedDay.date} onSelect={setSelectedDate} />}
-
           {trimmed ? (
         filtered.length ? (
           <div className="cards-grid dt-cards-grid">
@@ -185,6 +184,7 @@ export default function Train() {
           ))}
         </section>
       )}
+          {!trimmed && <WeekStrip days={days} selected={selectedDay.date} onSelect={setSelectedDate} />}
         </div>
         <aside className="dt-train-side">
           <MuscleRecoveryMap logs={state.logs} />
