@@ -100,7 +100,7 @@ export default function Nutrition() {
   const addEntries = (items: Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>[], meal: Meal) => {
     const now = new Date().toISOString()
     const added = items.map((i) => ({ ...i, id: uid(), date, meal, createdAt: now }))
-    const ids = new Set(added.map((a) => a.id))
+    const ids = new Set<string>(added.map((a) => a.id))
     update((s) => ({ ...s, foodLog: [...s.foodLog, ...added] }))
     notify(t('Logged'), {
       label: t('Undo'),
