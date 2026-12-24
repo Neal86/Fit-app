@@ -35,6 +35,7 @@ html[data-theme=dark] .day-chip.rest:not(.fv-hero .day-chip) {
 }
 .dt-week-day { position: relative; }
 /* Today week strip: future days were opacity .45 (#95a09e, 2.69:1). Keep the dashed ring, use the AA muted token. */
-.week-day.future b { opacity: 1; color: var(--muted); }
+html body .week-day.future b,
+html body .dt-week-panel .week-day.future b { opacity: 1; color: var(--muted); }
 /* Desktop sidebar is dark (#0f172a) in both themes: muted #5b6779 was 3.11:1 there. */
 .sidebar .sync-badge.local, .sidebar .sync-badge.local span { color: #cbd5e1; }
