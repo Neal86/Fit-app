@@ -1,4 +1,4 @@
-import { CheckCircle2, Dumbbell, Flame, Info, Pencil, Play, Repeat2, Timer } from 'lucide-react'
+import { Check, CheckCircle2, Dumbbell, Flame, Info, Pencil, Play, Repeat2, Timer } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useI18n } from '../../i18n'
 import { useStore } from '../../storeContext'
@@ -57,41 +57,7 @@ export function SessionCard({
         <span><Flame size={15} aria-hidden="true" />{t('~{n} kcal', { n: kcal })}</span>
         <span><Dumbbell size={15} aria-hidden="true" />{t('{n} exercises', { n: workout.exercises.length })}</span>
       </div>
-      <ul className="dt-exercise-list">
-        {workout.exercises.map((ex) => {
-          const muscles = musclesFor(ex.id)
-          const names = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
-          const mapLabel = names.length
-            ? t('Target muscles: {list}', { list: names.join(', ') })
-            : t('Muscles: not mapped')
-          return (
-            <li key={ex.id} className="dt-exercise-row">
-              <CompactMuscleMap targets={muscles} size="xs" label={mapLabel} />
-              <div className="dt-exercise-info">
-                <button type="button" className="dt-exercise-name" onClick={() => onGuide(ex)}>
-                  {exName(ex.id, ex.name)}
-                  <Info size={14} aria-hidden="true" />
-                </button>
-                <div className="dt-exercise-meta">
-                  <span className="dt-exercise-dose">{ex.sets} × {tc(ex.reps)}</span>
-                  <span className="dt-exercise-rest">{t('{n}s rest', { n: ex.restSeconds })}</span>
-                  <span className="dt-exercise-last">{lastLabel(ex)}</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="secondary-button small dt-swap-button"
-                aria-label={t('Swap {name}', { name: exName(ex.id, ex.name) })}
-                onClick={() => onSwap(workout, ex)}
-              >
-                <Repeat2 size={15} aria-hidden="true" />
-                <span className="dt-swap-label">{t('Swap')}</span>
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <div className="dt-session-cta">
+      <div className="dt-session-cta dt-session-cta--top">
         {done && log ? (
           <Link className="primary-button dt-start-button" to={`/summary/${log.id}`}>
             <CheckCircle2 size={18} aria-hidden="true" />{t('View summary')}
@@ -105,6 +71,63 @@ export function SessionCard({
           <Pencil size={16} aria-hidden="true" />{t('Edit workout')}
         </button>
       </div>
+      <ul className="dt-exercise-list">
+        {workout.exercises.map((ex) => {
+          const muscles = musclesFor(ex.id)
+          const names = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
+          const mapLabel = names.length
+            ? t('Target muscles: {list}', { list: names.join(', ') })
+            : t('Muscles: not mapped')
+          return (
+            <li key={ex.id} className="dt-exercise-row">
+              <span className="dt-exercise-thumb">
+                <CompactMuscleMap targets={muscles} size="xs" label={mapLabel} />
+              </span>
+              <div className="dt-exercise-info">
+                <button type="button" className="dt-exercise-name" onClick={() => onGuide(ex)}>
+                  {exName(ex.id, ex.name)}
+                  <Info size={14} aria-hidden="true" />
+                </button>
+                <div className="dt-exercise-meta">
+                  <span className="dt-exercise-dose">{ex.sets} × {tc(ex.reps)}</span>
+                  <span className="dt-exercise-rest">{t('{n}s rest', { n: ex.restSeconds })}</span>
+                  <span className="dt-exercise-last">{lastLabel(ex)}</span>
+                </div>
+              </div>
+              <div className="dt-exercise-actions">
+                {done && log ? (
+                  <Link
+                    className="icon-button dt-exercise-log"
+                    to={`/summary/${log.id}`}
+                    aria-label={t('Completed {name}', { name: exName(ex.id, ex.name) })}
+                    title={t('View summary')}
+                  >
+                    <CheckCircle2 size={18} aria-hidden="true" />
+                  </Link>
+                ) : (
+                  <Link
+                    className="icon-button dt-exercise-log"
+                    to={`/train/${workout.id}`}
+                    aria-label={t('Log {name}', { name: exName(ex.id, ex.name) })}
+                    title={t('Log {name}', { name: exName(ex.id, ex.name) })}
+                  >
+                    <Check size={18} aria-hidden="true" />
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  className="secondary-button small dt-swap-button"
+                  aria-label={t('Swap {name}', { name: exName(ex.id, ex.name) })}
+                  onClick={() => onSwap(workout, ex)}
+                >
+                  <Repeat2 size={15} aria-hidden="true" />
+                  <span className="dt-swap-label">{t('Swap')}</span>
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
     </article>
   )
 }

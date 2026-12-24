@@ -8,6 +8,7 @@ import { dailyTargets } from '../../lib/nutrition'
 import { fmtWeight, fmtWeightDelta, fromDisplayWeight, toDisplayWeight, wUnit } from '../../lib/units'
 import type { WeightEntry } from '../../types'
 import { ChartSkeleton } from './ChartSkeleton'
+import './progress-trainprog.css'
 
 const RANGES = [
   { key: '1W', days: 7, label: '1W' },
@@ -36,6 +37,21 @@ function smoothLine(points: Pt[]) {
   }
   return d
 }
+
+function niceTicks(min: number, max: number, target = 5) {
+  const span = max - min
+  if (!(span > 0)) return [min]
+  const rough = span / target
+  const magnitude = 10 ** Math.floor(Math.log10(rough))
+  const residual = rough / magnitude
+  const step = (residual <= 1 ? 1 : residual <= 2 ? 2 : residual <= 2.5 ? 2.5 : residual <= 5 ? 5 : 10) * magnitude
+  const start = Math.ceil(min / step - 1e-9) * step
+  const out: number[] = []
+  for (let v = start; v <= max + 1e-9; v += step) out.push(Number(v.toFixed(2)))
+  return out.length ? out : [min, max]
+}
+
+const formatTick = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1))
 
 function useContainerWidth(fallback: number) {
   const ref = useRef<HTMLDivElement>(null)
@@ -135,26 +151,22 @@ function WeightChartContent() {
   const values = sparse
     ? [currentDisplay, goalDisplay]
     : [...visible.map((w) => toDisplayWeight(w.weightKg, unit)), goalDisplay]
-  let min = Math.min(...values)
-  let max = Math.max(...values)
-  if (max - min < 1) {
-    min -= 0.6
-    max += 0.6
-  } else {
-    const margin = (max - min) * 0.12
-    min -= margin
-    max += margin
-  }
+  // Keep the line from being squeezed against the frame: pad the y domain by 2 display units on each side.
+  const min = Math.min(...values) - 2
+  const max = Math.max(...values) + 2
   const sy = (v: number) => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b)
-  const ticks = [max, (min + max) / 2, min]
+  const ticks = niceTicks(min, max)
   const goalY = sy(goalDisplay)
 
   const firstDate = visible[0]?.date ?? todayKey
   const lastDate = visible[visible.length - 1]?.date ?? todayKey
   const spanDays = daysBetween(firstDate, lastDate)
+  // Reserve a slice of the right side for the dashed projection when there is real trend data.
+  const projectionDays = sparse ? 0 : Math.max(7, Math.round(Math.max(spanDays, 7) * 0.28))
+  const xSpan = spanDays > 0 ? spanDays + projectionDays : 0
   const points = visible.map((w, i) => {
-    const x = spanDays > 0
-      ? pad.l + (daysBetween(firstDate, w.date) / spanDays) * (width - pad.l - pad.r)
+    const x = xSpan > 0
+      ? pad.l + (daysBetween(firstDate, w.date) / xSpan) * (width - pad.l - pad.r)
       : pad.l + (visible.length > 1 ? i / (visible.length - 1) : 0.5) * (width - pad.l - pad.r)
     return { x, y: sy(toDisplayWeight(w.weightKg, unit)), weight: w }
   })
@@ -171,6 +183,19 @@ function WeightChartContent() {
     })
     : []
   const ghostPath = smoothLine(ghostPoints)
+  const lastPoint = points[points.length - 1]
+  const projectionEnd = { x: width - pad.r, y: goalY }
+  const projectionPath = !sparse && lastPoint && projectionEnd.x - lastPoint.x > 4
+    ? smoothLine([lastPoint, projectionEnd])
+    : ''
+  const projectionMid = sparse
+    ? ghostPoints[8] ?? { x: (pad.l + width - pad.r) / 2, y: goalY }
+    : lastPoint
+      ? { x: (lastPoint.x + projectionEnd.x) / 2, y: (lastPoint.y + goalY) / 2 }
+      : { x: (pad.l + width - pad.r) / 2, y: goalY }
+  const projectionLabelX = Math.min(width - pad.r - 26, Math.max(pad.l + 26, projectionMid.x))
+  const projectionLabelY = Math.max(16, Math.min(H - pad.b - 6, projectionMid.y - 10))
+  const goalLabelY = Math.max(14, Math.min(H - pad.b - 6, goalY - 8))
   const labelIndexes = sparse
     ? []
     : visible.length > 2 && width >= 380
@@ -296,14 +321,13 @@ function WeightChartContent() {
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={pad.l} x2={width - pad.r} y1={sy(v)} y2={sy(v)} className="pv-grid-line" />
-                <text x={pad.l - 8} y={sy(v) + 4} textAnchor="end" className="pv-axis-label">{v.toFixed(1)}</text>
+                <text x={pad.l - 8} y={sy(v) + 4} textAnchor="end" className="pv-axis-label">{formatTick(v)}</text>
               </g>
             ))}
-            <line x1={pad.l} x2={width - pad.r} y1={goalY} y2={goalY} className="pv-goal-line" />
-            <text x={width - pad.r} y={16} textAnchor="end" className="pv-goal-label">{`${t('Goal')} ${fmtWeight(goalKg, unit)}`}</text>
+            <line x1={pad.l} x2={width - pad.r} y1={goalY} y2={goalY} className="pv-goal-line" data-testid="goal-line" />
             {sparse ? (
               <>
-                <path d={ghostPath} className="pv-ghost-line" data-testid="example-projection" />
+                <path d={ghostPath} className="pv-ghost-line pv-projection-line" data-testid="example-projection" />
                 {ghostPoints.length > 0 && (
                   <>
                     <circle cx={ghostPoints[0].x} cy={ghostPoints[0].y} r={4.5} className="pv-dot pv-dot-current" />
@@ -313,11 +337,18 @@ function WeightChartContent() {
               </>
             ) : (
               <>
+                {projectionPath && <path d={projectionPath} className="pv-projection-line" data-testid="projection-line" />}
                 <path d={areaPath} className="pv-area" />
                 <path key={`line-${range}`} d={linePath} className="pv-line" pathLength={1} />
-                {points.map((p) => <circle key={p.weight.id} cx={p.x} cy={p.y} r={4} className="pv-dot" />)}
+                {points.map((p) => (
+                  <circle key={p.weight.id} cx={p.x} cy={p.y} r={4} className="pv-dot">
+                    <title>{t('{date}: {weight}', { date: shortDate(p.weight.date), weight: fmtWeight(p.weight.weightKg, unit) })}</title>
+                  </circle>
+                ))}
               </>
             )}
+            <text x={width - pad.r} y={goalLabelY} textAnchor="end" className="pv-goal-label" data-testid="goal-label">{`${t('Goal')} ${fmtWeight(goalKg, unit)}`}</text>
+            <text x={projectionLabelX} y={projectionLabelY} textAnchor="middle" className="pv-projection-label" data-testid="projection-label">{t('Projected')}</text>
             {labelIndexes.map((i) => {
               const point = points[i]
               if (!point) return null
@@ -335,6 +366,12 @@ function WeightChartContent() {
             })}
           </svg>
         </div>
+
+        <ul className="pv-chart-legend" data-testid="weight-legend" aria-label={t('Chart legend')}>
+          <li><i className="pv-legend-swatch pv-legend-swatch--actual" aria-hidden="true" />{t('Actual')}</li>
+          <li><i className="pv-legend-swatch pv-legend-swatch--projected" aria-hidden="true" />{t('Projected')}</li>
+          <li><i className="pv-legend-swatch pv-legend-swatch--goal" aria-hidden="true" />{t('Goal')}</li>
+        </ul>
 
         {sparse && (
           <div className="pv-ghost-note">
