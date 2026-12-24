@@ -77,7 +77,7 @@ export function MacroRings({ eaten, targets, burned }: MacroRingsProps) {
         <span className="dt-hero-note">{t('Tap a ring to log food')}</span>
       </div>
       <div className="dt-hero-main">
-        <Link to="/nutrition" className="dt-ring-link dt-ring-link--lg" aria-label={calorieLabel}>
+        <Link to="/nutrition" className="dt-ring-link dt-ring-link--lg">
           <ProgressRing
             percent={caloriePct}
             size={164}
@@ -118,7 +118,7 @@ export function MacroRings({ eaten, targets, burned }: MacroRingsProps) {
             macro: t(key),
           })
           return (
-            <Link key={key} to="/nutrition" className="dt-ring-link dt-ring-link--sm" aria-label={aria}>
+            <Link key={key} to="/nutrition" className="dt-ring-link dt-ring-link--sm">
               <ProgressRing
                 percent={target > 0 ? value / target : 0}
                 size={88}

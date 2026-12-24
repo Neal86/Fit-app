@@ -39,6 +39,7 @@ export default function Dashboard() {
   const eaten = dayTotals(state.foodLog, todayKey)
   const days = streak(state)
   const water = state.water.filter((w) => w.date === todayKey).reduce((s, w) => s + w.ml, 0)
+  const waterLabel = `${(water / 1000).toFixed(water % 1000 ? 2 : 1)} / ${(state.preferences.waterTargetMl / 1000).toFixed(1)} L`
   const steps = state.healthSteps?.find((s) => s.date === todayKey)?.steps
   const doneToday = state.logs.filter((l) => localDate(new Date(l.completedAt)) === todayKey)
   const burned = doneToday.reduce((s, l) => s + l.calories, 0)
@@ -201,9 +202,9 @@ export default function Dashboard() {
               <button
                 className="water-chip"
                 onClick={() => update((s) => ({ ...s, water: [...s.water, { id: uid(), date: todayKey, ml: 250 }] }))}
-                aria-label={t('+250 ml water')}
+                aria-label={`${waterLabel} — ${t('+250 ml water')}`}
               >
-                <Droplets size={16} aria-hidden="true" />{(water / 1000).toFixed(water % 1000 ? 2 : 1)} / {(state.preferences.waterTargetMl / 1000).toFixed(1)} L <Plus size={14} aria-hidden="true" />
+                <Droplets size={16} aria-hidden="true" />{waterLabel} <Plus size={14} aria-hidden="true" />
               </button>
             </div>
           </div>

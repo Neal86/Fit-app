@@ -147,6 +147,8 @@ export default function Landing() {
   const pricingReveal = useInView<HTMLElement>()
   const faqReveal = useInView<HTMLElement>()
   const setLanguage = (language: 'en' | 'zh') => update((s) => ({ ...s, preferences: { ...s.preferences, language } }))
+  const langText = lang === 'en' ? '中文' : 'EN'
+  const langLabel = lang === 'en' ? t('Switch to Chinese') : t('Switch to English')
 
   return (
     <div className="landing">
@@ -167,11 +169,11 @@ export default function Landing() {
             <button
               type="button"
               className="lp-lang-toggle"
-              aria-label={lang === 'en' ? t('Switch to Chinese') : t('Switch to English')}
+              aria-label={`${langText} — ${langLabel}`}
               onClick={() => setLanguage(lang === 'en' ? 'zh' : 'en')}
             >
               <Languages size={15} aria-hidden="true" />
-              <span lang={lang === 'en' ? 'zh-CN' : 'en'}>{lang === 'en' ? '中文' : 'EN'}</span>
+              <span lang={lang === 'en' ? 'zh-CN' : 'en'}>{langText}</span>
             </button>
             <button type="button" className="lp-header-signin" onClick={() => setShowAuth(true)}>{t('Sign in')}</button>
             <Link to="/start" className="lp-btn lp-btn-primary lp-btn-sm">{t('Start free')}</Link>
