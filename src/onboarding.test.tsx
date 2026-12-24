@@ -116,7 +116,7 @@ describe('goal-first onboarding', () => {
     setup()
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }))
     expect(await heading('About you')).toBeTruthy()
-    expect(screen.getByLabelText(/Target weight/)).toBeTruthy()
+    expect(screen.getByLabelText(/^Target weight/)).toBeTruthy()
     expect(screen.getByLabelText(/Target date/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))
