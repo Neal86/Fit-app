@@ -6,6 +6,7 @@ import { useI18n } from './i18n'
 import { useHealthSync } from './lib/useHealthSync'
 import { QuickAdd } from './components/QuickAdd'
 import { PwaInstallPage } from './components/Pwa'
+import './components/settings/settings-r7.css'
 import { isNativeApp } from './native'
 import Onboarding from './pages/Onboarding'
 import Landing from './pages/Landing'
@@ -80,7 +81,7 @@ export default function App() {
             <Route path="/nutrition" element={<Nutrition />} />
             <Route path="/progress" element={<Progress />} />
             <Route path="/coach" element={<Coach />} />
-            <Route path="/profile" element={<ProfilePage />} />
+            <Route path="/profile" element={<div className="settings-r7"><ProfilePage /></div>} />
             <Route path="/pro" element={<Pro />} />
             <Route path="/challenges" element={<Challenges />} />
             <Route path="/family" element={<Family />} />

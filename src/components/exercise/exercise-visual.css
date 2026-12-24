@@ -1,0 +1,273 @@
+/* FIT-UX-12 exercise-visual lane: muscle-tinted thumbnail tiles, plan-list rows and detail sheet. */
+:root {
+  --ev-surface: #FFFFFF;
+  --ev-soft: #EEF3F0;
+  --ev-text: #142C27;
+  --ev-muted: #4C635C;
+  --ev-line: #DCE6E0;
+  --ev-action: #00664F;
+  --ev-on-action: #FFFFFF;
+  --ev-tint: #DBF2E8;
+  --ev-error: #A63626;
+}
+:root[data-theme=dark] {
+  --ev-surface: #192923;
+  --ev-soft: #1F312B;
+  --ev-text: #F0F7F2;
+  --ev-muted: #B2C9BD;
+  --ev-line: #374B42;
+  --ev-action: #A6EACD;
+  --ev-on-action: #102D25;
+  --ev-tint: #213E34;
+  --ev-error: #FFAB98;
+}
+
+/* Thumbnail tile sizes and figure strokes */
+.ev-thumb {
+  --ev-size: 52px;
+  width: var(--ev-size);
+  height: var(--ev-size);
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border-radius: 16px;
+  background: var(--ev-tile, #DBF2E8);
+  color: var(--ev-ink, #10362E);
+  border: 1px solid color-mix(in srgb, var(--ev-ink, #10362E) 18%, transparent);
+  overflow: hidden;
+}
+.ev-thumb--sm { --ev-size: 48px; border-radius: 14px; }
+.ev-thumb--md { --ev-size: 52px; }
+.ev-thumb--lg { --ev-size: 108px; border-radius: 26px; }
+.ev-figure { display: block; width: 84%; height: 84%; overflow: visible; }
+.ev-figure .ev-line { fill: none; stroke: currentColor; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+.ev-figure .ev-head { fill: currentColor; stroke: none; }
+.ev-figure .ev-gear { fill: none; stroke: var(--ev-accent); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.ev-figure .ev-gear-fill { fill: var(--ev-accent); stroke: none; }
+.ev-figure .ev-floor { fill: none; stroke: var(--ev-accent); stroke-width: 2.4; stroke-linecap: round; opacity: 0.55; }
+
+/* Primary muscle group tones: light */
+.ev-tone--legs { --ev-tile: #DFF3E8; --ev-ink: #0E4634; --ev-accent: #00664F; }
+.ev-tone--posterior { --ev-tile: #F6E4F0; --ev-ink: #6E1B50; --ev-accent: #BE185D; }
+.ev-tone--chest { --ev-tile: #FCE6E1; --ev-ink: #7A2417; --ev-accent: #C2410C; }
+.ev-tone--back { --ev-tile: #E3ECFB; --ev-ink: #1D3A75; --ev-accent: #2563EB; }
+.ev-tone--shoulders { --ev-tile: #F1E8FC; --ev-ink: #53247D; --ev-accent: #7E22CE; }
+.ev-tone--arms { --ev-tile: #DDF1F2; --ev-ink: #0E5054; --ev-accent: #0E7490; }
+.ev-tone--core { --ev-tile: #FBEFD8; --ev-ink: #6F4306; --ev-accent: #B45309; }
+.ev-tone--cardio { --ev-tile: #FFE7D9; --ev-ink: #7C3310; --ev-accent: #C2410C; }
+.ev-tone--mobility { --ev-tile: #E2F0EC; --ev-ink: #234D45; --ev-accent: #0F766E; }
+.ev-tone--default { --ev-tile: #DBF2E8; --ev-ink: #10362E; --ev-accent: #00664F; }
+
+/* Primary muscle group tones: dark */
+:root[data-theme=dark] .ev-tone--legs { --ev-tile: #15382C; --ev-ink: #C9F5E0; --ev-accent: #A6EACD; }
+:root[data-theme=dark] .ev-tone--posterior { --ev-tile: #3A1B30; --ev-ink: #FFD3EC; --ev-accent: #F9A8D4; }
+:root[data-theme=dark] .ev-tone--chest { --ev-tile: #3A1D19; --ev-ink: #FFD6CC; --ev-accent: #FFAB98; }
+:root[data-theme=dark] .ev-tone--back { --ev-tile: #182A4A; --ev-ink: #CFE0FF; --ev-accent: #8AB4FF; }
+:root[data-theme=dark] .ev-tone--shoulders { --ev-tile: #2E1F45; --ev-ink: #EBD9FF; --ev-accent: #D8B4FE; }
+:root[data-theme=dark] .ev-tone--arms { --ev-tile: #12383D; --ev-ink: #C5F3F4; --ev-accent: #67E8F9; }
+:root[data-theme=dark] .ev-tone--core { --ev-tile: #3A2D12; --ev-ink: #FDEBC8; --ev-accent: #F6BC86; }
+:root[data-theme=dark] .ev-tone--cardio { --ev-tile: #3B2318; --ev-ink: #FFDCC7; --ev-accent: #F6BC86; }
+:root[data-theme=dark] .ev-tone--mobility { --ev-tile: #1B3330; --ev-ink: #C8EFE8; --ev-accent: #5EEAD4; }
+:root[data-theme=dark] .ev-tone--default { --ev-tile: #213E34; --ev-ink: #F0F7F2; --ev-accent: #A6EACD; }
+
+/* Primary muscle chips in rows and plan lists */
+.ev-muscle-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
+.ev-muscle-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+  background: var(--ev-tint);
+  color: var(--ev-text);
+  border: 1px solid color-mix(in srgb, var(--ev-action) 28%, transparent);
+  white-space: nowrap;
+}
+.ev-category-chip { background: var(--ev-soft); border-color: var(--ev-line); color: var(--ev-muted); }
+
+/* Train search/plan list rows */
+.exercise-preview .ev-plan-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 2px 0;
+  color: var(--dt-text, var(--ev-text));
+}
+.ev-plan-info { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.ev-plan-row .ex-link {
+  min-height: 44px;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  color: var(--dt-text, var(--ev-text));
+}
+.ev-plan-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; }
+.ev-plan-meta small { color: var(--dt-muted, var(--ev-muted)); font-weight: 700; font-size: 12px; }
+.ev-plan-row .ev-muscle-chip { font-size: 10px; padding: 1px 7px; }
+
+/* Detail bottom sheet */
+.ev-sheet.modal {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 32px);
+  padding: 20px 22px 24px;
+  background: var(--ev-surface);
+  color: var(--ev-text);
+  border-radius: 24px;
+  box-sizing: border-box;
+}
+.ev-sheet.modal:focus { outline: none; }
+.ev-sheet .modal-head { align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+.ev-sheet .modal-head h2 { min-width: 0; font-size: 21px; line-height: 1.2; color: var(--ev-text); overflow-wrap: anywhere; }
+.ev-sheet .icon-button { flex: none; min-width: 44px; min-height: 44px; display: inline-grid; place-items: center; color: var(--ev-muted); border-radius: 12px; }
+.ev-sheet .icon-button:hover { background: var(--ev-soft); color: var(--ev-text); }
+.ev-sheet-grab { display: none; }
+
+.ev-sheet-hero { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; min-width: 0; }
+.ev-sheet-map {
+  flex: none;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 18px;
+  background: var(--ev-soft);
+  border: 1px solid var(--ev-line);
+}
+.ev-sheet-map .dt-mini-map { width: 112px; }
+.ev-map-caption { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ev-muted); text-align: center; }
+
+/* Compact muscle maps use dt tokens; define them on the sheet so it works outside the Train chunk. */
+.ev-sheet {
+  --dt-surface: var(--ev-surface);
+  --dt-line: var(--ev-line);
+  --dt-muscle-body: #E2E8E4;
+  --dt-muscle-neutral: #C7D2CE;
+  --dt-action: var(--ev-action);
+  --dt-text: var(--ev-text);
+  --dt-muted: var(--ev-muted);
+  --dt-tint: var(--ev-tint);
+  --dt-soft: var(--ev-soft);
+  --dt-fresh: #15803D;
+  --dt-recovering: #B45309;
+  --dt-tired: #B91C1C;
+}
+:root[data-theme=dark] .ev-sheet {
+  --dt-muscle-body: #263832;
+  --dt-muscle-neutral: #3E524A;
+  --dt-fresh: #4ADE80;
+  --dt-recovering: #F6BC86;
+  --dt-tired: #F87171;
+}
+
+.ev-sheet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 14px 0 10px; }
+.ev-stat {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ev-soft);
+  border: 1px solid var(--ev-line);
+}
+.ev-stat span { font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ev-muted); }
+.ev-stat strong { font-size: 17px; line-height: 1.25; color: var(--ev-text); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ev-sheet-chips { margin: 2px 0 4px; }
+
+.ev-sheet-section { margin-top: 14px; }
+.ev-sheet-section h3 { margin: 0 0 8px; font-size: 15px; font-weight: 800; color: var(--ev-text); }
+.ev-cues { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.ev-cues li {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--ev-soft);
+  border: 1px solid var(--ev-line);
+  color: var(--ev-text);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.ev-cue-num {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--ev-tint);
+  color: var(--ev-action);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.ev-sheet-tip {
+  margin: 10px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--ev-tint);
+  border: 1px solid color-mix(in srgb, var(--ev-action) 28%, transparent);
+  color: var(--ev-text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.ev-sheet-tip strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ev-action);
+}
+.ev-sheet-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.ev-sheet-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--ev-soft);
+  border: 1px solid var(--ev-line);
+  color: var(--ev-text);
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+}
+.ev-sheet-link:hover { background: var(--ev-tint); }
+.ev-sheet-note { margin: 12px 0 0; font-size: 12px; line-height: 1.45; color: var(--ev-muted); }
+
+.ev-sheet :focus-visible,
+.ev-plan-row :focus-visible { outline: 2px solid var(--ev-action); outline-offset: 3px; border-radius: 10px; }
+
+/* Workout session exercise rows */
+.exercise-head .exercise-number,
+.exercise-head .ev-thumb { flex: none; }
+.exercise-head .ev-thumb { margin-top: 2px; }
+.exercise-head > div { min-width: 0; }
+@media (max-width: 400px) {
+  .exercise-head { gap: 10px; }
+}
+
+@media (max-width: 740px) {
+  .ev-sheet.modal { border-radius: 24px 24px 0 0; padding-bottom: max(24px, env(safe-area-inset-bottom)); max-height: 92dvh; }
+  .ev-sheet-grab { display: block; width: 40px; height: 4px; border-radius: 999px; background: var(--ev-line); margin: -6px auto 12px; }
+}
+@media (max-width: 360px) {
+  .ev-thumb--lg { --ev-size: 92px; border-radius: 22px; }
+  .ev-sheet-map .dt-mini-map { width: 96px; }
+  .ev-sheet.modal { padding-left: 16px; padding-right: 16px; }
+  .ev-sheet-stats { gap: 6px; }
+  .ev-stat { padding: 8px 9px; }
+  .ev-stat strong { font-size: 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ev-thumb, .ev-sheet, .ev-plan-row, .ev-muscle-chip, .ev-sheet-link { transition: none !important; animation: none !important; }
+}

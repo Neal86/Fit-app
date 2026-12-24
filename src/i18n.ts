@@ -3,6 +3,7 @@ import { useStore } from './storeContext'
 import { ZH, ZH_CONTENT } from './i18n/zh'
 import { ZH_LANDING } from './i18n/zh-landing'
 import { ZH_ONBOARDING } from './i18n/zh-onboarding'
+import { ZH_EXVISUAL } from './i18n/zh-exvisual'
 import { ZH_COACHMOB } from './i18n/zh-coachmob'
 import { ZH_LANDPAY } from './i18n/zh-landpay'
 import { ZH_ONBPOLISH } from './i18n/zh-onbpolish'
@@ -32,7 +33,7 @@ const fill = (tpl: string, params?: Params) => (params ? tpl.replace(/\{(\w+)\}/
 
 /** Translate a UI string. English text is the key; missing entries fall back to English. */
 export function translate(lang: Lang, text: string, params?: Params) {
-  return fill(lang === 'zh' ? ZH[text] ?? ZH_PAYWALL[text] ?? ZH_LANDING[text] ?? ZH_ONBOARDING[text] ?? ZH_COACH[text] ?? ZH_FOOD[text] ?? ZH_PROGRESS[text] ?? ZH_TODAY[text] ?? ZH_COACHGUEST[text] ?? ZH_TRAINPROG[text] ?? ZH_ONBPOLISH[text] ?? ZH_LANDPAY[text] ?? ZH_COACHMOB[text] ?? text : text, params)
+  return fill(lang === 'zh' ? ZH[text] ?? ZH_PAYWALL[text] ?? ZH_LANDING[text] ?? ZH_ONBOARDING[text] ?? ZH_COACH[text] ?? ZH_FOOD[text] ?? ZH_PROGRESS[text] ?? ZH_TODAY[text] ?? ZH_COACHGUEST[text] ?? ZH_TRAINPROG[text] ?? ZH_ONBPOLISH[text] ?? ZH_LANDPAY[text] ?? ZH_COACHMOB[text] ?? ZH_EXVISUAL[text] ?? text : text, params)
 }
 
 /** Translate app content such as workout titles, categories, reps and day names. */

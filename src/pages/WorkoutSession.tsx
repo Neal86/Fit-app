@@ -6,7 +6,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCircle2, Feather, Flame, Info, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
-import { ExerciseGuide } from '../components/ExerciseGuide'
+import { ExerciseDetailSheet } from '../components/exercise/ExerciseDetailSheet'
+import { ExerciseThumb } from '../components/exercise/ExerciseThumb'
 import { track } from '../lib/telemetry'
 import { PageHeader } from '../components/ui'
 import { estimateCalories, overloadSuggestion, parseRepRange } from '../lib/training'
@@ -218,6 +219,7 @@ export default function WorkoutSession() {
             <div className="panel exercise-block" key={ex.id}>
               <div className="exercise-head">
                 <span className="exercise-number">{sets.length && sets.every((x) => x.done) ? <Check /> : i + 1}</span>
+                <ExerciseThumb id={ex.id} name={exName(ex.id, ex.name)} size="md" />
                 <div><button className="ex-link title" onClick={() => setGuide(ex)}>{exName(ex.id, ex.name)}<Info size={15} /></button><small>{tc(ex.category)} · {ex.sets} × {tc(ex.reps)} · {t('{n}s rest', { n: ex.restSeconds })}</small></div>
               </div>
               {sug && (
@@ -255,7 +257,7 @@ export default function WorkoutSession() {
           <button className="primary-button finish-button" disabled={!doneCount} onClick={finish}><CheckCircle2 />{t('Finish and save')}</button>
         </div>
       </>}
-      {guide && <ExerciseGuide exercise={guide} onClose={() => setGuide(undefined)} />}
+      {guide && <ExerciseDetailSheet exercise={guide} onClose={() => setGuide(undefined)} />}
     </section>
   )
 }

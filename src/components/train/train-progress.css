@@ -12,24 +12,24 @@
 .train-page .dt-session-cta--top { margin-top: 2px; }
 .train-page .dt-session-cta--top .dt-start-button { min-height: 52px; }
 
-/* Exercise rows: muscle thumbnail, dose, quick log and swap with 44px targets. */
+/* Exercise rows: movement thumbnail (52px), dose, quick log and swap with 44px targets. */
 .train-page .dt-exercise-row {
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
   align-items: center;
 }
 .dt-exercise-thumb {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
   box-sizing: border-box;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--dt-tint);
   display: grid;
   place-items: center;
   flex: none;
 }
 .dt-exercise-thumb .dt-mini-map,
-.dt-exercise-thumb .dt-mini-map--xs { width: 34px; gap: 2px; }
+.dt-exercise-thumb .dt-mini-map--xs { width: 42px; gap: 2px; }
 .dt-exercise-actions { display: flex; align-items: center; gap: 6px; }
 .train-page .dt-exercise-log {
   min-width: 44px;
@@ -79,18 +79,17 @@
 }
 
 @media (max-width: 480px) {
-  .train-page .dt-exercise-row { grid-template-columns: 44px minmax(0, 1fr); align-items: start; }
+  .train-page .dt-exercise-row { grid-template-columns: 52px minmax(0, 1fr); align-items: start; }
   .dt-exercise-actions { grid-column: 2; justify-self: start; }
-  .dt-exercise-thumb { margin-top: 2px; }
   .dt-recovery-empty-body { gap: 14px; }
   .dt-recovery-empty-body .dt-mini-map--sm { width: 76px; }
 }
 
 @media (max-width: 360px) {
-  .dt-exercise-thumb { width: 40px; height: 40px; padding: 3px; }
+  .dt-exercise-thumb { width: 48px; height: 48px; padding: 3px; }
   .dt-exercise-thumb .dt-mini-map,
-  .dt-exercise-thumb .dt-mini-map--xs { width: 32px; }
-  .train-page .dt-exercise-row { grid-template-columns: 40px minmax(0, 1fr); gap: 8px; padding: 8px 10px; }
+  .dt-exercise-thumb .dt-mini-map--xs { width: 40px; }
+  .train-page .dt-exercise-row { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; padding: 8px 10px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
