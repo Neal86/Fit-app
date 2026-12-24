@@ -389,7 +389,7 @@ function prefersReduced() {
   return mq || document.documentElement.dataset.motion === 'reduced'
 }
 
-export function useReducedMotion() {
+function useReducedMotion() {
   const [reduced, setReduced] = useState(prefersReduced)
   useEffect(() => {
     const update = () => setReduced(prefersReduced())
@@ -409,7 +409,7 @@ export function useReducedMotion() {
 /** Looping start-to-end form demo. Under reduced motion it shows a static pose and steps on tap. */
 export function ExerciseDemo({
   family,
-  group,
+  group: _group,
   name,
   controls = true,
   className,
