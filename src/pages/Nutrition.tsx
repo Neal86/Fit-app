@@ -15,8 +15,10 @@ import { FastLog, type FrequentFood } from '../components/nutrition/FastLog'
 import { MealCard } from '../components/nutrition/MealCard'
 import { WaterCard } from '../components/nutrition/WaterCard'
 import { FoodSkeleton } from '../components/nutrition/FoodSkeleton'
+import { DayGhost } from '../components/nutrition/DayGhost'
 import type { FoodEntry, Meal } from '../types'
 import '../food-visual.css'
+import '../components/nutrition/food-cal.css'
 
 const MEALS: { key: Meal; label: string }[] = [
   { key: 'breakfast', label: 'Breakfast' },
@@ -31,7 +33,7 @@ const mealForNow = (): Meal => {
 }
 
 export default function Nutrition() {
-  const { state, update, notify, session, ai, syncStatus, syncNow } = useStore()
+  const { state, update, notify, syncStatus, syncNow } = useStore()
   const { t, locale } = useI18n()
   const [editing, setEditing] = useState<FoodEntry>()
   const [portion, setPortion] = useState('')
@@ -97,7 +99,13 @@ export default function Nutrition() {
   }
   const addEntries = (items: Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>[], meal: Meal) => {
     const now = new Date().toISOString()
-    update((s) => ({ ...s, foodLog: [...s.foodLog, ...items.map((i) => ({ ...i, id: uid(), date, meal, createdAt: now }))] }), items.length === 1 ? t('{name} added', { name: items[0].name }) : t('{n} items added', { n: items.length }))
+    const added = items.map((i) => ({ ...i, id: uid(), date, meal, createdAt: now }))
+    const ids = new Set(added.map((a) => a.id))
+    update((s) => ({ ...s, foodLog: [...s.foodLog, ...added] }))
+    notify(t('Logged'), {
+      label: t('Undo'),
+      run: () => update((s) => ({ ...s, foodLog: s.foodLog.filter((f) => !ids.has(f.id)), deleted: [...s.deleted, ...added.map((a) => a.id)] })),
+    })
     track('food_logged')
     setAdding(undefined)
   }
@@ -110,7 +118,6 @@ export default function Nutrition() {
     update((s) => ({ ...s, foodLog: [...s.foodLog, ...previous.map((f) => ({ ...f, id: uid(), date, createdAt: new Date().toISOString() }))] }), t('Meals copied'))
   }
   const quickAdd = (f: FoodEntry) => addEntries([{ name: f.name, grams: f.grams, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, source: f.source }], mealForNow())
-  const canPhoto = !!session && ai.enabled && ai.vision
   const scanAvailable = canScan()
   const yesterdayDate = addDays(date, -1)
   const hasYesterday = state.foodLog.some((f) => f.date === yesterdayDate)
@@ -131,13 +138,14 @@ export default function Nutrition() {
           <FastLog
             onOpen={(tab) => { setAddTab(tab); setAdding(mealForNow()) }}
             canScan={scanAvailable}
-            canPhoto={canPhoto}
             frequent={frequent}
             onQuickAdd={quickAdd}
             canCopyYesterday={hasYesterday}
             copyDisabled={entries.length > 0}
             onCopyYesterday={copyYesterday}
           />
+
+          {entries.length === 0 && <DayGhost />}
 
           {syncStatus === 'error' && (
             <div className="fv-alert" role="alert">

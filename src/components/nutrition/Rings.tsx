@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { useI18n } from '../../i18n'
 
 export function CalorieRing({ eaten, goal, empty }: { eaten: number; goal: number; empty: boolean }) {
@@ -8,12 +9,24 @@ export function CalorieRing({ eaten, goal, empty }: { eaten: number; goal: numbe
   const remaining = Math.max(0, safeGoal - eatenRounded)
   const overBy = Math.max(0, eatenRounded - safeGoal)
   const pct = safeGoal > 0 ? Math.min(1, eatenRounded / safeGoal) : 0
+  const prev = useRef(eatenRounded)
+  const [bumped, setBumped] = useState(false)
+
+  // Give the ring a short pulse when the day's total changes after logging.
+  useEffect(() => {
+    if (prev.current === eatenRounded) return
+    prev.current = eatenRounded
+    setBumped(true)
+    const timer = window.setTimeout(() => setBumped(false), 540)
+    return () => window.clearTimeout(timer)
+  }, [eatenRounded])
+
   const label = over
     ? t('{eaten} of {goal} calories eaten, {over} over goal', { eaten: eatenRounded, goal: safeGoal, over: overBy })
     : t('{eaten} of {goal} calories eaten, {remaining} remaining', { eaten: eatenRounded, goal: safeGoal, remaining })
   const big = over ? overBy : remaining
   return (
-    <div className={`fv-cal-ring${over ? ' over' : ''}${empty ? ' empty' : ''}`}>
+    <div className={`fv-cal-ring${over ? ' over' : ''}${empty ? ' empty' : ''}${bumped ? ' bumped' : ''}`}>
       <svg viewBox="0 0 200 200" role="img" aria-label={label}>
         <circle cx="100" cy="100" r="84" className="fv-cal-track" />
         <circle cx="100" cy="100" r="84" className="fv-cal-progress" pathLength={100} strokeDasharray={`${pct * 100} 100`} />

@@ -1,10 +1,28 @@
-import { BookmarkPlus, Coffee, Copy, Cookie, Moon, Plus, Sun, Trash2 } from 'lucide-react'
+import { BookmarkPlus, Copy, Plus, Trash2 } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { sumFoods } from '../../lib/nutrition'
 import type { FoodEntry, Meal } from '../../types'
 import { BowlArt } from './FoodArt'
+import { FoodGlyph, MealArt } from './FoodGlyphs'
 
-const ICONS: Record<Meal, typeof Coffee> = { breakfast: Coffee, lunch: Sun, dinner: Moon, snack: Cookie }
+function MacroBar({ protein, carbs, fat }: { protein: number; carbs: number; fat: number }) {
+  const { t } = useI18n()
+  const p = Math.max(0, protein)
+  const c = Math.max(0, carbs)
+  const f = Math.max(0, fat)
+  const kcalP = p * 4
+  const kcalC = c * 4
+  const kcalF = f * 9
+  const total = kcalP + kcalC + kcalF
+  const pct = (value: number) => (total > 0 ? Math.round((value / total) * 1000) / 10 : 0)
+  return (
+    <div className="fv-macro-bar" role="img" aria-label={t('Macros: protein {p} g, carbs {c} g, fat {f} g', { p: Math.round(p), c: Math.round(c), f: Math.round(f) })}>
+      <i className="fv-mb-protein" style={{ width: `${pct(kcalP)}%` }} />
+      <i className="fv-mb-carbs" style={{ width: `${pct(kcalC)}%` }} />
+      <i className="fv-mb-fat" style={{ width: `${pct(kcalF)}%` }} />
+    </div>
+  )
+}
 
 export function MealCard({ meal, label, items, yesterday, onAdd, onRemove, onEdit, onSaveMeal, onCopyYesterday }: {
   meal: Meal
@@ -18,16 +36,22 @@ export function MealCard({ meal, label, items, yesterday, onAdd, onRemove, onEdi
   onCopyYesterday: (meal: Meal, items: FoodEntry[]) => void
 }) {
   const { t } = useI18n()
-  const Icon = ICONS[meal]
   const sum = sumFoods(items)
   const titleId = `fv-meal-${meal}`
   return (
     <section className={`fv-card fv-meal panel meal-card fv-meal-${meal}`} aria-labelledby={titleId}>
       <header className="fv-meal-head">
-        <span className="fv-meal-icon" aria-hidden="true"><Icon size={20} /></span>
+        <MealArt meal={meal} />
         <div className="fv-meal-title">
           <h2 id={titleId}>{label}</h2>
-          <p>{items.length ? t('{kcal} kcal · P {p} · C {c} · F {f}', { kcal: sum.kcal, p: Math.round(sum.protein), c: Math.round(sum.carbs), f: Math.round(sum.fat) }) : t('Nothing logged')}</p>
+          {items.length ? (
+            <p>
+              <b className="fv-meal-kcal">{sum.kcal} kcal</b>
+              <span>{t('P {p} · C {c} · F {f}', { p: Math.round(sum.protein), c: Math.round(sum.carbs), f: Math.round(sum.fat) })}</span>
+            </p>
+          ) : (
+            <p>{t('Nothing logged')}</p>
+          )}
         </div>
         <div className="fv-meal-actions">
           {items.length > 0 && (
@@ -41,10 +65,13 @@ export function MealCard({ meal, label, items, yesterday, onAdd, onRemove, onEdi
         </div>
       </header>
 
+      <MacroBar protein={sum.protein} carbs={sum.carbs} fat={sum.fat} />
+
       {items.length > 0 ? (
         <ul className="fv-food-list food-list">
           {items.map((f) => (
             <li key={f.id}>
+              <FoodGlyph name={f.name} />
               <div className="fv-food-main">
                 <button type="button" className="fv-food-name link-button food-edit" title={t('Edit {name}', { name: f.name })} onClick={() => onEdit(f)}>{f.name}</button>
                 <small className="fv-food-meta">
@@ -67,7 +94,13 @@ export function MealCard({ meal, label, items, yesterday, onAdd, onRemove, onEdi
       ) : (
         <div className="fv-meal-empty">
           <BowlArt label={t('An empty bowl ready for your meal')} className="fv-art-small" />
-          <p>{t('Nothing logged for {meal} yet.', { meal: label })}</p>
+          <div className="fv-meal-empty-copy">
+            <p>{t('Nothing logged for {meal} yet.', { meal: label })}</p>
+            <small>{t('Tap + Add to log your first item.')}</small>
+          </div>
+          <button type="button" className="fv-empty-add" aria-label={t('Add to {meal}', { meal: label })} onClick={() => onAdd(meal)}>
+            <Plus size={15} aria-hidden="true" />{t('Add')}
+          </button>
         </div>
       )}
 
