@@ -43,12 +43,12 @@ export function WeekStrip({
             type="button"
             className={`dt-week-day is-${d.status}${active ? ' is-selected' : ''}${d.isToday ? ' is-today' : ''}`}
             aria-pressed={active}
-            aria-label={`${d.weekdayLabel} ${d.dayNumber} ${shortStatus}${fullStatus === shortStatus ? '' : ` — ${fullStatus}`}`}
             onClick={() => onSelect(d.date)}
           >
-            <span className="dt-week-name">{d.weekdayLabel}</span>
-            <b className="dt-week-date">{d.dayNumber}</b>
-            <span className="dt-week-status">{t(SHORT_STATUS[d.status])}</span>
+            <span className="dt-week-name">{d.weekdayLabel}</span>{' '}
+            <b className="dt-week-date">{d.dayNumber}</b>{' '}
+            <span className="dt-week-status">{shortStatus}</span>
+            {fullStatus === shortStatus ? null : <span className="a11y-sr">{' — ' + fullStatus}</span>}
           </button>
         )
       })}

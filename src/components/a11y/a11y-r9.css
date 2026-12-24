@@ -26,3 +26,15 @@ html:not([data-theme=dark]) .day-chip.rest:not(.fv-hero .day-chip) {
 html[data-theme=dark] .day-chip.rest:not(.fv-hero .day-chip) {
   color: #60a5fa;
 }
+
+/* r9 supervisor follow-up (axe re-scan): */
+/* Visually hidden text that stays in the accessible name. */
+.a11y-sr {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.dt-week-day { position: relative; }
+/* Today week strip: future days were opacity .45 (#95a09e, 2.69:1). Keep the dashed ring, use the AA muted token. */
+.week-day.future b { opacity: 1; color: var(--muted); }
+/* Desktop sidebar is dark (#0f172a) in both themes: muted #5b6779 was 3.11:1 there. */
+.sidebar .sync-badge.local, .sidebar .sync-badge.local span { color: #cbd5e1; }
