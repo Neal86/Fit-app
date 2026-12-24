@@ -4,6 +4,7 @@ import { familySchema, familyBoard, changeFamilyBoard } from './family.mjs'
 import { studioOverview, metrics } from './studio.mjs'
 import { operationsSchema, recordCampaign, recordMoney, moneyReport, growthReport, usersPage, audit, changeAccess, validServiceToken } from './operations.mjs'
 import { nativeSchema, nativeConfigured, refreshNative, verifyNativeWebhook } from './native-billing.mjs'
+import { crmSchema, crmConfigured, crmEmit, startCrm } from './crm-events.mjs'
 // okifit API + static web server (Node 22+, built-in SQLite). Only runtime dependency: nodemailer.
 import http from 'node:http'
 import { randomBytes, scrypt as scryptCb, timingSafeEqual, createHash, randomUUID } from 'node:crypto'
@@ -40,7 +41,10 @@ familySchema(db)
 challengeSchema(db)
 nativeSchema(db)
 operationsSchema(db)
+crmSchema(db)
 startBackups(db, DATA_DIR)
+crmConfigured()
+startCrm(db)
 const ADMIN_EMAILS = new Set((process.env.ADMIN_EMAILS || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean))
 const APP_VERSION = '4.7.0'
 
@@ -181,6 +185,7 @@ route('POST', /^\/api\/auth\/register$/, async (req, res) => {
   const id = randomUUID()
   const verified = mailConfigured() || ADMIN_EMAILS.has(normalized) ? 0 : 1
   db.prepare('INSERT INTO users (id, email, pass_hash, salt, created_at, verified, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, normalized, hash, salt, now(), verified, now())
+  crmEmit(db, 'signup', id, { key: 'signup' })
   recordReferral(db, id, referral)
   recordCampaign(db, id, campaign)
   countEvent('signup')
@@ -198,6 +203,7 @@ route('POST', /^\/api\/auth\/login$/, async (req, res) => {
   if (!ok) throw new HttpError(401, 'Email or password is incorrect.')
   if (user.suspended) throw new HttpError(403, 'Account access is suspended. Contact support.')
   db.prepare('UPDATE users SET last_seen = ? WHERE id = ?').run(now(), user.id)
+  crmEmit(db, 'login', user.id, { key: new Date().toISOString().slice(0, 10) })
   json(res, 200, { token: createSession(user.id), email: user.email, verified: !!user.verified && (!ADMIN_EMAILS.has(user.email) || !!user.email_confirmed_at), admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
 })
 
@@ -223,6 +229,7 @@ route('POST', /^\/api\/auth\/reset$/, async (req, res) => {
     db.prepare('UPDATE users SET pass_hash = ?, salt = ?, verified = 1, email_confirmed_at = ? WHERE id = ?').run(hash, salt, now(), userId)
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId)
   })
+  crmEmit(db, 'reset', userId)
   const user = db.prepare('SELECT email,email_confirmed_at FROM users WHERE id = ?').get(userId)
   json(res, 200, { token: createSession(userId), email: user.email, verified: true, admin: ADMIN_EMAILS.has(user.email) && !!user.email_confirmed_at })
 })
@@ -233,6 +240,7 @@ route('POST', /^\/api\/auth\/verify$/, async (req, res) => {
   const owner = db.prepare('SELECT email FROM users WHERE id=?').get(userId)
   if (ADMIN_EMAILS.has(owner.email)) throw new HttpError(400, 'Use password reset to verify administrator ownership and secure the account.')
   db.prepare('UPDATE users SET verified = 1, email_confirmed_at = ? WHERE id = ?').run(now(), userId)
+  crmEmit(db, 'verified', userId, { key: 'verified' })
   json(res, 200, { ok: true })
 })
 
@@ -265,6 +273,7 @@ route('DELETE', /^\/api\/account$/, async (req, res) => {
   if (!row || !(await verifyPassword(row, password))) throw new HttpError(403, 'Password is incorrect.')
   await cancelSubscription(db, user.id)
   deleteAccountData(db, user.id)
+  crmEmit(db, 'withdraw', user.id, { key: 'withdraw' })
   json(res, 200, { ok: true })
 })
 
@@ -298,6 +307,15 @@ route('POST', /^\/api\/revenuecat\/webhook$/, async (req, res) => {
   if (!event || typeof event !== 'object') throw new HttpError(400, 'Invalid event.')
   const ids = [...new Set([event.app_user_id, ...(Array.isArray(event.transferred_from) ? event.transferred_from : []), ...(Array.isArray(event.transferred_to) ? event.transferred_to : [])])].filter(id=>typeof id==='string').slice(0,20)
   for (const id of ids) if (db.prepare('SELECT id FROM users WHERE id=?').get(id)) await refreshNative(db,id,true)
+  if (event.id && typeof event.app_user_id === 'string' && db.prepare('SELECT id FROM users WHERE id=?').get(event.app_user_id)) {
+    if (['INITIAL_PURCHASE', 'RENEWAL', 'PRODUCT_CHANGE', 'UNCANCELLATION', 'CANCELLATION', 'EXPIRATION'].includes(event.type)) {
+      if (event.type === 'INITIAL_PURCHASE' && event.period_type === 'TRIAL') crmEmit(db, 'trial', event.app_user_id, { key: 'rc/' + event.id })
+      else crmEmit(db, 'subscription', event.app_user_id, { key: 'rc/' + event.id })
+    }
+    if (['INITIAL_PURCHASE', 'RENEWAL', 'NON_RENEWING_PURCHASE'].includes(event.type) && event.period_type !== 'TRIAL' && typeof event.price_in_purchased_currency === 'number' && event.price_in_purchased_currency > 0 && event.currency) {
+      crmEmit(db, 'order', event.app_user_id, { key: 'rcorder/' + event.id, currency: event.currency, cents: Math.round(event.price_in_purchased_currency * 100), payment: event.transaction_id || event.id })
+    }
+  }
   json(res,200,{ ok:true })
 })
 
@@ -401,11 +419,38 @@ route('DELETE', /^\/api\/family\/([^/]+)$/, async (req, res, match) => {
   json(res, 200, { members: removeFamilyMember(db, user, decodeURIComponent(match[1])) })
 })
 
+const stripeCustomerId = (o) => (typeof o?.customer === 'string' ? o.customer : o?.customer?.id)
+function crmStripeUser(event) {
+  const o = event.data?.object ?? {}
+  const id = o.client_reference_id || o.metadata?.user_id
+  const byId = id && db.prepare('SELECT id FROM users WHERE id = ?').get(id)?.id
+  if (byId) return byId
+  const customer = stripeCustomerId(o)
+  return customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(customer)?.id
+}
+function crmStripeCustomerUser(o) {
+  const customer = stripeCustomerId(o)
+  return customer && db.prepare('SELECT id FROM users WHERE stripe_customer_id = ?').get(customer)?.id
+}
+
 route('POST', /^\/api\/stripe\/webhook$/, async (req, res) => {
   const event = verifyWebhook(await readRaw(req, 1024 * 1024), req.headers['stripe-signature'])
   const outcome = await handleEvent(db, event)
   recordMoney(db, event)
   if (outcome) countEvent(`pro_${outcome}`)
+  if (outcome === 'checkout' || outcome === 'subscribed' || outcome === 'churned') {
+    const userId = crmStripeUser(event)
+    if (userId && event.id) crmEmit(db, 'subscription', userId, { key: event.id })
+  }
+  const o = event.data?.object
+  if (o && (event.type === 'invoice.paid' || event.type === 'invoice.payment_succeeded') && o.amount_paid > 0) {
+    const userId = crmStripeCustomerUser(o)
+    if (userId) crmEmit(db, 'order', userId, { key: 'inv/' + o.id, currency: o.currency, cents: o.amount_paid, payment: o.id })
+  }
+  if (o && event.type === 'charge.refunded' && o.amount_refunded > 0) {
+    const userId = crmStripeCustomerUser(o)
+    if (userId) crmEmit(db, 'refund', userId, { key: 'ref/' + o.id + '/' + o.amount_refunded, currency: o.currency, cents: o.amount_refunded, payment: o.id })
+  }
   json(res, 200, { received: true })
 })
 
