@@ -4,6 +4,12 @@ import { useI18n } from '../../i18n'
 
 export type PlanId = 'monthly' | 'yearly' | 'family'
 
+const PLAN_FEATURES: Record<PlanId, readonly string[]> = {
+  yearly: ['All Pro AI coaching', 'Photo & text meal logging', 'Best price per month'],
+  monthly: ['All Pro AI coaching', 'Photo & text meal logging', 'Flexible monthly billing'],
+  family: ['Everything in Pro', 'Private data for each person', 'Invite by email'],
+}
+
 type Props = {
   value: PlanId
   onChange: (plan: PlanId) => void
@@ -55,6 +61,14 @@ export function PlanPicker({ value, onChange, yearly, yearlyPerMonth, monthly, s
       >
         <span className="pp-plan-check" aria-hidden="true">{selected && <Check size={14} strokeWidth={3} />}</span>
         {content}
+        <span className="pp-plan-features">
+          {PLAN_FEATURES[id].map((feature) => (
+            <span className="pp-plan-feature" key={feature}>
+              <Check size={13} strokeWidth={3} aria-hidden="true" />
+              <span>{t(feature)}</span>
+            </span>
+          ))}
+        </span>
       </button>
     )
   }
