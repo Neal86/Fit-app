@@ -1,11 +1,13 @@
 import { useEffect, useId, useRef } from 'react'
-import { ExternalLink, X } from 'lucide-react'
+import { AlertTriangle, ExternalLink, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { EXERCISE_INFO, demoUrl } from '../../lib/exerciseInfo'
 import { muscleLabels, musclesFor } from '../../lib/muscles'
 import type { Exercise } from '../../types'
 import { CompactMuscleMap } from '../MuscleMap'
-import { ExerciseThumb } from './ExerciseThumb'
+import { ExerciseDemo } from './ExerciseDemo'
+import { COMMON_MISTAKES, SECONDARY_MUSCLES } from './demoData'
+import { exerciseVisual } from './exerciseVisual'
 import './exercise-visual.css'
 
 const FALLBACK_CUES = [
@@ -69,12 +71,16 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
   const name = exName(exercise.id, exercise.name)
   const guide = info?.[lang]
   const muscles = musclesFor(exercise.id)
-  const names = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
+  const { family, group } = exerciseVisual(exercise.id, exercise.name)
+  const primary = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
+  const secondary = SECONDARY_MUSCLES[family].filter((m) => !muscles.includes(m)).map((m) => muscleLabels[m][zh ? 1 : 0])
+  const names = primary
   const mapLabel = names.length
     ? t('Target muscles: {list}', { list: names.join(', ') })
     : t('Muscles: not mapped')
   const cues = guide ? guide.steps : FALLBACK_CUES.map((cue) => t(cue))
   const tip = guide ? guide.tip : exercise.notes
+  const mistakes = COMMON_MISTAKES[family]
 
   return (
     <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose() }}>
@@ -88,7 +94,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
         </div>
 
         <div className="ev-sheet-hero">
-          <ExerciseThumb id={exercise.id} name={name} size="lg" />
+          <ExerciseDemo family={family} group={group} name={name} className="ev-sheet-demo" />
           <div className="ev-sheet-map">
             <CompactMuscleMap targets={muscles} size="sm" label={mapLabel} />
             <span className="ev-map-caption">{t('Target muscles')}</span>
@@ -101,12 +107,25 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
           <div className="ev-stat"><span>{t('Rest')}</span><strong>{t('{n}s rest', { n: exercise.restSeconds })}</strong></div>
         </div>
 
-        {(names.length > 0 || exercise.category) && (
-          <div className="ev-muscle-chips ev-sheet-chips">
-            {exercise.category && <span className="ev-muscle-chip ev-category-chip">{tc(exercise.category)}</span>}
-            {names.map((muscle) => <span key={muscle} className="ev-muscle-chip">{muscle}</span>)}
+        <div className="ev-sheet-section ev-sheet-muscles">
+          <div className="ev-muscle-group">
+            <p className="ev-muscle-label">{t('Primary muscles')}</p>
+            <div className="ev-muscle-chips ev-sheet-chips">
+              {exercise.category && <span className="ev-muscle-chip ev-category-chip">{tc(exercise.category)}</span>}
+              {primary.length > 0
+                ? primary.map((muscle) => <span key={`primary-${muscle}`} className="ev-muscle-chip">{muscle}</span>)
+                : <span className="ev-muscle-chip ev-category-chip">{t('Muscles: not mapped')}</span>}
+            </div>
           </div>
-        )}
+          {secondary.length > 0 && (
+            <div className="ev-muscle-group">
+              <p className="ev-muscle-label">{t('Secondary muscles')}</p>
+              <div className="ev-muscle-chips ev-sheet-chips">
+                {secondary.map((muscle) => <span key={`secondary-${muscle}`} className="ev-muscle-chip">{muscle}</span>)}
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="ev-sheet-section">
           <h3>{t('Form cues')}</h3>
@@ -119,6 +138,18 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
             ))}
           </ol>
           {tip && <p className="ev-sheet-tip"><strong>{t('Key cue')}</strong>{tip}</p>}
+        </div>
+
+        <div className="ev-sheet-section">
+          <h3>{t('Common mistakes')}</h3>
+          <ul className="ev-mistakes">
+            {mistakes.map((mistake, i) => (
+              <li key={`${i}-${mistake}`}>
+                <span className="ev-mistake-mark" aria-hidden="true"><AlertTriangle size={16} /></span>
+                <span>{t(mistake)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="ev-sheet-actions">
