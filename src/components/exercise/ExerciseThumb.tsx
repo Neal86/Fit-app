@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { exercisePhotosFor } from './exercisePhotos'
 import { exerciseVisual, type ExerciseFamily } from './exerciseVisual'
 import './exercise-visual.css'
 
@@ -173,16 +174,26 @@ export function ExerciseThumb({
   className?: string
 }) {
   const { family, group } = exerciseVisual(id, name)
+  const photos = exercisePhotosFor(id)
   return (
     <div
       role="img"
       aria-label={name}
       data-family={family}
-      className={`ev-thumb ev-thumb--${size} ev-tone--${group}${className ? ` ${className}` : ''}`}
+      className={`ev-thumb ev-thumb--${size} ev-tone--${group}${photos ? ' ev-thumb--photo' : ''}${className ? ` ${className}` : ''}`}
     >
-      <svg className="ev-figure" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-        {PICTOGRAMS[family]}
-      </svg>
+      {photos ? (
+        <>
+          <img className="ev-thumb-img" src={photos[0]} alt="" width={850} height={567} loading="lazy" decoding="async" />
+          <svg className="ev-figure ev-figure--fallback" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+            {PICTOGRAMS[family]}
+          </svg>
+        </>
+      ) : (
+        <svg className="ev-figure" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+          {PICTOGRAMS[family]}
+        </svg>
+      )}
     </div>
   )
 }
