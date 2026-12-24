@@ -14,6 +14,7 @@ import { PlanPicker, type PlanId } from '../components/paywall/PlanPicker'
 import { ComparisonTable } from '../components/paywall/ComparisonTable'
 import { TrustRow } from '../components/paywall/TrustRow'
 import '../paywall-proof.css'
+import '../components/paywall/paywall-r6.css'
 
 type Billing = PlanId
 
@@ -57,7 +58,6 @@ function WebPro() {
   const trial = plan !== 'monthly' && (account?.plan?.trialAvailable ?? true) && (billing?.trialDays ?? 0) > 0
   const planPrice = plan === 'yearly' ? yearly : plan === 'family' ? familyPrice ?? yearly : monthly
   const enabled = !!billing?.enabled
-  const aiDailyLimit = account?.plan?.aiDailyLimit ?? 50
 
   const checkout = async (which: Billing) => {
     if (!session) return
@@ -93,17 +93,26 @@ function WebPro() {
     )
   }
 
+  const ctaText = trial
+    ? t('Start {n}-day free trial', { n: billing?.trialDays ?? 7 })
+    : t('Subscribe for {price}', { price: planPrice })
+
   const cta = enabled && session ? (
     <button type="button" className="primary-button wide pro-cta pp-cta-button" disabled={busy} onClick={() => void checkout(plan)}>
-      {busy ? <RefreshCw className="spin" size={18} aria-hidden="true" /> : <Sparkles size={18} aria-hidden="true" />}
-      {trial ? t('Start {n}-day free trial', { n: billing?.trialDays ?? 7 }) : t('Subscribe for {price}', { price: planPrice })}
+      <span className="pp-cta-main">
+        {busy ? <RefreshCw className="spin" size={18} aria-hidden="true" /> : <Sparkles size={18} aria-hidden="true" />}
+        {ctaText}
+      </span>
+      {trial && !busy && <span className="pp-cta-sub">{t('then {price}/year', { price: planPrice })}</span>}
     </button>
   ) : !enabled ? (
     <button type="button" className="primary-button wide pro-cta pp-cta-button" disabled>
-      <Sparkles size={18} aria-hidden="true" />{t('Coming soon')}
+      <span className="pp-cta-main"><Sparkles size={18} aria-hidden="true" />{t('Coming soon')}</span>
     </button>
   ) : (
-    <a className="primary-button wide pro-cta pp-cta-button" href="#pp-signup">{t('Create a free account')}</a>
+    <a className="primary-button wide pro-cta pp-cta-button" href="#pp-signup">
+      <span className="pp-cta-main">{t('Create a free account')}</span>
+    </a>
   )
 
   return (
@@ -113,8 +122,8 @@ function WebPro() {
       <div className="pp-hero">
         <div className="pp-hero-copy">
           <span className="pro-badge pp-badge"><Sparkles size={14} aria-hidden="true" />PRO</span>
-          <h1>{t('Reach your goal faster with an AI coach in your pocket')}</h1>
-          <p>{t('Training, nutrition and coaching in one app — for less than most apps charge for one of them.')}</p>
+          <h1>{t('Reach your goal faster with Pro')}</h1>
+          <p>{t('Personalized workouts, calorie targets and AI coaching in one app.')}</p>
         </div>
         <div className="pp-hero-visual">
           <HeroArt label={t('Illustration of the AI coach next to your progress chart')} />
@@ -123,25 +132,6 @@ function WebPro() {
 
       {waiting && <p className="form-note ok"><RefreshCw className="spin" size={14} aria-hidden="true" /> {t('Payment received. Activating Pro…')}</p>}
       {params.get('checkout') === 'cancel' && <p className="form-note">{t('Checkout canceled. You have not been charged.')}</p>}
-
-      <section className="pp-section pp-benefits" aria-labelledby="pp-benefits-title">
-        <div className="pp-section-head">
-          <h2 id="pp-benefits-title">{t('Everything Pro adds')}</h2>
-        </div>
-        <ul className="pro-list pp-benefit-list">
-          {PRO_FEATURES.map((f) => (
-            <li key={f.key}>
-              <span className="pp-benefit-icon" aria-hidden="true"><Sparkles size={17} /></span>
-              <span><strong>{t(f.title)}</strong><small>{t(f.text)}</small></span>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <div className="two-in-one pp-two-in-one">
-        <span><Dumbbell size={18} aria-hidden="true" />{t('Workout app')}</span><b aria-hidden="true">+</b><span><Utensils size={18} aria-hidden="true" />{t('Nutrition app')}</span><b aria-hidden="true">+</b><span><Sparkles size={18} aria-hidden="true" />{t('AI coach')}</span>
-        <small>{t('One subscription instead of two or three, and they finally talk to each other: your food follows your training, and your training follows your recovery.')}</small>
-      </div>
 
       <section className="pp-section pp-plans-section" aria-labelledby="pp-plans-title">
         <div className="pp-section-head">
@@ -167,6 +157,10 @@ function WebPro() {
         {error && <p className="form-note warn pp-error" role="alert">{error}</p>}
       </div>
 
+      <div className="pp-trust-strip">
+        <TrustRow />
+      </div>
+
       {enabled && !session && (
         <>
           <p className="muted center pp-auth-intro">{t('Create a free account first — it also backs up your data.')}</p>
@@ -185,15 +179,30 @@ function WebPro() {
         {' '}<a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a>
       </p>
 
+      <section className="pp-section pp-benefits" aria-labelledby="pp-benefits-title">
+        <div className="pp-section-head">
+          <h2 id="pp-benefits-title">{t('Everything Pro adds')}</h2>
+        </div>
+        <ul className="pro-list pp-benefit-list">
+          {PRO_FEATURES.map((f) => (
+            <li key={f.key}>
+              <span className="pp-benefit-icon" aria-hidden="true"><Sparkles size={17} /></span>
+              <span><strong>{t(f.title)}</strong><small>{t(f.text)}</small></span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="two-in-one pp-two-in-one">
+        <span><Dumbbell size={18} aria-hidden="true" />{t('Workout app')}</span><b aria-hidden="true">+</b><span><Utensils size={18} aria-hidden="true" />{t('Nutrition app')}</span><b aria-hidden="true">+</b><span><Sparkles size={18} aria-hidden="true" />{t('AI coach')}</span>
+        <small>{t('One subscription instead of two or three, and they finally talk to each other: your food follows your training, and your training follows your recovery.')}</small>
+      </div>
+
       <section className="pp-section pp-compare-section" aria-labelledby="pp-compare-title">
         <div className="pp-section-head">
           <h2 id="pp-compare-title">{t('Free vs Pro')}</h2>
         </div>
         <ComparisonTable freeN={freeN} familySize={familySize} />
-      </section>
-
-      <section className="pp-section pp-trust-section" aria-label={t('Why you can subscribe with confidence')}>
-        <TrustRow aiDailyLimit={aiDailyLimit} />
       </section>
 
       <div className="faq pp-faq">
