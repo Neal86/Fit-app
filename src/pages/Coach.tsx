@@ -18,12 +18,14 @@ import { CoachAvatar } from '../components/coach/CoachAvatar'
 import { ChatBubble } from '../components/coach/ChatBubble'
 import { ChatComposer } from '../components/coach/ChatComposer'
 import { CoachRail } from '../components/coach/CoachRail'
+import { CoachThreadFill } from '../components/coach/CoachThreadFill'
 import { FirstLoadSkeleton } from '../components/coach/FirstLoadSkeleton'
 import { PromptChips } from '../components/coach/PromptChips'
 import { TypingIndicator } from '../components/coach/TypingIndicator'
 import { formatChatTime, formatChatTimeTitle } from '../components/coach/chatTime'
 import type { ChatMessage, CoachAction } from '../types'
 import '../coach-chat.css'
+import '../components/coach/coach-mobile.css'
 
 const PROMPTS = [
   "Plan today's workout",
@@ -132,6 +134,8 @@ export default function Coach() {
     return <Link key={a} className="secondary-button small" to={r[0]} state={a === 'food-log' ? { add: 'search' } : undefined}>{r[zh ? 2 : 1]}</Link>
   }
 
+  const threadCount = chat.length + guestChat.length
+  const showEmptyThread = threadCount === 0 && !busy && !error
   const canChat = Boolean(session) && ai.enabled && !(account && account.mail && !account.verified)
   const gateNote = !session
     ? <>{t('The AI coach needs an account so your data can be sent securely.')} <Link to="/profile">{t('Sign in or create one')}</Link></>
@@ -168,6 +172,9 @@ export default function Coach() {
             dateTime={greetingAt}
             timeTitle={formatChatTimeTitle(greetingAt, locale)}
           />
+          {showEmptyThread && (
+            <CoachThreadFill prompts={PROMPTS} onPick={(p) => void send(p)} disabled={busy} />
+          )}
           {chat.map((m) => (
             <ChatBubble
               key={m.id}
@@ -211,14 +218,17 @@ export default function Coach() {
           {canChat ? (
             <>
               <AiQuota />
-              <PromptChips prompts={PROMPTS} onPick={(p) => void send(p)} disabled={busy} />
+              {!showEmptyThread && <PromptChips prompts={PROMPTS} onPick={(p) => void send(p)} disabled={busy} />}
               <ChatComposer value={input} onChange={setInput} onSend={() => void send(input)} busy={busy} />
               <p className="coach-disclaimer">{t('General fitness guidance, not medical advice. For pain, injury or health conditions, see a qualified professional.')}</p>
             </>
           ) : !session ? (
             <>
-              <p className="coach-guest-note">{t('Guest preview — sign in for real AI answers.')}</p>
-              <PromptChips prompts={PROMPTS} onPick={(p) => void send(p)} disabled={busy} />
+              <p className="coach-guest-note">
+                {t('Guest preview — sign in for real AI answers.')}{' '}
+                <Link to="/profile">{t('Sign in or create a free account')}</Link>
+              </p>
+              {!showEmptyThread && <PromptChips prompts={PROMPTS} onPick={(p) => void send(p)} disabled={busy} />}
               <ChatComposer value={input} onChange={setInput} onSend={() => void send(input)} busy={busy} />
               <p className="coach-disclaimer">{t('General fitness guidance, not medical advice. For pain, injury or health conditions, see a qualified professional.')}</p>
             </>

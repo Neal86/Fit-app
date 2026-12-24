@@ -21,7 +21,7 @@ export function ChatComposer({ value, onChange, onSend, busy }: { value: string;
         rows={1}
         maxLength={1000}
         enterKeyHint="send"
-        placeholder={t('Message your coach…')}
+        placeholder={t('Ask your coach anything…')}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={onKeyDown}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Activity, ArrowRight, Bot, Check, ChevronDown, Dumbbell, ScanBarcode, ShieldCheck, TrendingUp } from 'lucide-react'
+import { Activity, ArrowRight, Bot, Check, ChevronDown, Dumbbell, Languages, ScanBarcode, TrendingUp } from 'lucide-react'
 import { useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { Modal } from '../components/ui'
@@ -11,7 +11,9 @@ import { AdaptArt, GoalArt, PlanArt } from '../components/landing/Illustrations'
 import { CoachStepIcon, GoalStepIcon, PlanStepIcon } from '../components/landing/StepIcons'
 import { OneAppCompare } from '../components/landing/OneAppCompare'
 import { useInView } from '../components/landing/useInView'
+import { TrustRow } from '../components/paywall/TrustRow'
 import '../landing.css'
+import '../components/landing/landing-r6.css'
 
 const STEPS = [
   {
@@ -162,10 +164,15 @@ export default function Landing() {
             <a href="#faq">{t('FAQ')}</a>
           </nav>
           <div className="lp-header-actions">
-            <div className="lp-lang" role="group" aria-label={t('Language')}>
-              <button type="button" className={lang === 'en' ? 'active' : ''} aria-pressed={lang === 'en'} aria-label={t('Switch to English')} onClick={() => setLanguage('en')}>EN</button>
-              <button type="button" className={lang === 'zh' ? 'active' : ''} aria-pressed={lang === 'zh'} aria-label={t('Switch to Chinese')} onClick={() => setLanguage('zh')}>中文</button>
-            </div>
+            <button
+              type="button"
+              className="lp-lang-toggle"
+              aria-label={lang === 'en' ? t('Switch to Chinese') : t('Switch to English')}
+              onClick={() => setLanguage(lang === 'en' ? 'zh' : 'en')}
+            >
+              <Languages size={15} aria-hidden="true" />
+              <span lang={lang === 'en' ? 'zh-CN' : 'en'}>{lang === 'en' ? '中文' : 'EN'}</span>
+            </button>
             <button type="button" className="lp-header-signin" onClick={() => setShowAuth(true)}>{t('Sign in')}</button>
             <Link to="/start" className="lp-btn lp-btn-primary lp-btn-sm">{t('Start free')}</Link>
           </div>
@@ -181,7 +188,7 @@ export default function Landing() {
               <Link to="/start" className="lp-btn lp-btn-primary lp-btn-lg">{t('Build my free plan')}<ArrowRight size={18} aria-hidden="true" /></Link>
               <button type="button" className="lp-btn lp-btn-secondary lp-btn-lg" onClick={() => setShowAuth(true)}>{t('Sign in')}</button>
             </div>
-            <p className="lp-trust"><ShieldCheck size={16} aria-hidden="true" /><span>{t('Free to start · No card needed · Your data stays yours')}</span></p>
+            <TrustRow className="lp-hero-trust" />
           </div>
           <div className="lp-hero-demos">
             <DemoChat />
