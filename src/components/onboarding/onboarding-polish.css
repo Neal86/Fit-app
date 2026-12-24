@@ -331,3 +331,9 @@
     padding: 16px;
   }
 }
+
+/* Supervisor fix r5: two steppers per row left ~20px for the number on 390px phones. One stepper per row on narrow screens. */
+@media (max-width: 560px) {
+  .onboarding.ob .ob-stepper { grid-column: 1 / -1; }
+  .onboarding.ob .ob-form .ob-stepper-input { font-size: 22px; }
+}
