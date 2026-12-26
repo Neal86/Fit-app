@@ -1,6 +1,22 @@
 import { useCallback, useEffect } from 'react'
 import { useStore } from './storeContext'
 import { ZH, ZH_CONTENT } from './i18n/zh'
+import { ZH_LANDING } from './i18n/zh-landing'
+import { ZH_ONBOARDING } from './i18n/zh-onboarding'
+import { ZH_TRAINMOTION } from './i18n/zh-trainmotion'
+import { ZH_FOODCAL } from './i18n/zh-foodcal'
+import { ZH_EXVISUAL } from './i18n/zh-exvisual'
+import { ZH_COACHMOB } from './i18n/zh-coachmob'
+import { ZH_LANDPAY } from './i18n/zh-landpay'
+import { ZH_ONBPOLISH } from './i18n/zh-onbpolish'
+import { ZH_TRAINPROG } from './i18n/zh-trainprog'
+import { ZH_PAYWALL } from './i18n/zh-paywall'
+import { ZH_COACHGUEST } from './i18n/zh-coachguest'
+import { ZH_TODAY } from './i18n/zh-today'
+import { ZH_PROGRESS } from './i18n/zh-progress'
+import { ZH_COACH } from './i18n/zh-coach'
+import { ZH_FOOD } from './i18n/zh-food'
+import { ZH_EXPHOTOS } from './i18n/zh-exphotos'
 import { EXERCISE_INFO } from './lib/exerciseInfo'
 import { setDateLocale } from './lib/dates'
 import type { Language } from './types'
@@ -20,7 +36,7 @@ const fill = (tpl: string, params?: Params) => (params ? tpl.replace(/\{(\w+)\}/
 
 /** Translate a UI string. English text is the key; missing entries fall back to English. */
 export function translate(lang: Lang, text: string, params?: Params) {
-  return fill(lang === 'zh' ? ZH[text] ?? text : text, params)
+  return fill(lang === 'zh' ? ZH[text] ?? ZH_FOODCAL[text] ?? ZH_PAYWALL[text] ?? ZH_LANDING[text] ?? ZH_ONBOARDING[text] ?? ZH_COACH[text] ?? ZH_FOOD[text] ?? ZH_PROGRESS[text] ?? ZH_TODAY[text] ?? ZH_COACHGUEST[text] ?? ZH_TRAINPROG[text] ?? ZH_ONBPOLISH[text] ?? ZH_LANDPAY[text] ?? ZH_COACHMOB[text] ?? ZH_EXVISUAL[text] ?? ZH_TRAINMOTION[text] ?? ZH_EXPHOTOS[text] ?? text : text, params)
 }
 
 /** Translate app content such as workout titles, categories, reps and day names. */

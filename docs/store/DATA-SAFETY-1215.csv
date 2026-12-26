@@ -1,0 +1,17 @@
+data_type,source_scope,apple_collect,apple_linked,apple_purpose,play_collected,play_shared,play_required,play_ephemeral,play_purpose,blocking_evidence
+Name,optional cloud profile,Yes,Yes,App functionality,Yes,Review,Optional,No,App functionality;Account management,AI transfer only if opted in; processor terms
+Email address,registration and account emails,Yes,Yes,App functionality,Yes,Review,Optional,No,Account management;Security,mail provider processing terms
+User IDs,account ID and membership,Yes,Yes,App functionality,Yes,Review,Optional,No,Account management;App functionality,RevenueCat SDK/Stripe reference processing
+Other personal info,sex birth year goals and profile,Yes,Yes,App functionality,Yes,Review,Optional,No,App functionality;Personalization,AI downstream data and retention
+Health info,weight BMI body fat measurements food and manual check-ins; imported weight syncs,Yes,Yes,App functionality,Yes,Review,Optional,No,App functionality;Personalization,AI consent/model processor terms
+Fitness info,training history workouts and activity; local native steps excluded,Yes,Yes,App functionality,Yes,Review,Optional,No,App functionality;Personalization,verify no off-device native steps/recovery
+Photos,AI meal estimate opt-in; card images local,Yes,Yes,App functionality,Yes,Review,Optional,Review,App functionality,processor retention; not assume ephemeral
+Other user-generated content,meal labels chats AI prompts private challenge nickname/check-ins,Yes,Yes,App functionality,Yes,Review,Optional,No,App functionality;Personalization,third-party processor/voluntary user-directed sharing exception
+Audio,OS/browser recognition; app receives transcript only,Review,Review,App functionality,Review,Review,Optional,Review,App functionality,verify native/browser provider behavior and permission
+Purchase history,status and store or Stripe customer reference,Yes,Yes,App functionality,Yes,Review,Optional,No,App functionality;Account management,actual native SDK report and processor contracts
+Payment card data,hosted payment provider; app no card numbers,No,No,N/A,Review,Review,Optional,Review,App functionality,verify native payment SDK data scope
+App interactions,opt-in aggregated event names,Yes,No,Analytics,Yes,No,Optional,No,Analytics,verify request/linkage and SDK network
+Crash logs and diagnostics,opt-in normalized error category/version; legacy retention,Yes,Review,Analytics,Yes,Review,Optional,No,Analytics;Security,verify old records retention and SDK report
+Device IDs and security,rate limiter IP/session and SDK generated identifiers,Review,Review,App functionality,Review,Review,Review,Review,Security;Fraud prevention,actual archive network and processor logs
+Steps sleep resting HR HRV imported from OS,local processing only source sync collections exclude raw data,No,No,N/A,No,No,Optional,N/A,App functionality,physical proof and no outbound raw data
+Location contacts ads tracking,not requested by app code; no ads intended,Review,Review,N/A,Review,Review,Review,Review,N/A,final native SDK network and archive privacy report

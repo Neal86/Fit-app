@@ -6,7 +6,10 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Check, CheckCircle2, Feather, Flame, Info, Pause, Play, Plus, Timer, TrendingUp, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
-import { ExerciseGuide } from '../components/ExerciseGuide'
+import { ExerciseDetailSheet } from '../components/exercise/ExerciseDetailSheet'
+import { ExerciseDemo } from '../components/exercise/ExerciseDemo'
+import { ExerciseThumb } from '../components/exercise/ExerciseThumb'
+import { exerciseVisual } from '../components/exercise/exerciseVisual'
 import { track } from '../lib/telemetry'
 import { PageHeader } from '../components/ui'
 import { estimateCalories, overloadSuggestion, parseRepRange } from '../lib/training'
@@ -169,6 +172,7 @@ export default function WorkoutSession() {
 
   const nextSet=session?.sets.find(s=>!s.done)
   const focusExercise=workout.exercises.find(e=>e.id===nextSet?.exerciseId)
+  const focusVisual=focusExercise?exerciseVisual(focusExercise.id,focusExercise.name):undefined
   return (
     <section className="session-page">
       <Link className="back-link" to="/train"><ArrowLeft />{t('Training plan')}</Link>
@@ -208,7 +212,7 @@ export default function WorkoutSession() {
       )}
 
       {session&&<div className="session-mode panel"><div className="segmented"><button type="button" className={!focusMode?'active':''} aria-pressed={!focusMode} onClick={()=>setFocusMode(false)}>{zh?'全部动作':'All exercises'}</button><button type="button" className={focusMode?'active':''} aria-pressed={focusMode} onClick={()=>setFocusMode(true)}>{zh?'专注训练':'Focus mode'}</button></div>{voiceAvailable()&&<label className="voice-option"><input type="checkbox" checked={voice} onChange={e=>{setVoice(e.target.checked);setVoiceError('');if(e.target.checked)void speakCue(zh?'语音指导已开启':'Voice cues enabled',zh?'zh-CN':'en-US').catch(()=>{setVoice(false);setVoiceError(zh?'语音不可用':'Voice unavailable')});else stopCue()}}/>{zh?'语音提示':'Voice cues'}</label>}{voiceError&&<p role="alert">{voiceError}</p>}</div>}
-      {session&&focusMode&&focusExercise&&nextSet&&<div className="panel focus-workout"><small>{zh?'当前动作':'CURRENT EXERCISE'} · {doneCount}/{totalSets}</small><h2>{exName(focusExercise.id,focusExercise.name)}</h2><p>{zh?'第':'Set'} {nextSet.setIndex+1} · {tc(focusExercise.reps)}</p><div className="focus-values">{focusExercise.weighted&&<label>{wUnit(unit)}<input aria-label={zh?'重量':'Weight'} type="number" inputMode="decimal" min={0} value={nextSet.weightKg===undefined?'':toDisplayWeight(nextSet.weightKg,unit)} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{weightKg:e.target.value===''?undefined:Math.max(0,fromDisplayWeight(Number(e.target.value),unit))})}/></label>}<label>{zh?'次数':'Reps'}<input aria-label={zh?'次数':'Reps'} type="number" inputMode="numeric" min={0} max={200} value={nextSet.reps??''} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{reps:e.target.value===''?undefined:Math.max(0,Math.min(200,Number(e.target.value)))})}/></label></div><button className="secondary-button" onClick={()=>setGuide(focusExercise)}><Info size={16}/>{zh?'动作指导':'Exercise guide'}</button><button className="primary-button wide focus-complete" onClick={()=>toggleSet(focusExercise,nextSet)}><Check size={22}/>{zh?'完成本组':'Complete set'}</button></div>}
+      {session&&focusMode&&focusExercise&&nextSet&&<div className="panel focus-workout"><small>{zh?'当前动作':'CURRENT EXERCISE'} · {doneCount}/{totalSets}</small><h2>{exName(focusExercise.id,focusExercise.name)}</h2><p>{zh?'第':'Set'} {nextSet.setIndex+1} · {tc(focusExercise.reps)}</p>{focusVisual&&<div className="focus-demo"><ExerciseDemo family={focusVisual.family} group={focusVisual.group} name={exName(focusExercise.id,focusExercise.name)} exerciseId={focusExercise.id} controls={false}/></div>}<div className="focus-values">{focusExercise.weighted&&<label>{wUnit(unit)}<input aria-label={zh?'重量':'Weight'} type="number" inputMode="decimal" min={0} value={nextSet.weightKg===undefined?'':toDisplayWeight(nextSet.weightKg,unit)} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{weightKg:e.target.value===''?undefined:Math.max(0,fromDisplayWeight(Number(e.target.value),unit))})}/></label>}<label>{zh?'次数':'Reps'}<input aria-label={zh?'次数':'Reps'} type="number" inputMode="numeric" min={0} max={200} value={nextSet.reps??''} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{reps:e.target.value===''?undefined:Math.max(0,Math.min(200,Number(e.target.value)))})}/></label></div><button className="secondary-button" onClick={()=>setGuide(focusExercise)}><Info size={16}/>{zh?'动作指导':'Exercise guide'}</button><button className="primary-button wide focus-complete" onClick={()=>toggleSet(focusExercise,nextSet)}><Check size={22}/>{zh?'完成本组':'Complete set'}</button></div>}
       {session&&focusMode&&!nextSet&&<div className="panel focus-workout"><h2>{zh?'全部训练组已完成':'All sets complete'}</h2><button className="primary-button wide" onClick={finish}>{zh?'保存训练':'Save workout'}</button></div>}
       <div className="exercise-blocks" hidden={Boolean(session&&focusMode)}>
         {workout.exercises.map((ex, i) => {
@@ -218,6 +222,7 @@ export default function WorkoutSession() {
             <div className="panel exercise-block" key={ex.id}>
               <div className="exercise-head">
                 <span className="exercise-number">{sets.length && sets.every((x) => x.done) ? <Check /> : i + 1}</span>
+                <ExerciseThumb id={ex.id} name={exName(ex.id, ex.name)} size="md" />
                 <div><button className="ex-link title" onClick={() => setGuide(ex)}>{exName(ex.id, ex.name)}<Info size={15} /></button><small>{tc(ex.category)} · {ex.sets} × {tc(ex.reps)} · {t('{n}s rest', { n: ex.restSeconds })}</small></div>
               </div>
               {sug && (
@@ -255,7 +260,7 @@ export default function WorkoutSession() {
           <button className="primary-button finish-button" disabled={!doneCount} onClick={finish}><CheckCircle2 />{t('Finish and save')}</button>
         </div>
       </>}
-      {guide && <ExerciseGuide exercise={guide} onClose={() => setGuide(undefined)} />}
+      {guide && <ExerciseDetailSheet exercise={guide} onClose={() => setGuide(undefined)} />}
     </section>
   )
 }

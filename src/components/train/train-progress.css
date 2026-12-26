@@ -1,0 +1,97 @@
+/* FIT-UX-09 train-progress lane: mobile Train order, empty freshness card, exercise quick-log rows. */
+@media (min-width: 1024px) {
+  .train-page .dt-train-main .dt-week-strip { order: 1; }
+  .train-page .dt-train-main .dt-day-panel { order: 2; }
+}
+
+@media (max-width: 1023px) {
+  .train-page .dt-train-side { order: 0; }
+}
+
+/* Session card: primary Start action sits above the exercise list so it is visible in the first viewport. */
+.train-page .dt-session-cta--top { margin-top: 2px; }
+.train-page .dt-session-cta--top .dt-start-button { min-height: 52px; }
+
+/* Exercise rows: movement thumbnail (52px), dose, quick log and swap with 44px targets. */
+.train-page .dt-exercise-row {
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+}
+.dt-exercise-thumb {
+  width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--dt-tint);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.dt-exercise-thumb .dt-mini-map,
+.dt-exercise-thumb .dt-mini-map--xs { width: 42px; gap: 2px; }
+.dt-exercise-actions { display: flex; align-items: center; gap: 6px; }
+.train-page .dt-exercise-log {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--dt-line);
+  border-radius: 12px;
+  background: var(--dt-surface);
+  color: var(--dt-action);
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+.train-page .dt-exercise-log:hover { background: var(--dt-tint); color: var(--dt-action); }
+
+/* Muscle freshness empty state for new users. */
+.dt-recovery--empty { padding: 16px 18px; }
+.dt-recovery-empty-body {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.dt-recovery-empty-body .dt-mini-map--sm { width: 96px; flex: none; }
+.dt-recovery-empty-copy {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.dt-recovery-empty-copy h2 { margin: 0; font-size: 18px; }
+.dt-recovery-empty-copy p {
+  margin: 0;
+  color: var(--dt-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.train-page .dt-recovery-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  text-decoration: none;
+  width: auto;
+}
+
+@media (max-width: 480px) {
+  .train-page .dt-exercise-row { grid-template-columns: 52px minmax(0, 1fr); align-items: start; }
+  .dt-exercise-actions { grid-column: 2; justify-self: start; }
+  .dt-recovery-empty-body { gap: 14px; }
+  .dt-recovery-empty-body .dt-mini-map--sm { width: 76px; }
+}
+
+@media (max-width: 360px) {
+  .dt-exercise-thumb { width: 48px; height: 48px; padding: 3px; }
+  .dt-exercise-thumb .dt-mini-map,
+  .dt-exercise-thumb .dt-mini-map--xs { width: 40px; }
+  .train-page .dt-exercise-row { grid-template-columns: 48px minmax(0, 1fr); gap: 8px; padding: 8px 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .train-page .dt-exercise-log { transition: none !important; }
+}
