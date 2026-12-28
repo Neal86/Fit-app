@@ -8,3 +8,6 @@
 .label-photo-cta small{display:block;color:var(--text-2);margin-top:2px;font-size:12.5px;line-height:1.35}
 .label-read-note{grid-column:1/-1;margin:0}
 @media (prefers-reduced-motion:reduce){.label-photo-cta{transition:none}}
+.label-photo .label-photo-cta{position:relative;margin:0}
+.label-photo input[type=file]{position:absolute!important;inset:0;width:100%!important;height:100%!important;opacity:0;cursor:pointer;display:block!important;margin:0;padding:0;border:0}
+.label-photo .label-photo-cta > span{pointer-events:none}

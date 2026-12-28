@@ -46,7 +46,7 @@ export function LabelPhotoButton({ token, onRead }: { token: string; onRead: (la
           <strong>{busy ? t('Reading the label…') : t('Read the label with a photo')}</strong>
           <small>{t('AI fills in the per 100 g numbers. Check them before saving.')}</small>
         </span>
-        <input type="file" accept="image/*" capture="environment" hidden disabled={busy} aria-label={t('Photo of the nutrition label')} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
+        <input type="file" accept="image/*" capture="environment" disabled={busy} aria-label={t('Photo of the nutrition label')} onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
       </label>
       {error && <p className="form-note warn" role="alert">{error}</p>}
     </div>

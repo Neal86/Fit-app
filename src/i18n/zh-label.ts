@@ -8,5 +8,6 @@ export const ZH_LABEL: Record<string, string> = {
   'Some numbers were hard to read. Check them carefully.': '部分数字不太清楚，请仔细核对。',
   'Add a photo of the nutrition label.': '请拍一张营养成分表的照片。',
   "Couldn't find a nutrition label in that photo. Try a closer, sharper shot.": '这张照片里没找到营养成分表，请靠近一点、拍清楚再试。',
+  'Product not found.': '条码库里还没有这个商品。',
   'Could not read the label. Try again.': '未能识别成分表，请重试。',
 }

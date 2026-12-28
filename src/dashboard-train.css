@@ -457,3 +457,4 @@ html[data-motion=reduced] .dt-muscle { transition: none !important; }
   .dt-muscle { transition: none !important; }
   .dt-page *, .dt-goals * { transition-duration: 0.01ms !important; }
 }
+.dt-swap-search input[type=search]{border:0!important;box-shadow:none!important;outline:none!important;background:transparent!important;min-height:0;border-radius:0}
