@@ -235,7 +235,7 @@ function useDictation(lang: string, onText: (text: string) => void) {
     if (!Ctor) return
     if (listening) { rec.current?.stop(); return }
     const r = new Ctor()
-    r.lang = lang === 'zh' ? 'zh-CN' : 'en-US'
+    r.lang = lang === 'zh' ? 'zh-CN' : lang === 'es' ? 'es-ES' : 'en-US'
     r.interimResults = true
     r.continuous = false
     r.onresult = (e) => onText(Array.from(e.results).map((x) => x[0].transcript).join(''))
