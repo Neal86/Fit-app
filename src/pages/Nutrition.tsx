@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { track } from '../lib/telemetry'
@@ -16,6 +16,7 @@ import { MealCard } from '../components/nutrition/MealCard'
 import { WaterCard } from '../components/nutrition/WaterCard'
 import { FoodSkeleton } from '../components/nutrition/FoodSkeleton'
 import { DayGhost } from '../components/nutrition/DayGhost'
+import { MealPlanSheet } from '../components/MealPlanSheet'
 import type { FoodEntry, Meal } from '../types'
 import '../food-visual.css'
 import '../components/nutrition/food-cal.css'
@@ -39,6 +40,7 @@ export default function Nutrition() {
   const [portion, setPortion] = useState('')
   const [date, setDate] = useState(today())
   const [adding, setAdding] = useState<Meal>()
+  const [planOpen, setPlanOpen] = useState(false)
   const [addTab, setAddTab] = useState<AddTab>('search')
   const [ready, setReady] = useState(false)
   const location = useLocation()
@@ -144,6 +146,9 @@ export default function Nutrition() {
             copyDisabled={entries.length > 0}
             onCopyYesterday={copyYesterday}
           />
+
+          <button type="button" className="fv-btn fv-btn-soft" onClick={() => setPlanOpen(true)}><CalendarDays size={16} aria-hidden="true" />{t('Meal plan')}</button>
+          {planOpen && <MealPlanSheet targets={{ kcal: targets.kcal, protein: targets.protein }} onLog={(items, meal) => addEntries(items, meal)} onClose={() => setPlanOpen(false)} />}
 
           {entries.length === 0 && <DayGhost />}
 
