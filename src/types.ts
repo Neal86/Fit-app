@@ -145,6 +145,8 @@ export type Preferences = {
   language: Language
   /** Import weight and steps from Apple Health / Health Connect (native apps). */
   healthSync: boolean
+  /** Save finished workouts to Apple Health / Health Connect (on by default while healthSync is on). */
+  healthWriteWorkouts?: boolean
   watchCompanion?: boolean
   theme: Theme
   /** Dismissed the getting-started checklist on Today. */

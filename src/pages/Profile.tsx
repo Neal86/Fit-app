@@ -15,6 +15,7 @@ import { today } from '../lib/dates'
 import { toCsv } from '../lib/csv'
 import { api } from '../lib/api'
 import { connectHealth, healthAvailable } from '../lib/health'
+import { requestWorkoutWrite, shouldWriteWorkouts } from '../lib/healthWrite'
 import { diagnosticsEnabled, setDiagnostics, track, VERSION } from '../lib/telemetry'
 import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import { isNativeApp, scheduleReminders } from '../native'
@@ -125,8 +126,14 @@ export default function ProfilePage() {
       const ok = await connectHealth().catch(() => false)
       if (!ok) { notify(t('Health access was not granted. You can allow it in system settings.')); return }
       track('health_connected')
+      if (state.preferences.healthWriteWorkouts !== false) void requestWorkoutWrite()
     }
     setPref('healthSync', on, on ? t('Health data connected') : t('Health data disconnected'))
+  }
+
+  const toggleHealthWrite = async (on: boolean) => {
+    if (on) await requestWorkoutWrite()
+    setPref('healthWriteWorkouts', on, on ? t('Workouts will be saved to your health app') : t('Workouts will no longer be saved to your health app'))
   }
 
   const resend = async () => {
@@ -249,7 +256,8 @@ export default function ProfilePage() {
           <SectionTitle title={t('Health data')} subtitle={t('Apple Health / Health Connect')} />
           {healthOk ? <>
             <Toggle label={t('Import weight and steps')} hint={t('Reads the last 30 days when the app opens')} checked={state.preferences.healthSync} onChange={(v) => void toggleHealth(v)} />
-            <p className="form-note"><HeartPulse size={14} /> {t('okifit only reads data. Nothing is written to your health app.')}</p>
+            {state.preferences.healthSync && <Toggle label={t('Save workouts to the health app')} hint={t('Adds each finished workout with its type, duration and calories')} checked={state.preferences.healthWriteWorkouts !== false} onChange={(v) => void toggleHealthWrite(v)} />}
+            <p className="form-note"><HeartPulse size={14} /> {shouldWriteWorkouts(state.preferences) ? t('okifit reads weight, steps, sleep and heart data, and saves only the workouts you finish.') : t('okifit only reads data. Nothing is written to your health app.')}</p>
           </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : (lang === 'zh' ? '网页版不能直接读取手机健康数据。请在 iPhone 或 Android 原生 App 授权同步，或在网页版手动记录。已同步的体重记录可通过同一账户查看。' : 'The web app cannot directly read phone health data. Authorize sync in the native iPhone or Android app, or log manually on the web. Synced weight records are available through the same account.')}</p>}
         </div>
 
