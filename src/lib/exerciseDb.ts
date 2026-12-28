@@ -127,13 +127,16 @@ export function dbMuscles(names: string[]): Muscle[] {
 
 const RANK: Record<Level, number> = { Beginner: 0, Intermediate: 1, Advanced: 2 }
 
+/** Lower case without accents, so "flexion" finds "Flexión" (Chinese is unchanged). */
+const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+
 /** Library search: every word must appear in the name, gear or muscles; filtered to the user's setup and level. */
 export function searchExerciseDb(
   db: Map<string, DbExercise>,
   query: string,
   opts: { equipment: Equipment; level: Level; exclude?: Set<string>; category?: string; limit?: number; alias?: (id: string) => string | undefined },
 ): DbExercise[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const words = fold(query).split(/\s+/).filter(Boolean)
   // Latin words must start a word ("row" finds "Seated Cable Rows", not "Narrow Stance Squats"); Chinese matches anywhere.
   const tests = words.map((w) => {
     if (!/[a-z0-9]/.test(w)) return (hay: string) => hay.includes(w)
@@ -143,7 +146,7 @@ export function searchExerciseDb(
   const out: { e: DbExercise; score: number }[] = []
   for (const e of db.values()) {
     if (!e.photos || opts.exclude?.has(e.id) || !e.equipment.includes(opts.equipment) || RANK[e.level] > RANK[opts.level]) continue
-    const alias = opts.alias?.(e.id) ?? ''
+    const alias = fold(opts.alias?.(e.id) ?? '')
     const name = `${e.name.toLowerCase()} ${alias}`
     const hay = `${name} ${e.gear} ${e.primary.join(' ')} ${e.category.toLowerCase()}`
     if (!tests.every((test) => test(hay))) continue

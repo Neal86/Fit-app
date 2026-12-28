@@ -28,7 +28,7 @@ import { createInitialState } from './data'
 import { STORAGE_KEY } from './lib/storage'
 import { exerciseName } from './i18n'
 import { ZH_EXDB } from './i18n/zh-exdb'
-import { resetExerciseDbCache, type DbExercise } from './lib/exerciseDb'
+import { loadExerciseDb, resetExerciseDbCache, searchExerciseDb, type DbExercise } from './lib/exerciseDb'
 import { cachedDbI18n, loadExerciseDbI18n, resetExerciseDbI18nCache, type DbI18n } from './lib/exerciseDbI18n'
 import { ExerciseDetailSheet } from './components/exercise/ExerciseDetailSheet'
 
@@ -118,5 +118,16 @@ describe('exercise library in Chinese and Spanish', () => {
     )
     expect(await screen.findByText(ZH_FIXTURE[ID].steps[0])).toBeInTheDocument()
     expect(await screen.findByRole('heading', { name: ZH_FIXTURE[ID].name })).toBeInTheDocument()
+  })
+
+  it('finds library moves by their Spanish name regardless of case and accents', async () => {
+    stubFetch({ es: { [ID]: { name: 'Estiramiento de cuádriceps en cuadrupedia', steps: ['a', 'b', 'c'] } } })
+    const db = await loadExerciseDb()
+    await loadExerciseDbI18n('es')
+    const alias = (id: string) => cachedDbI18n('es', id)?.name
+    for (const q of ['estiramiento cuadriceps', 'CuÁdriceps']) {
+      const hits = searchExerciseDb(db, q, { equipment: 'gym', level: 'Advanced', alias, limit: 200 })
+      expect(hits.map((e) => e.id), q).toContain(ID)
+    }
   })
 })
