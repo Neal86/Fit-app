@@ -106,7 +106,7 @@ export default function WorkoutSession() {
       if (voice) void speakCue(t('Rest complete.'),zh?'zh-CN':'en-US').catch(()=>setVoiceError(t('Voice unavailable')))
       update((s) => (s.activeSession ? { ...s, activeSession: { ...s.activeSession, restEndsAt: undefined } } : s))
     }
-  }, [restLeft, session?.restEndsAt, state.preferences.soundEnabled, update, voice, zh])
+  }, [restLeft, session?.restEndsAt, state.preferences.soundEnabled, update, voice, zh, t])
 
   if (!workout) return <Navigate to="/train" replace />
 

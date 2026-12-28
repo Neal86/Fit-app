@@ -22,7 +22,7 @@ export default function NativePro() {
     setLoading(true)
     void storeOffers(session.token).then(items=>{if(active)setOffers(items)}).catch(()=>{if(active)setError(t('Store subscriptions are unavailable. Please retry later.'))}).finally(()=>{if(active)setLoading(false)})
     return ()=>{active=false}
-  },[session,reload])
+  },[session,reload,t])
   const run=async (item?: typeof offers[number])=>{
     if(!session)return
     setBusy(true);setError('');setMessage('')

@@ -77,11 +77,11 @@ function GoalPreview({result,onClose}:{result:GoalResult;onClose:()=>void}) {
   const [card,setCard]=useState<{blob:Blob;url:string;signature:string}>()
   const [error,setError]=useState('');const [busy,setBusy]=useState(false)
   const signature=JSON.stringify({result,options,invite,lang,unit:state.profile.unit})
-  useEffect(()=>{let live=true;if(session)void api.social(session.token).then(s=>{if(live)setInvite(`${publicAppUrl}/?ref=${s.inviteCode}`)}).catch(()=>{if(live)setError(t('Referral unavailable; QR still opens OkiFit.'))});return()=>{live=false}},[session,lang])
+  useEffect(()=>{let live=true;if(session)void api.social(session.token).then(s=>{if(live)setInvite(`${publicAppUrl}/?ref=${s.inviteCode}`)}).catch(()=>{if(live)setError(t('Referral unavailable; QR still opens OkiFit.'))});return()=>{live=false}},[session,lang,t])
   useEffect(()=>{let live=true;let url:string|undefined
     void renderGoalCard(result,options,lang,invite,state.profile.unit==='imperial').then(blob=>{if(live){url=URL.createObjectURL(blob);setCard({blob,url,signature})}}).catch(()=>{if(live)setError(t('Could not generate image. Please retry.'))})
     return()=>{live=false;if(url)URL.revokeObjectURL(url)}
-  },[signature,result,options,lang,invite,state.profile.unit])
+  },[signature,result,options,lang,t,invite,state.profile.unit])
   const ready=card?.signature===signature
   const photo=async(file?:File)=>{
     if(!file)return
