@@ -80,4 +80,11 @@ describe('Chinese names for common library moves', () => {
     const hits = searchExerciseDb(db, ZH_EXDB['goblet-squat'], { equipment: 'gym', level: 'Advanced', alias })
     expect(hits[0]?.id).toBe('fdb-goblet-squat')
   })
+
+  it('latin search words must start a word', async () => {
+    const db = await loadRealIndex()
+    const hits = searchExerciseDb(db, 'row', { equipment: 'gym', level: 'Advanced', limit: 200 })
+    expect(hits.length).toBeGreaterThan(5)
+    expect(hits.some((e) => /narrow/i.test(e.name) && !/\brow/i.test(e.name))).toBe(false)
+  })
 })
