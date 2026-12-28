@@ -38,7 +38,7 @@ export function prepareStripeSandbox(env, dataDir) {
   if (!/^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_WEBHOOK_SECRET || '')) fail('staging webhook secret required')
   if (!/^bpc_[A-Za-z0-9]+$/.test(env.STRIPE_PORTAL_CONFIGURATION || '')) fail('staging portal configuration required')
   if (!env.DATA_DIR || !isAbsolute(env.DATA_DIR) || resolve(env.DATA_DIR) !== resolve(dataDir)) fail('explicit absolute DATA_DIR required')
-  for (const name of ['AI_API_KEY','SMTP_URL','MAIL_CENTER_TOKEN','MAIL_CENTER_URL','REVENUECAT_SECRET_KEY','REVENUECAT_WEBHOOK_SECRET','STUDIO_METRICS_TOKEN','PRO_EMAILS']) {
+  for (const name of ['AI_API_KEY','SMTP_URL','MAIL_CENTER_TOKEN','MAIL_CENTER_URL','CRM_EVENTS_URL','CRM_EVENT_SECRET','REVENUECAT_SECRET_KEY','REVENUECAT_WEBHOOK_SECRET','STUDIO_METRICS_TOKEN','PRO_EMAILS']) {
     if (env[name]) fail(name + ' must be unset for the isolated web payment run')
   }
   mkdirSync(dataDir, { recursive: true })

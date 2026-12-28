@@ -11,6 +11,7 @@ import { isQuotaError } from '../lib/pro'
 import { track } from '../lib/telemetry'
 import { Empty, Modal, PageHeader, SectionTitle } from '../components/ui'
 import { EXERCISES, WEEKDAYS, estimateCalories, generatePlan, sanitizePlan } from '../lib/training'
+import { loadExerciseDb } from '../lib/exerciseDb'
 import { muscleLabels, musclesFor } from '../lib/muscles'
 import { addDays, localDate, parseLocal, startOfWeek, today } from '../lib/dates'
 import { coachContext } from '../lib/progress'
@@ -276,6 +277,8 @@ function AiPlanDialog({ signedIn, enabled, onClose, onApply, context, token, wei
     setBusy(true); setError(''); setResult(undefined)
     try {
       const res = await api.aiPlan(token, context(), request.trim(), lang)
+      // Match AI exercise names against the 800+ exercise library too; a failed load just keeps plain names.
+      await loadExerciseDb().catch(() => undefined)
       const workouts = sanitizePlan(res.workouts, { weightKg, level })
       if (!workouts) throw new Error(t('The AI returned a plan we could not use. Try again or rephrase.'))
       setResult({ workouts, summary: res.summary })

@@ -165,7 +165,7 @@ describe('Train plan (FIT-UX-06)', () => {
           duration: workout.duration,
           calories: 180,
           completedExerciseIds: [exercise.id],
-          sets: [{ exerciseId: exercise.id, setIndex: 0, weightKg: 40, reps: 10, done: true }],
+          sets: s.workouts.flatMap((w) => (w.exercises[0] ? [{ exerciseId: w.exercises[0].id, setIndex: 0, weightKg: 40, reps: 10, done: true }] : [])),
         }]
       },
     })
