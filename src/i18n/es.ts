@@ -8,6 +8,7 @@ import content from './es/content.json'
 import inline from './es/inline.json'
 import glp1 from './es/glp1.json'
 import mealplan from './es/mealplan.json'
+import exguide from './es/exguide.json'
 
 /** Spanish (neutral Latin American) UI strings keyed by the English source text (FIT-PEER-10). */
 export const ES: Record<string, string> = {
@@ -30,5 +31,6 @@ export const ES_EXDB: Record<string, string> = exdb
 export const ES_EXINFO: Record<string, string> = exinfo
 /** Spanish names for built-in foods, keyed by food id. */
 export const ES_FOODS: Record<string, string> = foods
+export const ES_EXGUIDE: Record<string, { steps: string[]; tip: string; muscles: string }> = exguide
 /** Spanish plan content: workout titles, categories, day names. */
 export const ES_CONTENT: Record<string, string> = content

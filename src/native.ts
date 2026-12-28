@@ -39,7 +39,7 @@ const WEEKDAY_NUMBER: Record<string, number> = { Sunday: 1, Monday: 2, Tuesday: 
  * Schedule weekly local notifications on each planned training day.
  * Returns false when notifications are not permitted.
  */
-export async function scheduleReminders(enabled: boolean, workouts: Workout[], time: string, lang: 'en' | 'zh' = 'en') {
+export async function scheduleReminders(enabled: boolean, workouts: Workout[], time: string, lang: 'en' | 'zh' | 'es' = 'en') {
   if (!Capacitor.isNativePlatform()) return false
   const { LocalNotifications } = await import('@capacitor/local-notifications')
   const pending = await LocalNotifications.getPending().catch(() => ({ notifications: [] }))

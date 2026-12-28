@@ -116,7 +116,7 @@ export default function ProfilePage() {
   }
 
   const toggleReminders = async (on: boolean) => {
-    const ok = await scheduleReminders(on, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), state.preferences.reminderTime, (lang === 'zh' ? 'zh' : 'en'))
+    const ok = await scheduleReminders(on, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), state.preferences.reminderTime, (lang === 'zh' ? 'zh' : lang === 'es' ? 'es' : 'en'))
     if (on && !ok) { notify(t('Notifications are blocked. Enable them in system settings.')); return }
     setPref('remindersEnabled', on, on ? t('Workout reminders on') : t('Reminders off'))
   }
@@ -247,7 +247,7 @@ export default function ProfilePage() {
           <Toggle label={t('Sound when rest ends')} checked={state.preferences.soundEnabled} onChange={(v) => setPref('soundEnabled', v)} />
           {isNativeApp() && <>
             <Toggle label={t('Workout reminders')} hint={t('On your planned training days')} checked={state.preferences.remindersEnabled} onChange={(v) => void toggleReminders(v)} />
-            {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, (lang === 'zh' ? 'zh' : 'en')) }} /></label>}
+            {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, (lang === 'zh' ? 'zh' : lang === 'es' ? 'es' : 'en')) }} /></label>}
           </>}
           <label className="inline-field">{t('Daily water goal (L)')}<input type="number" min={0.5} max={6} step={0.25} value={state.preferences.waterTargetMl / 1000} onChange={(e) => setPref('waterTargetMl', Math.round(Number(e.target.value) * 1000))} /></label>
         </div>

@@ -1,0 +1,398 @@
+{
+  "back-squat": {
+    "steps": [
+      "Barra apoyada en la parte alta de la espalda, pies al ancho de los hombros, puntas ligeramente hacia afuera.",
+      "Aprieta el core, luego lleva las caderas hacia atrás y abajo, entre tus talones.",
+      "Baja lo más que puedas con la espalda neutra y empuja hacia arriba con todo el pie."
+    ],
+    "tip": "Las rodillas siguen la línea de los pies; el pecho se mantiene arriba.",
+    "muscles": "Cuádriceps, glúteos, core"
+  },
+  "goblet-squat": {
+    "steps": [
+      "Sostén una mancuerna en vertical contra el pecho.",
+      "Siéntate entre las rodillas, con los codos por dentro.",
+      "Haz una pausa abajo y luego ponte de pie."
+    ],
+    "tip": "Mantén el peso cerca y el torso erguido.",
+    "muscles": "Cuádriceps, glúteos"
+  },
+  "leg-press": {
+    "steps": [
+      "Pies al ancho de los hombros en el centro de la plataforma.",
+      "Baja hasta unos 90° de rodilla, con la espalda baja pegada al respaldo.",
+      "Empuja hacia arriba sin bloquear las rodillas."
+    ],
+    "tip": "No dejes que las caderas se levanten del asiento.",
+    "muscles": "Cuádriceps, glúteos"
+  },
+  "bw-squat": {
+    "steps": [
+      "Pies al ancho de los hombros, brazos al frente para equilibrarte.",
+      "Lleva las caderas atrás y abajo, con los talones en el piso.",
+      "Ponte de pie y aprieta los glúteos arriba."
+    ],
+    "tip": "Controla la bajada: unos 2 segundos.",
+    "muscles": "Cuádriceps, glúteos"
+  },
+  "split-squat": {
+    "steps": [
+      "Pie trasero sobre un banco, pie delantero un paso largo adelante.",
+      "Baja en línea recta hasta que la rodilla de atrás casi toque el piso.",
+      "Empuja con el talón de adelante. Termina todas las reps y cambia de pierna."
+    ],
+    "tip": "Casi todo el peso se queda en la pierna de adelante.",
+    "muscles": "Cuádriceps, glúteos"
+  },
+  "walking-lunge": {
+    "steps": [
+      "Da un paso al frente y baja ambas rodillas hasta unos 90°.",
+      "Empuja con el pie de adelante y pasa la pierna de atrás.",
+      "Alterna las piernas mientras avanzas."
+    ],
+    "tip": "Mantén el torso erguido y pasos largos.",
+    "muscles": "Cuádriceps, glúteos"
+  },
+  "rdl": {
+    "steps": [
+      "Sostén la barra a la altura de las caderas, rodillas ligeramente flexionadas.",
+      "Lleva las caderas atrás y desliza la barra por los muslos.",
+      "Detente cuando sientas un estiramiento fuerte en los isquiotibiales y luego empuja las caderas adelante."
+    ],
+    "tip": "Espalda neutra: el movimiento sale de las caderas, no de la espalda baja.",
+    "muscles": "Isquiotibiales, glúteos, espalda"
+  },
+  "trap-deadlift": {
+    "steps": [
+      "Párate en el centro de la barra hexagonal y agarra los manerales.",
+      "Caderas abajo, pecho arriba, brazos largos, aprieta el core.",
+      "Empuja el piso y ponte de pie; baja con control."
+    ],
+    "tip": "Quita la holgura de la barra antes de levantar.",
+    "muscles": "Cuerpo completo"
+  },
+  "db-rdl": {
+    "steps": [
+      "Mancuernas frente a los muslos, rodillas ligeramente flexionadas.",
+      "Flexiona las caderas con las mancuernas pegadas a las piernas.",
+      "Siente el estiramiento y aprieta los glúteos para ponerte de pie."
+    ],
+    "tip": "Espalda recta, hombros atrás.",
+    "muscles": "Isquiotibiales, glúteos"
+  },
+  "glute-bridge": {
+    "steps": [
+      "Acuéstate boca arriba, un pie plantado y la otra pierna estirada hacia arriba.",
+      "Empuja con el talón y eleva las caderas.",
+      "Aprieta arriba durante un segundo y baja despacio."
+    ],
+    "tip": "Costillas abajo; no arquees la espalda baja.",
+    "muscles": "Glúteos, isquiotibiales"
+  },
+  "bench": {
+    "steps": [
+      "Ojos bajo la barra, omóplatos juntos y pies firmes en el piso.",
+      "Baja la barra al centro del pecho, codos a unos 45° del cuerpo.",
+      "Empuja hacia arriba y ligeramente hacia atrás, sobre los hombros."
+    ],
+    "tip": "Usa un compañero o barras de seguridad en series pesadas.",
+    "muscles": "Pecho, tríceps, hombros"
+  },
+  "db-press": {
+    "steps": [
+      "Acuéstate en un banco con las mancuernas sobre el pecho.",
+      "Baja con control a los lados del pecho.",
+      "Empuja hacia arriba hasta estirar los brazos."
+    ],
+    "tip": "Mantén las muñecas alineadas sobre los codos.",
+    "muscles": "Pecho, tríceps, hombros"
+  },
+  "pushup": {
+    "steps": [
+      "Manos bajo los hombros, cuerpo en línea recta.",
+      "Baja el pecho hasta justo encima del piso.",
+      "Empuja hacia arriba manteniendo las caderas alineadas."
+    ],
+    "tip": "¿Muy difícil? Apoya las manos en un banco o en la pared.",
+    "muscles": "Pecho, tríceps, core"
+  },
+  "ohp": {
+    "steps": [
+      "Barra al frente de los hombros, agarre justo por fuera de ellos.",
+      "Aprieta los glúteos y el core, luego empuja recto hacia arriba.",
+      "Pasa la cabeza hacia adelante cuando la barra supere tu cara."
+    ],
+    "tip": "No te eches hacia atrás para levantar más.",
+    "muscles": "Hombros, tríceps"
+  },
+  "db-ohp": {
+    "steps": [
+      "Siéntate derecho con las mancuernas a la altura de los hombros.",
+      "Empuja hacia arriba hasta casi estirar los brazos.",
+      "Baja despacio de nuevo a los hombros."
+    ],
+    "tip": "Mantén la espalda contra el respaldo.",
+    "muscles": "Hombros, tríceps"
+  },
+  "pike-pushup": {
+    "steps": [
+      "Manos y pies en el piso, caderas altas en forma de V invertida.",
+      "Flexiona los codos para acercar la coronilla al piso.",
+      "Empuja de nuevo hacia arriba."
+    ],
+    "tip": "Cuanto más altos tengas los pies, más difícil será.",
+    "muscles": "Hombros, tríceps"
+  },
+  "barbell-row": {
+    "steps": [
+      "Inclínate flexionando las caderas unos 45°, espalda recta, barra colgando.",
+      "Jala la barra hacia las costillas bajas.",
+      "Baja con control."
+    ],
+    "tip": "Guía con los codos, no con las manos.",
+    "muscles": "Espalda, bíceps"
+  },
+  "cable-row": {
+    "steps": [
+      "Siéntate derecho, rodillas algo flexionadas, brazos estirados.",
+      "Jala el maneral hacia el abdomen apretando los omóplatos.",
+      "Deja que los brazos se estiren despacio."
+    ],
+    "tip": "No balancees el torso.",
+    "muscles": "Espalda, bíceps"
+  },
+  "db-row": {
+    "steps": [
+      "Una mano y una rodilla en un banco, espalda recta.",
+      "Jala la mancuerna hacia la cadera.",
+      "Baja hasta estirar el brazo."
+    ],
+    "tip": "Piensa en llevar el codo hacia el bolsillo de atrás.",
+    "muscles": "Espalda, bíceps"
+  },
+  "inverted-row": {
+    "steps": [
+      "Acuéstate bajo una mesa resistente o una barra baja y agarra el borde.",
+      "Mantén el cuerpo recto y jala el pecho hacia arriba.",
+      "Baja despacio."
+    ],
+    "tip": "Flexiona las rodillas para hacerlo más fácil.",
+    "muscles": "Espalda, bíceps"
+  },
+  "pullup": {
+    "steps": [
+      "Cuélgate de la barra con las manos un poco más anchas que los hombros.",
+      "Jala el pecho hacia la barra.",
+      "Baja por completo con control."
+    ],
+    "tip": "Usa una banda o solo la fase negativa si aún no logras repeticiones completas.",
+    "muscles": "Espalda, bíceps"
+  },
+  "lat-pulldown": {
+    "steps": [
+      "Agarra la barra más ancho que los hombros, muslos bajo el soporte.",
+      "Jala la barra hacia la parte alta del pecho.",
+      "Regresa despacio hasta estirar los brazos."
+    ],
+    "tip": "Inclínate hacia atrás solo un poco.",
+    "muscles": "Espalda, bíceps"
+  },
+  "db-pullover": {
+    "steps": [
+      "Acuéstate en un banco sosteniendo una mancuerna sobre el pecho.",
+      "Bájala detrás de la cabeza con los brazos ligeramente flexionados.",
+      "Jálala de nuevo sobre el pecho."
+    ],
+    "tip": "Mantén las costillas hacia abajo.",
+    "muscles": "Dorsales, pecho"
+  },
+  "towel-row": {
+    "steps": [
+      "Pasa una toalla alrededor de un marco de puerta o poste resistente.",
+      "Inclínate hacia atrás con los brazos estirados.",
+      "Jala el pecho hacia las manos."
+    ],
+    "tip": "Acerca los pies para hacerlo más difícil.",
+    "muscles": "Espalda, bíceps"
+  },
+  "lateral-raise": {
+    "steps": [
+      "Párate con las mancuernas a los costados.",
+      "Eleva los brazos hacia los lados hasta la altura de los hombros, codos suaves.",
+      "Baja despacio."
+    ],
+    "tip": "Poco peso y sin balanceo.",
+    "muscles": "Deltoides laterales"
+  },
+  "face-pull": {
+    "steps": [
+      "Coloca la cuerda a la altura de la cara.",
+      "Jala hacia la cara, con las manos terminando junto a las orejas.",
+      "Regresa despacio."
+    ],
+    "tip": "Aprieta los omóplatos.",
+    "muscles": "Deltoides posteriores, espalda alta"
+  },
+  "reverse-snow": {
+    "steps": [
+      "Acuéstate boca abajo con los brazos extendidos arriba en forma de Y.",
+      "Eleva los brazos unos centímetros y sostén 2 segundos.",
+      "Cambia a forma de T y repite."
+    ],
+    "tip": "Pulgares hacia arriba, cuello relajado.",
+    "muscles": "Espalda alta"
+  },
+  "db-curl": {
+    "steps": [
+      "Párate con las mancuernas a los costados, palmas al frente.",
+      "Flexiona hacia arriba sin mover los codos.",
+      "Baja por completo."
+    ],
+    "tip": "No te impulses con las caderas.",
+    "muscles": "Bíceps"
+  },
+  "triceps-pushdown": {
+    "steps": [
+      "Codos pegados a los costados.",
+      "Empuja la barra o cuerda hacia abajo hasta estirar los brazos.",
+      "Regresa hasta unos 90°."
+    ],
+    "tip": "Solo se mueven los antebrazos.",
+    "muscles": "Tríceps"
+  },
+  "bench-dip": {
+    "steps": [
+      "Manos en el borde de un banco detrás de ti, piernas extendidas.",
+      "Flexiona los codos para bajar las caderas.",
+      "Empuja de nuevo hacia arriba."
+    ],
+    "tip": "Detente si lo sientes en la parte frontal del hombro.",
+    "muscles": "Tríceps"
+  },
+  "calf-raise": {
+    "steps": [
+      "Metatarsos en un escalón, talones al aire.",
+      "Sube lo más alto que puedas.",
+      "Baja despacio por debajo del escalón."
+    ],
+    "tip": "Haz una pausa arriba y abajo.",
+    "muscles": "Gemelos"
+  },
+  "plank": {
+    "steps": [
+      "Antebrazos en el piso, codos bajo los hombros.",
+      "Cuerpo en línea recta de la cabeza a los talones.",
+      "Sostén respirando con calma."
+    ],
+    "tip": "Aprieta los glúteos para que las caderas no se caigan.",
+    "muscles": "Core"
+  },
+  "dead-bug": {
+    "steps": [
+      "Acuéstate boca arriba, brazos arriba, rodillas a 90°.",
+      "Estira despacio el brazo y la pierna opuestos.",
+      "Regresa y cambia de lado."
+    ],
+    "tip": "La espalda baja se mantiene pegada al piso.",
+    "muscles": "Core"
+  },
+  "hanging-raise": {
+    "steps": [
+      "Cuélgate de una barra.",
+      "Lleva las rodillas hacia el pecho.",
+      "Baja despacio sin balancearte."
+    ],
+    "tip": "Enrosca la pelvis hacia arriba al final.",
+    "muscles": "Core"
+  },
+  "bike-intervals": {
+    "steps": [
+      "Calienta suave durante 3–5 minutos.",
+      "Pedalea fuerte durante el intervalo de trabajo.",
+      "Pedalea suave en el descanso y repite."
+    ],
+    "tip": "«Fuerte» significa que apenas puedes decir algunas palabras.",
+    "muscles": "Cardio y piernas"
+  },
+  "rower": {
+    "steps": [
+      "Primero empujan las piernas, luego inclínate atrás y al final jala con los brazos.",
+      "Regresa al revés: brazos, cuerpo, piernas.",
+      "Trabaja fuerte en el intervalo y rema suave para recuperarte."
+    ],
+    "tip": "Alrededor del 60% de la potencia viene de las piernas.",
+    "muscles": "Cuerpo completo, cardio"
+  },
+  "jumping-jacks": {
+    "steps": [
+      "Párate con los pies juntos y los brazos a los costados.",
+      "Salta abriendo los pies mientras elevas los brazos sobre la cabeza.",
+      "Salta de vuelta al inicio y mantén un ritmo constante."
+    ],
+    "tip": "Aterriza suave sobre la punta de los pies.",
+    "muscles": "Cardio, cuerpo completo"
+  },
+  "burpee": {
+    "steps": [
+      "Baja en sentadilla y apoya las manos en el piso.",
+      "Salta con los pies hacia atrás a una plancha (agrega una flexión si quieres).",
+      "Trae los pies de vuelta y salta hacia arriba."
+    ],
+    "tip": "Da un paso en lugar de saltar para hacerlo más fácil.",
+    "muscles": "Cuerpo completo, cardio"
+  },
+  "brisk-walk": {
+    "steps": [
+      "Empieza suave durante 5 minutos.",
+      "Encuentra un ritmo en el que puedas hablar pero no cantar.",
+      "Baja el ritmo en los últimos minutos."
+    ],
+    "tip": "La constancia vence a la velocidad.",
+    "muscles": "Cardio, piernas"
+  },
+  "catcow": {
+    "steps": [
+      "En cuatro apoyos.",
+      "Redondea la espalda hacia arriba mientras exhalas.",
+      "Deja caer el abdomen y mira hacia arriba mientras inhalas."
+    ],
+    "tip": "Muévete despacio siguiendo la respiración.",
+    "muscles": "Columna"
+  },
+  "hip90": {
+    "steps": [
+      "Siéntate con ambas rodillas flexionadas a 90°, una al frente y otra al lado.",
+      "Gira ambas rodillas al otro lado.",
+      "Mantén el pecho erguido al cambiar."
+    ],
+    "tip": "Al principio apóyate con las manos.",
+    "muscles": "Caderas"
+  },
+  "thoracic": {
+    "steps": [
+      "Acuéstate de lado, rodillas flexionadas, brazos estirados al frente.",
+      "Abre el brazo de arriba hacia el otro lado.",
+      "Sigue tu mano con la mirada y luego regresa."
+    ],
+    "tip": "Mantén las rodillas juntas, una sobre otra.",
+    "muscles": "Espalda alta"
+  },
+  "couch": {
+    "steps": [
+      "Arrodíllate con el pie de atrás apoyado contra una pared o un sofá.",
+      "Da un paso al frente con el otro pie.",
+      "Aprieta el glúteo de la pierna de atrás y mantente erguido."
+    ],
+    "tip": "Usa un cojín bajo la rodilla.",
+    "muscles": "Flexores de cadera, cuádriceps"
+  },
+  "worlds-greatest": {
+    "steps": [
+      "Da un paso largo a una zancada con ambas manos dentro del pie de adelante.",
+      "Baja el codo hacia el piso.",
+      "Gira y lleva ese mismo brazo hacia el techo; luego cambia de lado."
+    ],
+    "tip": "Exhala mientras giras.",
+    "muscles": "Cuerpo completo"
+  }
+}
