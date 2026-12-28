@@ -6,6 +6,7 @@ import { ES_EXDB } from '../../i18n/es'
 import { useStore } from '../../storeContext'
 import { EXERCISES } from '../../lib/training'
 import { loadExerciseDb, searchExerciseDb, type DbExercise } from '../../lib/exerciseDb'
+import { cachedDbI18n, loadExerciseDbI18n, useDbI18nVersion } from '../../lib/exerciseDbI18n'
 import { Modal } from '../ui'
 import type { Exercise, Workout } from '../../types'
 
@@ -45,19 +46,21 @@ export function SwapExerciseDialog({
   useEffect(() => {
     if (!searching || library.status !== 'idle') return
     setLibrary({ status: 'loading' })
+    void loadExerciseDbI18n(lang)
     loadExerciseDb()
       .then((db) => setLibrary({ status: 'ready', db }))
       .catch(() => setLibrary({ status: 'error' }))
-  }, [searching, library.status])
+  }, [searching, library.status, lang])
+  const dbI18n = useDbI18nVersion()
 
   const results = useMemo(() => {
     if (!searching || library.status !== 'ready') return []
     const exclude = new Set([exercise.id, ...existing])
-    const alias = lang === 'zh' ? (id: string) => ZH_EXDB[id.slice(4)] : lang === 'es' ? (id: string) => ES_EXDB[id.slice(4)] : undefined
+    const alias = lang === 'zh' ? (id: string) => ZH_EXDB[id.slice(4)] ?? cachedDbI18n('zh', id)?.name : lang === 'es' ? (id: string) => ES_EXDB[id.slice(4)] ?? cachedDbI18n('es', id)?.name : undefined
     return searchExerciseDb(library.db, query, { equipment: profile.equipment, level: profile.level, exclude, category: exercise.category, alias })
     // existing is derived from workout; recompute when it changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching, library, query, profile.equipment, profile.level, exercise.id, exercise.category, workout, lang])
+  }, [searching, library, query, profile.equipment, profile.level, exercise.id, exercise.category, workout, lang, dbI18n])
 
   const builtInMatches = searching
     ? candidates.filter((lib) => exName(lib.id, lib.name).toLowerCase().includes(query.trim().toLowerCase()) || lib.name.toLowerCase().includes(query.trim().toLowerCase()))

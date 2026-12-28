@@ -25,6 +25,7 @@ import { ZH_GLP1 } from './i18n/zh-glp1'
 import { ZH_MEALPLAN } from './i18n/zh-mealplan'
 import { ES, ES_CONTENT, ES_EXDB, ES_EXINFO } from './i18n/es'
 import { EXERCISE_INFO } from './lib/exerciseInfo'
+import { cachedDbI18n, loadExerciseDbI18n, useDbI18nVersion } from './lib/exerciseDbI18n'
 import { setDateLocale } from './lib/dates'
 import type { Language } from './types'
 
@@ -92,9 +93,9 @@ export function translateServing(lang: Lang, label: string) {
 
 export function exerciseName(lang: Lang, id: string, fallback: string) {
   const base = id.replace(/-\d+$/, '')
-  if (lang === 'es') return ES_EXINFO[base] ?? (base.startsWith('fdb-') ? ES_EXDB[base.slice(4)] : undefined) ?? fallback
+  if (lang === 'es') return ES_EXINFO[base] ?? (base.startsWith('fdb-') ? ES_EXDB[base.slice(4)] ?? cachedDbI18n('es', base)?.name : undefined) ?? fallback
   if (lang !== 'zh') return fallback
-  return EXERCISE_INFO[base]?.zhName ?? (base.startsWith('fdb-') ? ZH_EXDB[base.slice(4)] : undefined) ?? translateContent(lang, fallback)
+  return EXERCISE_INFO[base]?.zhName ?? (base.startsWith('fdb-') ? ZH_EXDB[base.slice(4)] ?? cachedDbI18n('zh', base)?.name : undefined) ?? translateContent(lang, fallback)
 }
 
 export function useI18n() {
@@ -105,7 +106,11 @@ export function useI18n() {
   const t = useCallback((text: string, params?: Params) => translate(lang, text, params), [lang])
   const tm = useCallback((m: Msg) => translate(lang, m.text, m.params), [lang])
   const tc = useCallback((text: string) => translateContent(lang, text), [lang])
-  const exName = useCallback((id: string, fallback: string) => exerciseName(lang, id, fallback), [lang])
+  // Library moves in the plan need their Chinese/Spanish names; the file loads once and exName re-renders after it.
+  const needsLib = lang !== 'en' && !!state.workouts?.some((w) => w.exercises.some((e) => e.id.startsWith('fdb-')))
+  useEffect(() => { if (needsLib) void loadExerciseDbI18n(lang) }, [needsLib, lang])
+  const dbI18n = useDbI18nVersion()
+  const exName = useCallback((id: string, fallback: string) => { void dbI18n; return exerciseName(lang, id, fallback) }, [lang, dbI18n])
   const ts = useCallback((label: string) => translateServing(lang, label), [lang])
   return { t, tm, tc, ts, exName, lang, locale }
 }

@@ -4,6 +4,7 @@ import { useI18n } from '../../i18n'
 import { EXERCISE_INFO, demoUrl } from '../../lib/exerciseInfo'
 import { ES_EXGUIDE } from '../../i18n/es'
 import { dbMuscles, useDbExercise } from '../../lib/exerciseDb'
+import { useDbExerciseI18n } from '../../lib/exerciseDbI18n'
 import { muscleLabels, musclesFor } from '../../lib/muscles'
 import type { Exercise } from '../../types'
 import { CompactMuscleMap } from '../MuscleMap'
@@ -73,6 +74,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
   const info = EXERCISE_INFO[base]
   const esGuide = lang === 'es' ? ES_EXGUIDE[base] : undefined
   const libRecord = useDbExercise(exercise.id)
+  const libI18n = useDbExerciseI18n(lang, exercise.id)
   const name = exName(exercise.id, exercise.name)
   const guide = esGuide ?? info?.[(lang === 'zh' ? 'zh' : 'en')]
   const muscles = libRecord ? dbMuscles(libRecord.primary) : musclesFor(exercise.id)
@@ -83,7 +85,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
   const mapLabel = names.length
     ? t('Target muscles: {list}', { list: names.join(', ') })
     : t('Muscles: not mapped')
-  const cues = guide ? guide.steps : libRecord?.steps.length ? libRecord.steps : FALLBACK_CUES.map((cue) => t(cue))
+  const cues = guide ? guide.steps : libI18n?.steps.length ? libI18n.steps : libRecord?.steps.length ? libRecord.steps : FALLBACK_CUES.map((cue) => t(cue))
   const tip = guide ? guide.tip : exercise.notes
   const mistakes = COMMON_MISTAKES[family]
 
