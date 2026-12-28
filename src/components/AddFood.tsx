@@ -8,7 +8,7 @@ import { AiQuota } from './AiQuota'
 import { isQuotaError } from '../lib/pro'
 import { Modal, Segmented } from './ui'
 import { searchFoods } from '../lib/foods'
-import { FOOD_DB_SOURCE, loadFoodDb, searchFoodDb } from '../lib/foodDb'
+import { FOOD_DB_SOURCE, loadFoodDb, loadFoodNames, searchFoodDb } from '../lib/foodDb'
 import { macroKcal, round1, scaleFood } from '../lib/nutrition'
 import { api, type AiFoodItem, type ApiError, type BarcodeProduct, type LabelReading } from '../lib/api'
 import { canScan, nativeScanAvailable, scanNative, startWebScan } from '../lib/barcode'
@@ -93,12 +93,12 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
     if (term.length < 2) return
     let live = true
     const timer = setTimeout(() => {
-      loadFoodDb()
-        .then((db) => { if (live) setMore({ term, foods: searchFoodDb(db, term, 25) }) })
+      Promise.all([loadFoodDb(), loadFoodNames(lang)])
+        .then(([db, names]) => { if (live) setMore({ term, foods: searchFoodDb(db, term, 25, names) }) })
         .catch(() => { if (live) setMore({ term, foods: [], failed: true }) })
     }, 180)
     return () => { live = false; clearTimeout(timer) }
-  }, [term])
+  }, [term, lang])
   const moreFoods = term.length >= 2 && more?.term === term ? more.foods : []
   const moreLoading = term.length >= 2 && more?.term !== term
   const moreFailed = term.length >= 2 && more?.term === term && !!more.failed

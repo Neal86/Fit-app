@@ -8,7 +8,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { StoreContext, type Store } from './storeContext'
 import { createInitialState } from './data'
 import { translate } from './i18n'
-import { FOOD_DB_URL, loadFoodDb, parseFoodDb, resetFoodDb, rowToFood, searchFoodDb, type FoodDbRow } from './lib/foodDb'
+import { FOOD_DB_URL, loadFoodDb, loadFoodNames, parseFoodDb, resetFoodDb, rowToFood, searchFoodDb, type FoodDbRow } from './lib/foodDb'
 import type { AppState } from './types'
 
 const raw = JSON.parse(readFileSync(resolve('public', 'data', 'usda-foods.json'), 'utf8'))
@@ -72,6 +72,19 @@ describe('searchFoodDb', () => {
     expect(a).toBe(b)
     expect(good).toHaveBeenCalledTimes(1)
     expect(good).toHaveBeenCalledWith(FOOD_DB_URL)
+  })
+
+  it('finds foods by their Chinese or Spanish name and shows that name', async () => {
+    const row = db.rows.find((r) => r[1] === 'Kohlrabi, raw') as FoodDbRow
+    const names = { [row[0]]: '球茎甘蓝（生）' }
+    const zh = searchFoodDb(db, '甘蓝', 5, names)
+    expect(zh[0]).toMatchObject({ id: `usda-${row[0]}`, name: '球茎甘蓝（生）' })
+    expect(searchFoodDb(db, 'kohlrabi', 5, names)[0].name).toBe('球茎甘蓝（生）')
+    const fetchNames = vi.fn(async () => new Response(JSON.stringify(names)))
+    expect(await loadFoodNames('zh', fetchNames as unknown as typeof fetch)).toEqual(names)
+    expect(await loadFoodNames('en', fetchNames as unknown as typeof fetch)).toEqual({})
+    expect(fetchNames).toHaveBeenCalledTimes(1)
+    expect(await loadFoodNames('es', (async () => { throw new TypeError('offline') }) as unknown as typeof fetch)).toEqual({})
   })
 
   it('has Chinese and Spanish strings for the new search section', () => {

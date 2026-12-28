@@ -38,18 +38,36 @@ export function loadFoodDb(fetcher: typeof fetch = fetch): Promise<FoodDb> {
   return pending
 }
 
+/** Chinese / Spanish names for the most common rows (id -> name), one small file per language. */
+export type FoodNames = Record<string, string>
+const namesCache = new Map<string, Promise<FoodNames>>()
+export const foodNamesUrl = (lang: string) => `/data/usda-names-${lang}.json`
+
+/** Never rejects: without the names file the search simply stays English. */
+export function loadFoodNames(lang: string, fetcher: typeof fetch = fetch): Promise<FoodNames> {
+  if (lang !== 'zh' && lang !== 'es') return Promise.resolve({})
+  let p = namesCache.get(lang)
+  if (!p) {
+    p = fetcher(foodNamesUrl(lang))
+      .then((res) => (res.ok ? (res.json() as Promise<FoodNames>) : {}))
+      .catch(() => { namesCache.delete(lang); return {} })
+    namesCache.set(lang, p)
+  }
+  return p
+}
+
 /** For tests. */
-export function resetFoodDb() { cache = null; pending = null }
+export function resetFoodDb() { cache = null; pending = null; namesCache.clear() }
 
 const round1 = (n: number) => Math.round(n * 10) / 10
 
 /** One row as a library food: one USDA household portion per serving (100 g when USDA lists none). */
-export function rowToFood(r: FoodDbRow): CustomFood {
+export function rowToFood(r: FoodDbRow, localName?: string): CustomFood {
   const grams = r[11] > 0 ? r[11] : 100
   const k = grams / 100
   return {
     id: FOOD_DB_PREFIX + r[0],
-    name: r[1],
+    name: localName || r[1],
     servingLabel: r[10] || '100 g',
     servingGrams: grams,
     kcal: Math.round(r[3] * k),
@@ -66,12 +84,18 @@ const NOISY = /\b(babyfood|imported|commercial|canned|dehydrated|frozen|prepared
  * Every query word must appear in the name. Ranking: the first comma part (the food itself) matching beats a
  * match deep in the qualifiers, then fewer noisy qualifiers, then shorter names.
  */
-export function searchFoodDb(db: FoodDb, query: string, limit = 25): CustomFood[] {
+export function searchFoodDb(db: FoodDb, query: string, limit = 25, names: FoodNames = {}): CustomFood[] {
   const words = query.trim().toLowerCase().split(/[\s,]+/).filter(Boolean)
   if (!words.length || words.join('').length < 2) return []
   const hits: { i: number; score: number }[] = []
   for (let i = 0; i < db.rows.length; i++) {
+    const local = names[db.rows[i][0]]?.toLowerCase()
     const name = db.lower[i]
+    if (local && words.every((w) => local.includes(w))) {
+      // A match on the user's own language ranks with the best English matches.
+      hits.push({ i, score: local.length / 60 })
+      continue
+    }
     if (!words.every((w) => name.includes(w))) continue
     const head = name.split(',')[0]
     let score = 0
@@ -82,5 +106,5 @@ export function searchFoodDb(db: FoodDb, query: string, limit = 25): CustomFood[
     hits.push({ i, score })
   }
   hits.sort((a, b) => a.score - b.score)
-  return hits.slice(0, limit).map((h) => rowToFood(db.rows[h.i]))
+  return hits.slice(0, limit).map((h) => rowToFood(db.rows[h.i], names[db.rows[h.i][0]]))
 }
