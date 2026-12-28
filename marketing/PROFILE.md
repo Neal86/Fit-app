@@ -28,7 +28,7 @@ Last updated: 2026-12-28 (OkiFit supervisor draft; promotion starts only after t
 3. AI coach sees your goal, plan and this week's data and answers in conversation; weekly review suggests calorie changes (one-tap apply)
 4. Food logging: photo or text for AI estimates, barcode, food library, recent foods; common foods logged in under 3 taps
 5. Workout logging: per-set weight/reps/RPE, rest timer, progressive overload suggestions, real start/end exercise photos
-6. Free tier has no ads, local-first, works offline, no account required; English and Chinese; metric/imperial
+6. Free tier has no ads, works offline, no account needed to start (optional account for cross-device sync and the AI features); English and Chinese; metric/imperial
 7. Accessibility: WCAG 2.1 AA automated scan 0 violations; Lighthouse mobile performance 96, desktop 100 (measured on staging)
 
 ### Next update (not live yet)

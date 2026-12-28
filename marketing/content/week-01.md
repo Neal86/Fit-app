@@ -2,16 +2,16 @@
 
 Drafts only — owner posts and replies from their own accounts. All claims true as of 2026-12-28; features on staging are marked "coming in the next update". Screenshot names refer to `supervise\okifit\shots\r9` (landing, onboarding, today, training, food, coach, progress, paywall, settings). Suggested attachment: mobile, light or dark to match the app theme.
 
-## Post 1 — Build decision: no accounts, local-first
+## Post 1 — Build decision: no sign-up wall
 
 **X:**
-Build decision: OkiFit has no sign-up. Your food log, workouts and plan live in your browser and work offline, so trying it takes one tap. The tradeoff: sync between devices isn't there yet. Free, no ads. https://okifit.okimonkey.com
+Build decision: OkiFit has no sign-up wall. You get a calorie target and a workout plan before any account, and logging works offline. An account is optional: sign in later to sync devices and use the AI coach. Free, no ads. https://okifit.okimonkey.com
 
 **Bluesky:**
-I spent a weekend deciding whether OkiFit should have accounts. I cut them. You open the site, answer 5 quick questions, and get a calorie target and a weekly workout plan. Everything stays on your device and works offline. Downside: no cross-device sync yet. https://okifit.okimonkey.com
+I went back and forth on where OkiFit should ask for an account. Answer: not up front. You answer 5 quick questions and get a calorie target and a weekly plan first. Sign in only when you want sync or the AI coach. https://okifit.okimonkey.com
 
 **即刻 (Chinese):**
-做 OkiFit 时最纠结的一个决定：要不要账号。最后砍了。打开网页，回答 5 个问题，就有每日热量和一周训练计划，数据留在本机，离线也能记。代价是暂时没有多设备同步。免费无广告：https://okifit.okimonkey.com
+做 OkiFit 时纠结过的一个决定：什么时候让人注册。最后的答案是不拦在门口：打开网页，回答 5 个问题，先拿到每日热量和一周训练计划，离线也能记。想多设备同步或用 AI 教练时再登录。免费无广告：https://okifit.okimonkey.com
 
 **Screenshot:** 设置 (Settings) or 落地 (Landing), mobile, light, English.
 
@@ -61,7 +61,7 @@ The thing I keep reminding myself while building OkiFit: an AI estimate is a gue
 **Body:**
 Hi, I'm the developer of OkiFit (https://okifit.okimonkey.com), a web app I built for myself and then kept working on.
 
-I kept my calories in one app and my workouts in another, and the annoying part was maintaining the same goal in both. OkiFit puts food logging, workout logging, weight and an AI coach in one place. You answer 5 questions and get a daily calorie/macro target and a weekly workout plan. The free tier has no ads, works offline, and needs no account — your data stays in the browser.
+I kept my calories in one app and my workouts in another, and the annoying part was maintaining the same goal in both. OkiFit puts food logging, workout logging, weight and an AI coach in one place. You answer 5 questions and get a daily calorie/macro target and a weekly workout plan. The free tier has no ads, works offline, and you can start without an account; sign in only if you want sync across devices or the AI features.
 
 It's a PWA in the browser (no native iOS/Android app yet). Food logging supports photo/text AI estimates, barcode and a food library; workouts log sets, weight, reps and RPE with a rest timer. The AI is not a doctor or dietitian, and estimates can be off.
 
@@ -74,9 +74,9 @@ I'd really value feedback from people actually tracking: what's missing for your
 **First comment:**
 Hi HN, I'm the developer. I built OkiFit because I was using one app for calories and another for lifting, and wanted a plan and a log in the same place. It's free to use at https://okifit.okimonkey.com.
 
-How it's built: React + Vite PWA for the client (installable, offline-first, no account), a Node server for the API and sync, and an OpenAI-compatible AI endpoint for food estimates, photo estimates and the coach chat. Onboarding is 5 steps and produces daily calorie/macro targets and a weekly plan; the coach sees your goal, plan and this week's data.
+How it's built: React + Vite PWA for the client (installable, offline-first, account optional), a Node server for the API and sync, and an OpenAI-compatible AI endpoint for food estimates, photo estimates and the coach chat. Onboarding is 5 steps and produces daily calorie/macro targets and a weekly plan; the coach sees your goal, plan and this week's data.
 
-Current limits: no native iOS/Android apps, Apple Health and Health Connect are not shipped yet, and there's no cross-device sync. Food estimates from photos/text are approximate and meant to be edited. The coach gives suggestions based on your numbers — it is not a doctor or dietitian. Coming in the next update: USDA food search, an exercise library with photos, nutrition-label photo reading, a 7-day meal plan with shopping list, a GLP-1 dose log (opt-in) and a full Spanish UI.
+Current limits: no native iOS/Android apps yet, and Apple Health / Health Connect are not shipped. Food estimates from photos/text are approximate and meant to be edited. The coach gives suggestions based on your numbers — it is not a doctor or dietitian. Coming in the next update: USDA food search, an exercise library with photos, nutrition-label photo reading, a 7-day meal plan with shopping list, a GLP-1 dose log (opt-in) and a full Spanish UI.
 
 Feedback welcome, especially on onboarding clarity and food logging speed.
 
