@@ -1,0 +1,190 @@
+/* GLP-1 medication log card. Uses the app's existing theme tokens so dark mode follows. */
+.glp1-card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--text);
+}
+.glp1-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.glp1-head h2 {
+  margin: 0;
+  font-size: 18px;
+  color: var(--text);
+}
+.glp1-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.glp1-stat {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--input);
+}
+.glp1-stat small {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.glp1-stat strong {
+  font-size: 16px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.glp1-stat span {
+  font-size: 13px;
+  color: var(--muted);
+}
+.glp1-stat.glp1-next.overdue {
+  border-color: var(--warn);
+  background: var(--warn-bg);
+}
+.glp1-stat.glp1-next.overdue strong,
+.glp1-stat.glp1-next.overdue span {
+  color: var(--warn-text);
+}
+.glp1-empty {
+  margin: 0;
+  font-size: 14px;
+}
+.glp1-history {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.glp1-history h3 {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.glp1-history ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+.glp1-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  min-width: 0;
+}
+.glp1-dose {
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+}
+.glp1-dose strong {
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.glp1-dose small {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.glp1-note {
+  font-style: italic;
+}
+.glp1-history li .secondary-button {
+  flex: none;
+}
+.glp1-nudge {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--tint-green);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.glp1-disclaimer {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.glp1-form {
+  display: grid;
+  gap: 12px;
+}
+.glp1-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-2);
+  min-width: 0;
+}
+.glp1-form input,
+.glp1-form select,
+.glp1-form textarea {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--input-line);
+  border-radius: 11px;
+  padding: 11px 12px;
+  background: var(--input);
+  color: var(--text);
+  font: inherit;
+}
+.glp1-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.glp1-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.glp1-field > span {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-2);
+}
+.glp1-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.glp1-chips .chip {
+  color: var(--text);
+  font-weight: 700;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.glp1-chips .chip[aria-pressed='true'] {
+  background: var(--tint-green);
+  border-color: var(--green-dark);
+  color: var(--text);
+}
+.glp1-error {
+  margin: 0;
+  font-size: 13px;
+  color: var(--warn);
+}
+@media (max-width: 480px) {
+  .glp1-summary { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .glp1-form-row { grid-template-columns: minmax(0, 1fr); }
+  .glp1-history li { flex-wrap: wrap; }
+}

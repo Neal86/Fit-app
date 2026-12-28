@@ -38,6 +38,7 @@ export function createInitialState(): AppState {
     coachChat: [],
     savedMeals: [],
     checkins: [],
+    medLog: [],
     deleted: [],
   }
 }

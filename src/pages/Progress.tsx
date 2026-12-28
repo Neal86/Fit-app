@@ -2,6 +2,7 @@ import { Measurements } from '../components/Measurements'
 import { BodyComparison } from '../components/BodyComparison'
 import { MuscleMap } from '../components/MuscleMap'
 import { GoalCards } from '../components/GoalCards'
+import { Glp1Card } from '../components/Glp1Card'
 import { WeightChart } from '../components/progress/WeightChart'
 import { WeeklyWorkouts } from '../components/progress/WeeklyWorkouts'
 import { CalorieAdherence } from '../components/progress/CalorieAdherence'
@@ -34,6 +35,7 @@ export default function Progress() {
       <PageHeader eyebrow={t('Analytics')} title={t('Your progress')} subtitle={t('Consistency, strength and body-weight trends over time.')} />
 
       <WeightChart />
+      {state.preferences.glp1Enabled && <Glp1Card />}
 
       <div className="stats-grid pv-stats">
         <Stat icon={<Dumbbell />} label={t('Total sessions')} value={String(state.logs.length)} />
