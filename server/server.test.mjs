@@ -26,6 +26,7 @@ before(async () => {
     req.on('end', () => {
       const sys = JSON.parse(body).messages[0].content
       res.writeHead(200, { 'Content-Type': 'application/json' })
+      if (sys.includes('nutrition facts labels')) return res.end(reply(JSON.parse(body).messages[1].content[1].image_url.url.endsWith('Tk9MQUJFTA==') ? '{"found":false}' : '{"found":true,"name":"Oat Bar","brand":"Acme","servingGrams":40,"per100":{"kcal":420,"protein":9,"carbs":62,"fat":15},"confidence":"high"}'))
       if (sys.includes('nutrition analyst')) return res.end(reply('```json\n{"items":[{"name":"Rice","grams":150,"kcal":195,"protein":4,"carbs":43,"fat":0.4}]}\n```'))
       if (sys.includes('weekly training plan')) return res.end(reply('Sure! {"summary":"ok","workouts":[{"day":"Monday","title":"A","kind":"strength","duration":40,"description":"x","exercises":[{"name":"Push-ups","sets":3,"reps":"10","restSeconds":60}]}]}'))
       res.end(reply('Keep going!'))
@@ -126,6 +127,19 @@ test('AI endpoints require sign-in and return sanitised data', async () => {
   const coach = await call('/api/ai/coach', { method: 'POST', token: body.token, body: { context: {}, messages: [{ role: 'user', content: 'hi' }] } })
   assert.equal(coach.body.reply, 'Keep going!')
   assert.equal((await call('/api/ai/food', { method: 'POST', token: body.token, body: { image: 'data:text/html;base64,AAAA' } })).status, 400)
+})
+
+test('nutrition label photo is read into per-100 g values (FIT-PEER-07)', async () => {
+  const { body } = await call('/api/auth/register', { method: 'POST', body: { email: `label${Date.now()}@example.com`, password: 'password123' } })
+  const ok = await call('/api/ai/food', { method: 'POST', token: body.token, body: { mode: 'label', image: 'data:image/jpeg;base64,AAAA', lang: 'en' } })
+  assert.equal(ok.status, 200)
+  assert.deepEqual(ok.body.label.per100, { kcal: 420, protein: 9, carbs: 62, fat: 15 })
+  assert.equal(ok.body.label.servingGrams, 40)
+  assert.equal(ok.body.label.name, 'Oat Bar')
+  assert.equal(ok.body.label.mismatch, false)
+  const none = await call('/api/ai/food', { method: 'POST', token: body.token, body: { mode: 'label', image: 'data:image/jpeg;base64,Tk9MQUJFTA==' } })
+  assert.equal(none.status, 422)
+  assert.equal((await call('/api/ai/food', { method: 'POST', token: body.token, body: { mode: 'label' } })).status, 400)
 })
 
 test('telemetry, admin stats and backups', async () => {

@@ -19,7 +19,7 @@ import { pull, push } from './sync.mjs'
 import { mailConfigured, sendMail } from './mail.mjs'
 import { listBackups, startBackups } from './backup.mjs'
 import { addFamilyMember, billingConfigured, cancelSubscription, createCheckout, createPortal, entitlement, FAMILY_EXTRA, familyConfigured, freeAiWeekly, handleEvent, prices, removeFamilyMember, TRIAL_DAYS, useAi, verifyWebhook } from './billing.mjs'
-import { aiConfig, estimateFood, coachReply, buildPlan, setUsageRecorder } from './ai.mjs'
+import { aiConfig, estimateFood, readLabel, coachReply, buildPlan, setUsageRecorder } from './ai.mjs'
 import { socialSchema, socialProfile, updateSocial, recordReferral, leaderboard } from './social.mjs'
 import { aiSpend } from './costs.mjs'
 
@@ -362,9 +362,17 @@ route('POST', /^\/api\/ai\/plan$/, async (req, res) => {
 
 route('POST', /^\/api\/ai\/food$/, async (req, res) => {
   requireUser(req)
-  const { text, image, lang } = await readJson(req, 8 * 1024 * 1024)
+  const { text, image, lang, mode } = await readJson(req, 8 * 1024 * 1024)
   if (image && (typeof image !== 'string' || !/^data:image\/(jpeg|png|webp);base64,/.test(image))) throw new HttpError(400, 'Unsupported image.')
   if (image && !aiConfig().vision) throw new HttpError(503, 'Photo recognition is not enabled on this server.')
+  if (mode === 'label') {
+    // Nutrition facts panel -> values per 100 g, used when a barcode is not in the database.
+    if (!image) throw new HttpError(400, 'Add a photo of the nutrition label.')
+    const label = await withAi(req, () => readLabel({ image, lang: langOf(lang) }))
+    if (!label) throw new HttpError(422, "Couldn't find a nutrition label in that photo. Try a closer, sharper shot.")
+    countEvent('ai_label')
+    return json(res, 200, { label })
+  }
   if (!image && (!text || String(text).trim().length < 2)) throw new HttpError(400, 'Describe what you ate.')
   const items = await withAi(req, () => estimateFood({ text: text ? String(text).slice(0, 500) : undefined, image, lang: langOf(lang) }))
   countEvent(image ? 'ai_photo' : 'ai_food')

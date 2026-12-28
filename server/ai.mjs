@@ -125,6 +125,45 @@ Rules:
   }).filter((i) => i.kcal > 0 || i.protein > 0)
 }
 
+/** Clean up a nutrition-label reading from the AI. Returns null when no usable label was read. */
+export function normalizeLabel(raw) {
+  if (!raw || typeof raw !== 'object' || raw.found === false) return null
+  const p = raw.per100 && typeof raw.per100 === 'object' ? raw.per100 : {}
+  const per100 = { kcal: Math.round(num(p.kcal, 900)), protein: num(p.protein, 100), carbs: num(p.carbs, 100), fat: num(p.fat, 100) }
+  if (per100.protein + per100.carbs + per100.fat > 100) return null
+  const implied = Math.round(per100.protein * 4 + per100.carbs * 4 + per100.fat * 9)
+  if (!per100.kcal) per100.kcal = implied
+  if (!per100.kcal && !implied) return null
+  return {
+    name: raw.name ? String(raw.name).trim().slice(0, 80) : '',
+    brand: raw.brand ? String(raw.brand).trim().slice(0, 40) : '',
+    servingGrams: num(raw.servingGrams, 2000) || undefined,
+    per100,
+    confidence: CONFIDENCE.has(raw.confidence) ? raw.confidence : 'medium',
+    // Calories that do not fit the macros usually mean a misread digit: tell the user to check.
+    mismatch: per100.kcal >= 20 && implied > 0 && Math.abs(implied - per100.kcal) > Math.max(40, per100.kcal * 0.35),
+  }
+}
+
+/** Read a packaged-food nutrition facts panel from a photo and return values per 100 g. */
+export async function readLabel({ image, lang = 'en', model, detail = process.env.AI_LABEL_DETAIL || 'high' }) {
+  const cfg = aiConfig()
+  const system = `You read nutrition facts labels (US Nutrition Facts, EU/UK nutrition declarations, Chinese 营养成分表, Japanese 栄養成分表示 and similar) from photos of packaged food.
+Reply with ONLY a JSON object: {"found":true,"name":"product name if printed on the visible package, else empty","brand":"brand if visible, else empty","servingGrams":30,"per100":{"kcal":0,"protein":0,"carbs":0,"fat":0},"basis":"per100|perServing","confidence":"high|medium|low"}
+Rules:
+- per100 is per 100 g (or 100 ml for drinks). If the label only gives values per serving, convert to per 100 g using the serving size in grams and set basis to perServing.
+- Energy in kJ only: kcal = kJ / 4.184. Use total carbohydrate (including sugars) and total fat.
+- servingGrams is the serving size in grams if printed, else 0.
+- Numbers only, no units or ranges. Keep name and brand as printed${lang === 'zh' ? '; if the package is in a foreign language you may give the name in Simplified Chinese' : ''}.
+- confidence: high when every number is clearly legible, medium when some digits are unclear, low when guessing.
+- If the photo shows no nutrition label, reply {"found":false}.`
+  const content = [{ type: 'text', text: 'Nutrition label photo. Read it.' }, { type: 'image_url', image_url: { url: image, detail } }]
+  const reply = await chat([{ role: 'system', content: system }, { role: 'user', content }], { model: model || cfg.visionModel, maxTokens: 500, temperature: 0 })
+  const parsed = extractJson(reply)
+  if (!parsed) throw new AiError('Could not read the label. Try again.')
+  return normalizeLabel(parsed)
+}
+
 export function parseCoachReply(text) {
   const parsed = extractJson(text)
   const allowed = new Set(['training','short-workout','food-log','review','shared-space'])

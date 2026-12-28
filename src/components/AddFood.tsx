@@ -8,11 +8,14 @@ import { isQuotaError } from '../lib/pro'
 import { Modal, Segmented } from './ui'
 import { searchFoods } from '../lib/foods'
 import { macroKcal, round1, scaleFood } from '../lib/nutrition'
-import { api, type AiFoodItem, type ApiError, type BarcodeProduct } from '../lib/api'
+import { api, type AiFoodItem, type ApiError, type BarcodeProduct, type LabelReading } from '../lib/api'
 import { canScan, nativeScanAvailable, scanNative, startWebScan } from '../lib/barcode'
 import { nativeSuccessFeedback } from '../native'
 import { track } from '../lib/telemetry'
 import type { CustomFood, FoodEntry, Meal, SavedMeal } from '../types'
+import { toJpegDataUrl } from '../lib/photo'
+import { LabelPhotoButton } from './nutrition/LabelPhotoButton'
+import './nutrition/label-photo.css'
 
 type NewItem = Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>
 type Tab = 'search' | 'ai' | 'photo' | 'barcode' | 'manual'
@@ -277,18 +280,6 @@ function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void 
   )
 }
 
-/** Downscale a photo to keep uploads small and fast. */
-async function toJpegDataUrl(file: File, max = 1024): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  return canvas.toDataURL('image/jpeg', 0.82)
-}
-
 function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void }) {
   const { t, lang } = useI18n()
   const { showUpgrade, refreshAccount } = useStore()
@@ -435,6 +426,7 @@ function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => v
 function ContributeForm({ token, code, onDone, onCancel }: { token: string; code: string; onDone: (p: BarcodeProduct) => void; onCancel: () => void }) {
   const { t } = useI18n()
   const [f, setF] = useState({ name: '', brand: '', servingGrams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0 })
+  const [read, setRead] = useState<LabelReading>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const num = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Math.max(0, Number(e.target.value)) })
@@ -451,6 +443,11 @@ function ContributeForm({ token, code, onDone, onCancel }: { token: string; code
   return (
     <form className="form contribute-form" onSubmit={(e) => void submit(e)}>
       <p className="form-note span-2">{t('Copy the "per 100 g" column from the nutrition label. Everyone who scans this barcode after you will find it.')}</p>
+      <LabelPhotoButton token={token} onRead={(l) => {
+        setRead(l)
+        setF((cur) => ({ ...cur, name: cur.name || l.name, brand: cur.brand || l.brand, servingGrams: l.servingGrams ?? cur.servingGrams, ...l.per100 }))
+      }} />
+      {read && <p className={`form-note label-read-note ${read.confidence === 'high' && !read.mismatch ? 'ok' : 'warn'}`} role="status">{t(read.confidence === 'high' && !read.mismatch ? 'Filled in from the photo. Check every number against the label.' : 'Some numbers were hard to read. Check them carefully.')}</p>}
       <label>{t('Product name')}<input required maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       <label>{t('Brand (optional)')}<input maxLength={40} value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} /></label>
       <label>{t('Calories per 100 g')}<input type="number" min={0} max={900} required value={f.kcal || ''} onChange={num('kcal')} /></label>
