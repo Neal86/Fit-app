@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { AlertTriangle, ExternalLink, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { EXERCISE_INFO, demoUrl } from '../../lib/exerciseInfo'
+import { ES_EXGUIDE } from '../../i18n/es'
 import { dbMuscles, useDbExercise } from '../../lib/exerciseDb'
 import { muscleLabels, musclesFor } from '../../lib/muscles'
 import type { Exercise } from '../../types'
@@ -68,10 +69,12 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
     }
   }, [])
 
-  const info = EXERCISE_INFO[exercise.id.replace(/-\d+$/, '')]
+  const base = exercise.id.replace(/-\d+$/, '')
+  const info = EXERCISE_INFO[base]
+  const esGuide = lang === 'es' ? ES_EXGUIDE[base] : undefined
   const libRecord = useDbExercise(exercise.id)
   const name = exName(exercise.id, exercise.name)
-  const guide = info?.[(lang === 'zh' ? 'zh' : 'en')]
+  const guide = esGuide ?? info?.[(lang === 'zh' ? 'zh' : 'en')]
   const muscles = libRecord ? dbMuscles(libRecord.primary) : musclesFor(exercise.id)
   const { family, group } = exerciseVisual(exercise.id, exercise.name)
   const primary = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
