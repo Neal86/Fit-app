@@ -189,7 +189,7 @@ export default function ProfilePage() {
         </aside>
       </div>
 
-      {session&&sessionStorage.getItem('oki-challenge-invite')&&<Link className="primary-button" to="/challenges">{lang==='zh'?'继续加入好友挑战':'Continue to friend challenge'}</Link>}
+      {session&&sessionStorage.getItem('oki-challenge-invite')&&<Link className="primary-button" to="/challenges">{t('Continue to friend challenge')}</Link>}
       <PwaInstallLink />
       <WatchSettings />
       <div className="settings-grid">
@@ -258,7 +258,7 @@ export default function ProfilePage() {
             <Toggle label={t('Import weight and steps')} hint={t('Reads the last 30 days when the app opens')} checked={state.preferences.healthSync} onChange={(v) => void toggleHealth(v)} />
             {state.preferences.healthSync && <Toggle label={t('Save workouts to the health app')} hint={t('Adds each finished workout with its type, duration and calories')} checked={state.preferences.healthWriteWorkouts !== false} onChange={(v) => void toggleHealthWrite(v)} />}
             <p className="form-note"><HeartPulse size={14} /> {shouldWriteWorkouts(state.preferences) ? t('okifit reads weight, steps, sleep and heart data, and saves only the workouts you finish.') : t('okifit only reads data. Nothing is written to your health app.')}</p>
-          </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : (lang === 'zh' ? '网页版不能直接读取手机健康数据。请在 iPhone 或 Android 原生 App 授权同步，或在网页版手动记录。已同步的体重记录可通过同一账户查看。' : 'The web app cannot directly read phone health data. Authorize sync in the native iPhone or Android app, or log manually on the web. Synced weight records are available through the same account.')}</p>}
+          </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : t('The web app cannot directly read phone health data. Authorize sync in the native iPhone or Android app, or log manually on the web. Synced weight records are available through the same account.')}</p>}
         </div>
 
         <div className="panel">
@@ -276,19 +276,19 @@ export default function ProfilePage() {
             <button className="link-button" onClick={() => exportCsv('weight')}>{t('Weight')}</button>
           </div>
           <Toggle
-            label={lang === 'zh' ? '可选诊断' : 'Optional diagnostics'}
-            hint={lang === 'zh' ? '仅此设备。向 OkiFit 发送功能使用计数和错误类型，可随时关闭。' : 'Share feature counts and error types with OkiFit on this device. Turn off anytime.'}
+            label={t('Optional diagnostics')}
+            hint={t('Share feature counts and error types with OkiFit on this device. Turn off anytime.')}
             checked={diagnostics}
             onChange={(enabled) => {
               try {
                 setDiagnostics(enabled)
                 setEnabled(enabled)
               } catch {
-                notify(lang === 'zh' ? '无法保存诊断设置' : 'Unable to save diagnostic settings')
+                notify(t('Unable to save diagnostic settings'))
               }
             }}
           />
-          <p className="form-note privacy-promise"><EyeOff size={14} /> {lang === 'zh' ? '无广告。你可以随时导出数据或删除账号。' : 'No ads. Export your data or delete your account at any time.'}</p>
+          <p className="form-note privacy-promise"><EyeOff size={14} /> {t('No ads. Export your data or delete your account at any time.')}</p>
           <p className="legal-links"><a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a> · okifit v{VERSION}</p>
           {!session && <p className="form-note"><CloudUpload size={14} /> {t('Without an account, data lives only in this browser or app. Export backups regularly.')}</p>}
         </div>

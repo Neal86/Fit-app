@@ -41,7 +41,7 @@ export function AuthForm({ initialMode = 'register', onDone }: { initialMode?: '
         {mode === 'register' && <small>{t('At least 8 characters.')}</small>}
       </label>}
       {mode !== 'forgot' && <p className="form-note span-2">
-        {lang === 'zh' ? '登录或注册后，个人资料、训练、体重、饮食和教练对话会同步到云端。' : 'Signing in or creating an account syncs your profile, workouts, weight, meals and coach chats to the cloud.'}
+        {t('Signing in or creating an account syncs your profile, workouts, weight, meals and coach chats to the cloud.')}
         {' '}<a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a>
         {' · '}<a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a>
       </p>}

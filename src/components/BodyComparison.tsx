@@ -3,8 +3,7 @@ import { useI18n } from '../i18n'
 import { SectionTitle } from './ui'
 
 export function BodyComparison() {
-  const { lang } = useI18n()
-  const zh = lang === 'zh'
+  const { t } = useI18n()
   const [photos, setPhotos] = useState<[File | undefined, File | undefined]>([undefined, undefined])
   const [urls, setUrls] = useState<string[]>([])
   const [error, setError] = useState('')
@@ -19,14 +18,14 @@ export function BodyComparison() {
   return (
     <section className="panel pv-card pv-compare">
       <SectionTitle
-        title={zh ? '私密照片对比' : 'Private photo comparison'}
-        subtitle={zh ? '仅在当前页面预览，不上传、不保存到应用或账户。' : 'Preview only on this page. Photos are not uploaded or saved by the app.'}
+        title={t('Private photo comparison')}
+        subtitle={t('Preview only on this page. Photos are not uploaded or saved by the app.')}
       />
       <div className="compare-grid">
         {[0, 1].map((i) => (
           <div key={i}>
             <label>
-              {i === 0 ? (zh ? '之前' : 'Before') : (zh ? '现在' : 'Now')}
+              {i === 0 ? t('Before') : t('Now')}
               <input
                 key={resetKey}
                 type="file"
@@ -35,7 +34,7 @@ export function BodyComparison() {
                   const f = e.target.files?.[0]
                   if (!f) return
                   if (!['image/jpeg', 'image/png', 'image/webp'].includes(f.type) || f.size > 10 * 1024 * 1024) {
-                    setError(zh ? '请选择小于10MB 的 JPG、PNG 或 WebP' : 'Choose a JPG, PNG or WebP below 10 MB')
+                    setError(t('Choose a JPG, PNG or WebP below 10 MB'))
                     return
                   }
                   setError('')
@@ -43,7 +42,7 @@ export function BodyComparison() {
                 }}
               />
             </label>
-            {photos[i] && urls[i] && <img src={urls[i]} alt={i === 0 ? (zh ? '之前照片' : 'Before photo') : (zh ? '现在照片' : 'Current photo')} />}
+            {photos[i] && urls[i] && <img src={urls[i]} alt={i === 0 ? t('Before photo') : t('Current photo')} />}
           </div>
         ))}
       </div>
@@ -56,7 +55,7 @@ export function BodyComparison() {
           setError('')
         }}
       >
-        {zh ? '清除预览' : 'Clear previews'}
+        {t('Clear previews')}
       </button>
     </section>
   )

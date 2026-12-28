@@ -6,6 +6,7 @@ import { UpgradeSheet } from './components/UpgradeSheet'
 import { isPristine, loadState, saveState } from './lib/storage'
 import { allRecordKeys, applyPull, buildPush, diffRecords, hasPending, loadPending, loadRev, maxPendingCounter, pullConflicts, savePending, saveRev, settingsChanged, type Pending } from './lib/sync'
 import { initTelemetry, track } from './lib/telemetry'
+import { translate, resolveLang } from './i18n'
 import { StoreContext, type Store, type SyncStatus } from './storeContext'
 
 export function StoreProvider({ children }: PropsWithChildren) {
@@ -105,7 +106,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
       if (e.status === 409 && resolveConflict) {
         // Only an explicit sync action may choose to retain local edits over a
         // changed cloud record; automatic sync leaves all edits pending.
-        if (window.confirm(stateRef.current.preferences.language === 'zh' ? '其他设备已修改记录或设置。是否保留本机待同步修改？取消将保留未同步修改，可先导出备份。' : 'Another device changed records or settings. Keep this device’s pending edits? Cancel to keep them unsynced and export a backup first.')) {
+        if (window.confirm(translate(resolveLang(stateRef.current.preferences.language), 'Another device changed records or settings. Keep this device’s pending edits? Cancel to keep them unsynced and export a backup first.'))) {
           try {
             const remote = await api.pull(s.token, 0)
             if (!stillCurrent()) return
@@ -179,7 +180,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
   const startSession = useCallback((s: Session) => {
     initializeOwner(localStorage, loadSession()?.email, isPristine(stateRef.current))
     const isLegacy = legacyOwner(localStorage)
-    const allowLegacy = isLegacy && window.confirm(stateRef.current.preferences.language === 'zh' ? '本机旧数据的所属账号未知。仅当它属于你且愿意上传至本次账号时确认；取消保留本机数据并停止登录。' : 'This device has older local data with unknown account ownership. Upload it only if it is yours. Cancel to keep it local and stop sign-in.')
+    const allowLegacy = isLegacy && window.confirm(translate(resolveLang(stateRef.current.preferences.language), 'This device has older local data with unknown account ownership. Upload it only if it is yours. Cancel to keep it local and stop sign-in.'))
     const next = activateAccount(localStorage, s.email, { state: stateRef.current, pending: pending.current, rev: loadRev() }, allowLegacy)
     const p = next.pending
     counter.current = maxPendingCounter(p)

@@ -30,7 +30,7 @@ export function WatchBridge(){
  return null
 }
 export function WatchSettings(){
- const {state,update}=useStore();const {lang}=useI18n();const zh=lang==='zh'
+ const {state,update}=useStore();const {t}=useI18n()
  if(!supported())return null
- return <section className="panel"><h2>Apple Watch</h2><Toggle label={zh?'启用手表训练控制':'Enable Watch workout controls'} hint={zh?'发送当前动作、组数和休息计时到已配对的手表；不读取手表健康数据。':'Send current exercise, sets and rest timer to your paired Watch; no health data read.'} checked={state.preferences.watchCompanion===true} onChange={v=>update(s=>({...s,preferences:{...s.preferences,watchCompanion:v}}))}/></section>
+ return <section className="panel"><h2>Apple Watch</h2><Toggle label={t('Enable Watch workout controls')} hint={t('Send current exercise, sets and rest timer to your paired Watch; no health data read.')} checked={state.preferences.watchCompanion===true} onChange={v=>update(s=>({...s,preferences:{...s.preferences,watchCompanion:v}}))}/></section>
 }
