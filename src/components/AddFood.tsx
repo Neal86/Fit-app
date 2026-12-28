@@ -8,6 +8,7 @@ import { AiQuota } from './AiQuota'
 import { isQuotaError } from '../lib/pro'
 import { Modal, Segmented } from './ui'
 import { searchFoods } from '../lib/foods'
+import { FOOD_DB_SOURCE, loadFoodDb, searchFoodDb } from '../lib/foodDb'
 import { macroKcal, round1, scaleFood } from '../lib/nutrition'
 import { api, type AiFoodItem, type ApiError, type BarcodeProduct, type LabelReading } from '../lib/api'
 import { canScan, nativeScanAvailable, scanNative, startWebScan } from '../lib/barcode'
@@ -85,6 +86,22 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
   const servingsId = useId()
   const submit = (items: NewItem[]) => { if (batch) { setQueue((x) => [...x, ...items]); setSelected(undefined); setQ('') } else onAdd(items) }
   const results = useMemo(() => searchFoods(q, custom), [q, custom])
+  // Past the built-in library: the USDA database (fetched once, on the first real search).
+  const term = q.trim()
+  const [more, setMore] = useState<{ term: string; foods: CustomFood[]; failed?: boolean }>()
+  useEffect(() => {
+    if (term.length < 2) return
+    let live = true
+    const timer = setTimeout(() => {
+      loadFoodDb()
+        .then((db) => { if (live) setMore({ term, foods: searchFoodDb(db, term, 25) }) })
+        .catch(() => { if (live) setMore({ term, foods: [], failed: true }) })
+    }, 180)
+    return () => { live = false; clearTimeout(timer) }
+  }, [term])
+  const moreFoods = term.length >= 2 && more?.term === term ? more.foods : []
+  const moreLoading = term.length >= 2 && more?.term !== term
+  const moreFailed = term.length >= 2 && more?.term === term && !!more.failed
   // Recent and frequent foods first: ranked by how often you log them, then by recency.
   const frequent = useMemo(() => {
     const map = new Map<string, { entry: FoodEntry; count: number; last: string }>()
@@ -174,7 +191,13 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
       </>}
       <h4 className="list-heading">{t('Foods')}</h4>
       <ul className="pick-list">{results.map((f) => <li key={f.id}><button type="button" onClick={() => { setSelected(f); setServings(1) }}><span>{fname(f)}<small>{ts(f.servingLabel)}</small></span><small>{f.kcal} kcal</small><b>›</b></button></li>)}</ul>
-      {!results.length && !recentMatches.length && <p className="muted">{t('No match. Try Describe for an AI estimate, or Manual.')}</p>}
+      {term.length >= 2 && (moreLoading || moreFoods.length > 0 || moreFailed) && <>
+        <h4 className="list-heading fv-more-heading">{t('More foods')} <small className="muted">{FOOD_DB_SOURCE}</small></h4>
+        {moreLoading && <p className="muted" aria-live="polite">{t('Searching more foods…')}</p>}
+        {moreFailed && <p className="muted">{t('More foods are unavailable offline.')}</p>}
+        {moreFoods.length > 0 && <ul className="pick-list fv-more-list">{moreFoods.map((f) => <li key={f.id}><button type="button" onClick={() => { setSelected(f); setServings(1) }}><span>{fname(f)}<small>{ts(f.servingLabel)}</small></span><small>{f.kcal} kcal</small><b aria-hidden="true">+</b></button></li>)}</ul>}
+      </>}
+      {!results.length && !recentMatches.length && !moreFoods.length && !moreLoading && <p className="muted">{t('No match. Try Describe for an AI estimate, or Manual.')}</p>}
       {!q && frequent.length === 0 && saved.length === 0 && <p className="form-note">{t('Frequent foods will appear here as you log meals.')}</p>}
     </div>
   )

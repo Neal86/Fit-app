@@ -344,4 +344,7 @@ export const ZH_INLINE: Record<string, string> = {
   "{w}Share image": "{w}系统分享",
   "{w}Weight": "{w}重量",
   "🎯 Goal achieved! Your share card is ready.": "🎯 目标已达成！可以生成分享卡。",
+  "More foods": "更多食物",
+  "Searching more foods…": "正在搜索更多食物…",
+  "More foods are unavailable offline.": "离线时无法搜索更多食物。",
 }

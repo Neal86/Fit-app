@@ -343,5 +343,8 @@
   "Last trained: ": "Último entrenamiento: ",
   "No recorded sets yet.": "Aún no hay series registradas.",
   "Exercise ideas: ": "Ideas de ejercicios: ",
-  "Compound sets may count toward multiple muscles. Unmapped exercises are excluded.": "Las series compuestas pueden contar para varios músculos. Se excluyen los ejercicios sin mapa."
+  "Compound sets may count toward multiple muscles. Unmapped exercises are excluded.": "Las series compuestas pueden contar para varios músculos. Se excluyen los ejercicios sin mapa.",
+  "More foods": "Más alimentos",
+  "Searching more foods…": "Buscando más alimentos…",
+  "More foods are unavailable offline.": "Sin conexión no se pueden buscar más alimentos."
 }
