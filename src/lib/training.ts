@@ -1,3 +1,4 @@
+import { findDbExerciseByName } from './exerciseDb'
 import type { Equipment, Exercise, Goal, Level, Profile, SetEntry, Workout, WorkoutKind, WorkoutLog } from '../types'
 import type { Msg } from '../i18n'
 
@@ -288,15 +289,17 @@ export function sanitizePlan(input: unknown, profile: Pick<Profile, 'weightKg' |
       const name = String(e.name ?? '').trim().slice(0, 60)
       if (!name) return []
       const lib = EXERCISES.find((x) => x.name.toLowerCase() === name.toLowerCase())
+      // Not one of the built-in moves: try the 800+ exercise library (loaded by the caller) for photos and steps.
+      const db = lib ? undefined : findDbExerciseByName(name)
       const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `ex-${j}`
       return [{
-        id: lib?.id ?? slug,
+        id: lib?.id ?? db?.id ?? slug,
         name,
         sets: clamp(Math.round(Number(e.sets) || 3), 1, 10),
         reps: String(e.reps ?? '10').slice(0, 20),
         restSeconds: clamp(Math.round(Number(e.restSeconds) || 60), 0, 300),
-        category: String(e.category ?? lib?.category ?? 'General').slice(0, 30),
-        weighted: typeof e.weighted === 'boolean' ? e.weighted : lib?.weighted ?? false,
+        category: String(e.category ?? lib?.category ?? db?.category ?? 'General').slice(0, 30),
+        weighted: typeof e.weighted === 'boolean' ? e.weighted : lib?.weighted ?? db?.weighted ?? false,
         notes: e.notes ? String(e.notes).slice(0, 140) : lib?.notes,
       }]
     })

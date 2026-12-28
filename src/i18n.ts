@@ -17,6 +17,7 @@ import { ZH_PROGRESS } from './i18n/zh-progress'
 import { ZH_COACH } from './i18n/zh-coach'
 import { ZH_FOOD } from './i18n/zh-food'
 import { ZH_EXPHOTOS } from './i18n/zh-exphotos'
+import { ZH_EXDB } from './i18n/zh-exdb'
 import { EXERCISE_INFO } from './lib/exerciseInfo'
 import { setDateLocale } from './lib/dates'
 import type { Language } from './types'
@@ -70,7 +71,8 @@ export function translateServing(lang: Lang, label: string) {
 
 export function exerciseName(lang: Lang, id: string, fallback: string) {
   const base = id.replace(/-\d+$/, '')
-  return lang === 'zh' ? EXERCISE_INFO[base]?.zhName ?? translateContent(lang, fallback) : fallback
+  if (lang !== 'zh') return fallback
+  return EXERCISE_INFO[base]?.zhName ?? (base.startsWith('fdb-') ? ZH_EXDB[base.slice(4)] : undefined) ?? translateContent(lang, fallback)
 }
 
 export function useI18n() {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Library, Repeat2, Search } from 'lucide-react'
 import { useI18n } from '../../i18n'
+import { ZH_EXDB } from '../../i18n/zh-exdb'
 import { useStore } from '../../storeContext'
 import { EXERCISES } from '../../lib/training'
 import { loadExerciseDb, searchExerciseDb, type DbExercise } from '../../lib/exerciseDb'
@@ -23,7 +24,7 @@ export function SwapExerciseDialog({
   onApply: (replacement: Exercise) => void
 }) {
   const { state } = useStore()
-  const { t, tc, exName } = useI18n()
+  const { t, tc, exName, lang } = useI18n()
   const profile = state.profile
   const existing = new Set(workout.exercises.map((e) => e.id))
   const current = EXERCISES.find((e) => e.id === exercise.id)
@@ -38,7 +39,7 @@ export function SwapExerciseDialog({
 
   const [query, setQuery] = useState('')
   const [library, setLibrary] = useState<LibraryState>({ status: 'idle' })
-  const searching = query.trim().length >= 2
+  const searching = query.trim().length >= 2 || /[\u4e00-\u9fff]/.test(query)
 
   useEffect(() => {
     if (!searching || library.status !== 'idle') return
@@ -51,10 +52,11 @@ export function SwapExerciseDialog({
   const results = useMemo(() => {
     if (!searching || library.status !== 'ready') return []
     const exclude = new Set([exercise.id, ...existing])
-    return searchExerciseDb(library.db, query, { equipment: profile.equipment, level: profile.level, exclude, category: exercise.category })
+    const alias = lang === 'zh' ? (id: string) => ZH_EXDB[id.slice(4)] : undefined
+    return searchExerciseDb(library.db, query, { equipment: profile.equipment, level: profile.level, exclude, category: exercise.category, alias })
     // existing is derived from workout; recompute when it changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searching, library, query, profile.equipment, profile.level, exercise.id, exercise.category, workout])
+  }, [searching, library, query, profile.equipment, profile.level, exercise.id, exercise.category, workout, lang])
 
   const builtInMatches = searching
     ? candidates.filter((lib) => exName(lib.id, lib.name).toLowerCase().includes(query.trim().toLowerCase()) || lib.name.toLowerCase().includes(query.trim().toLowerCase()))
@@ -94,7 +96,7 @@ export function SwapExerciseDialog({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder={t('Search 800+ exercises (English names)')}
+          placeholder={t('Search 800+ exercises')}
           aria-label={t('Search the exercise library')}
           autoComplete="off"
           enterKeyHint="search"
@@ -140,7 +142,7 @@ export function SwapExerciseDialog({
                   <button type="button" className="dt-swap-option" onClick={() => pickLibrary(lib)}>
                     <img className="dt-swap-option-photo" src={`/exercise-db/img/${lib.id}-1.webp`} alt="" width={54} height={36} loading="lazy" decoding="async" />
                     <span>
-                      <strong>{lib.name}</strong>
+                      <strong>{exName(lib.id, lib.name)}</strong>
                       <small>{tc(lib.category)} · {t(lib.level)} · {lib.gear}</small>
                     </span>
                   </button>

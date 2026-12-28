@@ -61,7 +61,7 @@ export const ZH_TODAY: Record<string, string> = {
   'Replace {name} with:': '将「{name}」替换为：',
   'No alternatives available for your equipment and level yet.': '当前器械和水平下暂无可用替代动作。',
   'replaces this exercise': '将替换当前动作',
-  'Search 800+ exercises (English names)': '搜索 800+ 个动作（英文名）',
+  'Search 800+ exercises': '搜索 800+ 个动作（常用动作可搜中文）',
   'Search the exercise library': '搜索动作库',
   'Recommended': '推荐',
   'Exercise library': '动作库',

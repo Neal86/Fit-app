@@ -32,6 +32,7 @@ export const baseDbId = (id: string) => id.replace(/-\d+$/, '')
 
 let cache: Map<string, DbExercise> | null = null
 let pending: Promise<Map<string, DbExercise>> | null = null
+let byName: Map<string, DbExercise> | null = null
 
 export function loadExerciseDb(): Promise<Map<string, DbExercise>> {
   if (cache) return Promise.resolve(cache)
@@ -43,6 +44,7 @@ export function loadExerciseDb(): Promise<Map<string, DbExercise>> {
       })
       .then((data) => {
         cache = new Map(data.exercises.map((e) => [e.id, e]))
+        byName = null
         return cache
       })
       .catch((err) => {
@@ -62,6 +64,45 @@ export function cachedDbExercise(id: string): DbExercise | undefined {
 export function resetExerciseDbCache() {
   cache = null
   pending = null
+  byName = null
+}
+
+/** Lower case, no punctuation or bracketed notes, every word singular: "Barbell Squats" and "barbell squat" match. */
+export function canonicalExerciseName(name: string) {
+  return name
+    .toLowerCase()
+    .replace(/\(.*?\)/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => (w.length >= 3 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w))
+    .join(' ')
+}
+
+function nameIndex(db: Map<string, DbExercise>) {
+  const index = new Map<string, DbExercise>()
+  const usable = [...db.values()].filter((e) => e.photos)
+  // Exact names win over shortened variants such as "Barbell Bench Press" for "Barbell Bench Press - Medium Grip".
+  for (const e of usable) {
+    const key = canonicalExerciseName(e.name)
+    if (key && !index.has(key)) index.set(key, e)
+  }
+  for (const e of usable) {
+    const short = canonicalExerciseName(e.name.split(' - ')[0])
+    if (short && !index.has(short)) index.set(short, e)
+  }
+  return index
+}
+
+/**
+ * Finds a library exercise by its English name (as the AI plan writes it). Works only once the library is loaded;
+ * call loadExerciseDb() first. Undefined when nothing matches.
+ */
+export function findDbExerciseByName(name: string): DbExercise | undefined {
+  if (!cache) return undefined
+  if (!byName) byName = nameIndex(cache)
+  return byName.get(canonicalExerciseName(name))
 }
 
 export function dbPhotos(id: string): [string, string] {
@@ -90,17 +131,18 @@ const RANK: Record<Level, number> = { Beginner: 0, Intermediate: 1, Advanced: 2 
 export function searchExerciseDb(
   db: Map<string, DbExercise>,
   query: string,
-  opts: { equipment: Equipment; level: Level; exclude?: Set<string>; category?: string; limit?: number },
+  opts: { equipment: Equipment; level: Level; exclude?: Set<string>; category?: string; limit?: number; alias?: (id: string) => string | undefined },
 ): DbExercise[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   const out: { e: DbExercise; score: number }[] = []
   for (const e of db.values()) {
     if (!e.photos || opts.exclude?.has(e.id) || !e.equipment.includes(opts.equipment) || RANK[e.level] > RANK[opts.level]) continue
-    const name = e.name.toLowerCase()
+    const alias = opts.alias?.(e.id) ?? ''
+    const name = `${e.name.toLowerCase()} ${alias}`
     const hay = `${name} ${e.gear} ${e.primary.join(' ')} ${e.category.toLowerCase()}`
     if (!words.every((w) => hay.includes(w))) continue
     let score = 0
-    if (words.length && name.startsWith(words[0])) score += 3
+    if (words.length && (name.startsWith(words[0]) || alias.startsWith(words[0]))) score += 3
     if (words.every((w) => name.includes(w))) score += 2
     if (opts.category && e.category === opts.category) score += 1
     out.push({ e, score })
