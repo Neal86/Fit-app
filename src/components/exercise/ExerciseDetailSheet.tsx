@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { AlertTriangle, ExternalLink, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { EXERCISE_INFO, demoUrl } from '../../lib/exerciseInfo'
+import { dbMuscles, useDbExercise } from '../../lib/exerciseDb'
 import { muscleLabels, musclesFor } from '../../lib/muscles'
 import type { Exercise } from '../../types'
 import { CompactMuscleMap } from '../MuscleMap'
@@ -68,17 +69,18 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
   }, [])
 
   const info = EXERCISE_INFO[exercise.id.replace(/-\d+$/, '')]
+  const libRecord = useDbExercise(exercise.id)
   const name = exName(exercise.id, exercise.name)
   const guide = info?.[lang]
-  const muscles = musclesFor(exercise.id)
+  const muscles = libRecord ? dbMuscles(libRecord.primary) : musclesFor(exercise.id)
   const { family, group } = exerciseVisual(exercise.id, exercise.name)
   const primary = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
-  const secondary = SECONDARY_MUSCLES[family].filter((m) => !muscles.includes(m)).map((m) => muscleLabels[m][zh ? 1 : 0])
+  const secondary = (libRecord ? dbMuscles(libRecord.secondary) : SECONDARY_MUSCLES[family]).filter((m) => !muscles.includes(m)).map((m) => muscleLabels[m][zh ? 1 : 0])
   const names = primary
   const mapLabel = names.length
     ? t('Target muscles: {list}', { list: names.join(', ') })
     : t('Muscles: not mapped')
-  const cues = guide ? guide.steps : FALLBACK_CUES.map((cue) => t(cue))
+  const cues = guide ? guide.steps : libRecord?.steps.length ? libRecord.steps : FALLBACK_CUES.map((cue) => t(cue))
   const tip = guide ? guide.tip : exercise.notes
   const mistakes = COMMON_MISTAKES[family]
 

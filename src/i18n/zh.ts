@@ -910,7 +910,7 @@ export const ZH_CONTENT: Record<string, string> = {
   'Restore range of motion between training days.': '在训练日之间恢复关节活动度。',
   // categories
   'Full body': '全身', Chest: '胸部', Back: '背部', Shoulders: '肩部', Hamstrings: '腘绳肌', Glutes: '臀部', 'Rear delts': '三角肌后束',
-  'Upper back': '上背', Arms: '手臂', Calves: '小腿', Core: '核心', Cardio: '有氧', Spine: '脊柱', Hips: '髋部', 'Hip flexors': '髋屈肌', General: '综合',
+  'Upper back': '上背', Arms: '手臂', Calves: '小腿', Core: '核心', Cardio: '有氧', Spine: '脊柱', Hips: '髋部', Mobility: '灵活性', 'Hip flexors': '髋屈肌', General: '综合',
   // days & kinds
   Monday: '周一', Tuesday: '周二', Wednesday: '周三', Thursday: '周四', Friday: '周五', Saturday: '周六', Sunday: '周日',
 }

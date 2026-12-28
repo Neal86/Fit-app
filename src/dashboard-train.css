@@ -393,6 +393,13 @@
 .dt-swap-option-icon { display: inline-grid; place-items: center; width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--dt-soft); color: var(--dt-action); }
 .dt-swap-option strong { display: block; font-size: 15px; overflow-wrap: anywhere; }
 .dt-swap-option small { display: block; color: var(--dt-muted); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+/* FIT-PEER-04: search the 800+ exercise library from the swap dialog */
+.dt-swap-search { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 0 12px; min-height: 44px; border: 1px solid var(--dt-line, rgba(0,0,0,.12)); border-radius: 12px; background: var(--dt-soft); color: var(--dt-muted); }
+.dt-swap-search:focus-within { outline: 2px solid var(--dt-action); outline-offset: 1px; }
+.dt-swap-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 16px; color: inherit; outline: none; padding: 10px 0; }
+.dt-swap-heading { margin: 14px 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dt-muted); }
+.dt-swap-option-photo { width: 54px; height: 36px; flex: none; border-radius: 8px; object-fit: cover; background: var(--dt-soft); }
+.dt-swap-credit { display: flex; align-items: center; gap: 4px; margin: 10px 0 0; font-size: 11px; color: var(--dt-muted); }
 
 /* DailyActions / GoalCards restyle */
 .dt-actions { display: grid; gap: 14px; }
