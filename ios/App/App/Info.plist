@@ -69,7 +69,7 @@
 	<key>NSHealthShareUsageDescription</key>
 	<string>okifit reads your weight, steps, sleep, resting heart rate and heart-rate variability to keep your progress up to date and adjust training to your recovery. / okifit 会读取你的体重、步数、睡眠、静息心率和心率变异性，用来更新进度并根据恢复情况调整训练。</string>
 	<key>NSHealthUpdateUsageDescription</key>
-	<string>okifit does not write to Apple Health. / okifit 不会写入 Apple 健康。</string>
+	<string>okifit saves the workouts you finish (type, duration and active calories) to Apple Health. You can turn this off in okifit settings. / okifit 会把你完成的训练（类型、时长和活动消耗）写入 Apple 健康，可在 okifit 设置中关闭。</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Used to photograph meals and scan food barcodes. / 用于拍摄餐食照片和扫描食品条码。</string>
 	<key>NSPhotoLibraryUsageDescription</key>

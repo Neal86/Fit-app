@@ -17,6 +17,7 @@ import { formatTime, today } from '../lib/dates'
 import { LIGHT_LOAD, lighten, readiness } from '../lib/coach'
 import { fmtWeight, fromDisplayWeight, toDisplayWeight, wUnit } from '../lib/units'
 import { nativeSuccessFeedback } from '../native'
+import { shouldWriteWorkouts, writeWorkoutToHealth } from '../lib/healthWrite'
 import type { ActiveSession, Exercise, SetEntry } from '../types'
 
 function beep() {
@@ -146,17 +147,19 @@ export default function WorkoutSession() {
     const minutes = Math.max(1, Math.round(seconds / 60))
     const completedExerciseIds = workout.exercises.filter((e) => done.some((x) => x.exerciseId === e.id)).map((e) => e.id)
     const logId = uid()
+    const entry = {
+      id: logId, workoutId: workout.id, title: workout.title,
+      startedAt: new Date(session.startedAt).toISOString(), completedAt: new Date().toISOString(),
+      duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, state.profile.weightKg),
+      completedExerciseIds, sets: done, notes: session.notes.trim() || undefined, light: session.light,
+    }
     update((s) => ({
       ...s,
       activeSession: undefined,
-      logs: [{
-        id: logId, workoutId: workout.id, title: workout.title,
-        startedAt: new Date(session.startedAt).toISOString(), completedAt: new Date().toISOString(),
-        duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, s.profile.weightKg),
-        completedExerciseIds, sets: done, notes: session.notes.trim() || undefined, light: session.light,
-      }, ...s.logs],
+      logs: [entry, ...s.logs],
     }), t('Workout saved — {sets} sets in {min} min', { sets: done.length, min: minutes }))
     track('workout_complete')
+    if (shouldWriteWorkouts(state.preferences)) void writeWorkoutToHealth(entry, workout.kind)
     navigate(`/summary/${logId}`, { replace: true })
   }
 
