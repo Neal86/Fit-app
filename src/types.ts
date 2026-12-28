@@ -106,6 +106,8 @@ export type Checkin = { id: string; date: string; sleep: 1 | 2 | 3; energy: 1 | 
 /** Recovery data read from the health app (device only, not synced). */
 export type HealthDay = { date: string; sleepMin?: number; restingHr?: number; hrv?: number }
 
+export type MedDose = { id: string; date: string; medication: 'semaglutide' | 'tirzepatide' | 'liraglutide' | 'other'; doseMg: number; site?: 'abdomen' | 'thigh' | 'arm'; sideEffects?: string[]; note?: string; createdAt: string }
+
 export type WaterEntry = { id: string; date: string; ml: number }
 
 export type CoachAction = 'training' | 'short-workout' | 'food-log' | 'review' | 'shared-space'
@@ -155,6 +157,8 @@ export type Preferences = {
   proOfferSeen?: boolean
   /** Coach cards the user dismissed (ids include the week or day they apply to). */
   dismissedInsights?: string[]
+  /** Show the GLP-1 medication log on Progress. */
+  glp1Enabled?: boolean
 }
 
 export type Theme = 'auto' | 'light' | 'dark'
@@ -186,6 +190,7 @@ export type AppState = {
   coachChat: ChatMessage[]
   savedMeals: SavedMeal[]
   checkins: Checkin[]
+  medLog: MedDose[]
   activeSession?: ActiveSession
   /** Ids of deleted records, so a backup merge does not bring them back. */
   deleted: string[]

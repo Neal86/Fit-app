@@ -39,6 +39,7 @@ export function migrate(value: unknown): AppState | undefined {
     coachChat: arr(value.coachChat),
     savedMeals: arr(value.savedMeals),
     checkins: arr(value.checkins),
+    medLog: arr(value.medLog),
     activeSession: isObj(value.activeSession) ? (value.activeSession as AppState['activeSession']) : undefined,
     deleted: arr<string>(value.deleted),
     healthSteps: arr(value.healthSteps),
@@ -108,10 +109,11 @@ export function mergeStates(local: AppState, remote: AppState): AppState {
     measurements: byDate(unionById(local.measurements, remote.measurements, deleted, remoteNewer)),
     goals: unionById(local.goals, remote.goals, deleted, remoteNewer),
     checkins: unionById(local.checkins, remote.checkins, deleted, remoteNewer),
+    medLog: unionById(local.medLog, remote.medLog, deleted, remoteNewer),
     coachChat: unionById(local.coachChat, remote.coachChat, deleted, remoteNewer).sort((p, q) => p.createdAt.localeCompare(q.createdAt)).slice(-80),
     deleted: [...deleted].slice(-2000),
   }
 }
 
 /** True when the state holds nothing the user entered. */
-export const isPristine = (s: AppState) => !s.profile.onboardingComplete && !s.activeSession && [s.logs,s.foodLog,s.weightHistory,s.water,s.customFoods,s.coachChat,s.savedMeals,s.checkins,s.bodyFatHistory,s.goals,s.measurements,s.healthSteps,s.healthDaily].every(items => !items?.length)
+export const isPristine = (s: AppState) => !s.profile.onboardingComplete && !s.activeSession && [s.logs,s.foodLog,s.weightHistory,s.water,s.customFoods,s.coachChat,s.savedMeals,s.checkins,s.medLog,s.bodyFatHistory,s.goals,s.measurements,s.healthSteps,s.healthDaily].every(items => !items?.length)

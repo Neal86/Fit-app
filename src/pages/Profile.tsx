@@ -245,6 +245,7 @@ export default function ProfilePage() {
           <div className="field pref-lang"><span>{t('Language')}</span><Segmented label={t('Language')} value={state.preferences.language} onChange={setLanguage} options={[{ value: 'auto', label: t('Auto') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }, { value: 'es', label: 'Español' }]} /></div>
           <Toggle label={t('Reduce motion')} checked={state.preferences.reducedMotion} onChange={(v) => setPref('reducedMotion', v)} />
           <Toggle label={t('Sound when rest ends')} checked={state.preferences.soundEnabled} onChange={(v) => setPref('soundEnabled', v)} />
+          <Toggle label={t('GLP-1 medication tracking')} checked={!!state.preferences.glp1Enabled} onChange={(v) => setPref('glp1Enabled', v)} />
           {isNativeApp() && <>
             <Toggle label={t('Workout reminders')} hint={t('On your planned training days')} checked={state.preferences.remindersEnabled} onChange={(v) => void toggleReminders(v)} />
             {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, (lang === 'zh' ? 'zh' : 'en')) }} /></label>}
