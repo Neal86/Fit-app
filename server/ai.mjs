@@ -73,7 +73,7 @@ function contextBlock(context) {
 }
 
 export async function buildPlan(context, request, lang = 'en') {
-  const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
+  const langName = lang === 'zh' ? 'Simplified Chinese' : lang === 'es' ? 'Latin American Spanish' : 'English'
   const system = `You are an experienced strength and conditioning coach designing a weekly training plan.
 ${SAFETY}
 Design a plan that fits the user's goal, experience level, available equipment, sessions per week and minutes per session. Use well-known exercise names as written in the free-exercise-db library (for example "Barbell Squat", "Dumbbell Bench Press", "Seated Cable Rows", "Romanian Deadlift"). Prefer compound movements, include a warm-up note in descriptions, and balance push, pull, legs and core across the week. Respect anything the user says about injuries or preferences.
@@ -94,7 +94,7 @@ const CONFIDENCE = new Set(['high', 'medium', 'low'])
 
 export async function estimateFood({ text, image, lang = 'en', model, detail = process.env.AI_IMAGE_DETAIL || 'auto' }) {
   const cfg = aiConfig()
-  const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
+  const langName = lang === 'zh' ? 'Simplified Chinese' : lang === 'es' ? 'Latin American Spanish' : 'English'
   const system = `You are a nutrition analyst who knows home cooking and restaurant food from every cuisine, especially Chinese (all regional styles), Japanese, Korean, Southeast Asian and Indian food as well as Western food. Estimate the foods and portions, then the calories and macronutrients for each item, using typical recipes and USDA / China Food Composition style reference values.
 Reply with ONLY a JSON object: {"items":[{"name":"short food name in ${langName}","grams":250,"kcal":420,"protein":25,"carbs":40,"fat":15,"confidence":"high|medium|low","note":"optional, max 12 words, the main assumption in ${langName}"}]}
 Rules:

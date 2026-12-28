@@ -1,4 +1,5 @@
-import { confirmAiRequest } from '../lib/aiConsent'
+import { confirmAiRequest } from '../lib/aiConsent'
+import { ES_FOODS } from '../i18n/es'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Camera, Mic, MicOff, PackagePlus, RefreshCw, ScanBarcode, Search, Sparkles, Users, UtensilsCrossed, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
@@ -75,7 +76,7 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
   const { t, ts, lang } = useI18n()
   const { update } = useStore()
   const zh = lang === 'zh'
-  const fname = (f: CustomFood) => (zh && f.zh ? f.zh : f.name)
+  const fname = (f: CustomFood) => (zh && f.zh ? f.zh : lang === 'es' ? ES_FOODS[f.id] ?? f.name : f.name)
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<CustomFood>()
   const [servings, setServings] = useState(1)

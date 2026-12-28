@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Library, Repeat2, Search } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { ZH_EXDB } from '../../i18n/zh-exdb'
+import { ES_EXDB } from '../../i18n/es'
 import { useStore } from '../../storeContext'
 import { EXERCISES } from '../../lib/training'
 import { loadExerciseDb, searchExerciseDb, type DbExercise } from '../../lib/exerciseDb'
@@ -52,7 +53,7 @@ export function SwapExerciseDialog({
   const results = useMemo(() => {
     if (!searching || library.status !== 'ready') return []
     const exclude = new Set([exercise.id, ...existing])
-    const alias = lang === 'zh' ? (id: string) => ZH_EXDB[id.slice(4)] : undefined
+    const alias = lang === 'zh' ? (id: string) => ZH_EXDB[id.slice(4)] : lang === 'es' ? (id: string) => ES_EXDB[id.slice(4)] : undefined
     return searchExerciseDb(library.db, query, { equipment: profile.equipment, level: profile.level, exclude, category: exercise.category, alias })
     // existing is derived from workout; recompute when it changes
     // eslint-disable-next-line react-hooks/exhaustive-deps

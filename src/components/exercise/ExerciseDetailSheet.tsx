@@ -71,7 +71,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
   const info = EXERCISE_INFO[exercise.id.replace(/-\d+$/, '')]
   const libRecord = useDbExercise(exercise.id)
   const name = exName(exercise.id, exercise.name)
-  const guide = info?.[lang]
+  const guide = info?.[(lang === 'zh' ? 'zh' : 'en')]
   const muscles = libRecord ? dbMuscles(libRecord.primary) : musclesFor(exercise.id)
   const { family, group } = exerciseVisual(exercise.id, exercise.name)
   const primary = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
@@ -155,7 +155,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
         </div>
 
         <div className="ev-sheet-actions">
-          <a className="ev-sheet-link" href={demoUrl(exercise.name, lang, info?.zhName)} target="_blank" rel="noreferrer">
+          <a className="ev-sheet-link" href={demoUrl(exercise.name, (lang === 'zh' ? 'zh' : 'en'), info?.zhName)} target="_blank" rel="noreferrer">
             <ExternalLink size={16} aria-hidden="true" />
             {lang === 'zh' ? t('Watch demos on Bilibili') : t('Watch demos on YouTube')}
           </a>

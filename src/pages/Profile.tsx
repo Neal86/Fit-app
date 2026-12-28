@@ -112,11 +112,11 @@ export default function ProfilePage() {
 
   const setLanguage = (v: Language) => {
     update((s) => ({ ...s, preferences: { ...s.preferences, language: v } }))
-    if (v !== 'auto') track(v === 'zh' ? 'lang_zh' : 'lang_en')
+    if (v !== 'auto') track(v === 'zh' ? 'lang_zh' : v === 'es' ? 'lang_es' : 'lang_en')
   }
 
   const toggleReminders = async (on: boolean) => {
-    const ok = await scheduleReminders(on, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), state.preferences.reminderTime, lang)
+    const ok = await scheduleReminders(on, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), state.preferences.reminderTime, (lang === 'zh' ? 'zh' : 'en'))
     if (on && !ok) { notify(t('Notifications are blocked. Enable them in system settings.')); return }
     setPref('remindersEnabled', on, on ? t('Workout reminders on') : t('Reminders off'))
   }
@@ -242,12 +242,12 @@ export default function ProfilePage() {
         <div className="panel">
           <SectionTitle title={t('Preferences')} />
           <div className="field pref-lang"><span>{t('Appearance')}</span><Segmented label={t('Appearance')} value={state.preferences.theme ?? 'auto'} onChange={(v: Theme) => setPref('theme', v)} options={[{ value: 'auto', label: t('Auto') }, { value: 'light', label: t('Light') }, { value: 'dark', label: t('Dark') }]} /></div>
-          <div className="field pref-lang"><span>{t('Language')}</span><Segmented label={t('Language')} value={state.preferences.language} onChange={setLanguage} options={[{ value: 'auto', label: t('Auto') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]} /></div>
+          <div className="field pref-lang"><span>{t('Language')}</span><Segmented label={t('Language')} value={state.preferences.language} onChange={setLanguage} options={[{ value: 'auto', label: t('Auto') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }, { value: 'es', label: 'Español' }]} /></div>
           <Toggle label={t('Reduce motion')} checked={state.preferences.reducedMotion} onChange={(v) => setPref('reducedMotion', v)} />
           <Toggle label={t('Sound when rest ends')} checked={state.preferences.soundEnabled} onChange={(v) => setPref('soundEnabled', v)} />
           {isNativeApp() && <>
             <Toggle label={t('Workout reminders')} hint={t('On your planned training days')} checked={state.preferences.remindersEnabled} onChange={(v) => void toggleReminders(v)} />
-            {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, lang) }} /></label>}
+            {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, (lang === 'zh' ? 'zh' : 'en')) }} /></label>}
           </>}
           <label className="inline-field">{t('Daily water goal (L)')}<input type="number" min={0.5} max={6} step={0.25} value={state.preferences.waterTargetMl / 1000} onChange={(e) => setPref('waterTargetMl', Math.round(Number(e.target.value) * 1000))} /></label>
         </div>
