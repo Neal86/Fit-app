@@ -3,8 +3,9 @@ import { Trash2 } from 'lucide-react'
 import { uid, useStore } from '../storeContext'
 import { useI18n } from '../i18n'
 import { Modal } from './ui'
-import { addDays, daysBetween, shortDate, today } from '../lib/dates'
+import { daysBetween, shortDate, today } from '../lib/dates'
 import type { MedDose } from '../types'
+import { nextDoseDate, sortDoses } from '../lib/glp1'
 import '../glp1.css'
 
 const MEDS: MedDose['medication'][] = ['semaglutide', 'tirzepatide', 'liraglutide', 'other']
@@ -18,13 +19,6 @@ const SITES: NonNullable<MedDose['site']>[] = ['abdomen', 'thigh', 'arm']
 const SITE_LABEL: Record<NonNullable<MedDose['site']>, string> = { abdomen: 'Abdomen', thigh: 'Thigh', arm: 'Arm' }
 const EFFECTS = ['Nausea', 'Constipation', 'Fatigue', 'Reduced appetite', 'Heartburn'] as const
 
-export function nextDoseDate(d: Pick<MedDose, 'medication' | 'date'>) {
-  return addDays(d.date, d.medication === 'liraglutide' ? 1 : 7)
-}
-
-export function sortDoses(list: MedDose[]) {
-  return [...list].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
-}
 
 export function Glp1Card() {
   const { state, update } = useStore()

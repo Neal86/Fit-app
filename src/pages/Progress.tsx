@@ -35,7 +35,7 @@ export default function Progress() {
       <PageHeader eyebrow={t('Analytics')} title={t('Your progress')} subtitle={t('Consistency, strength and body-weight trends over time.')} />
 
       <WeightChart />
-      {state.preferences.glp1Enabled && <Glp1Card />}
+      {state.profile.glp1 && <Glp1Card />}
 
       <div className="stats-grid pv-stats">
         <Stat icon={<Dumbbell />} label={t('Total sessions')} value={String(state.logs.length)} />

@@ -157,8 +157,6 @@ export type Preferences = {
   proOfferSeen?: boolean
   /** Coach cards the user dismissed (ids include the week or day they apply to). */
   dismissedInsights?: string[]
-  /** Show the GLP-1 medication log on Progress. */
-  glp1Enabled?: boolean
 }
 
 export type Theme = 'auto' | 'light' | 'dark'

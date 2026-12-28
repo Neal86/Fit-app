@@ -51,7 +51,8 @@ afterEach(() => cleanup())
 function seed(glp1Enabled?: boolean, mutate?: (state: AppState) => void) {
   const state = createInitialState()
   state.profile = { ...state.profile, name: 'Sam', onboardingComplete: true }
-  state.preferences = { ...state.preferences, language: 'en', glp1Enabled }
+  state.preferences = { ...state.preferences, language: 'en' }
+  state.profile = { ...state.profile, glp1: glp1Enabled }
   mutate?.(state)
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
   return state
