@@ -13,7 +13,7 @@ import type { PersonalGoal } from '../types'
 
 export function GoalCards() {
   const { state, update }=useStore()
-  const { t, lang }=useI18n()
+  const { t }=useI18n()
   const [kind,setKind]=useState<PersonalGoal['kind']>('weight')
   const [target,setTarget]=useState('')
   const [weight,setWeight]=useState('')
@@ -63,7 +63,7 @@ export function GoalCards() {
       <progress aria-label={names[r.goal.kind]} value={r.achieved?100:r.progress} max={100}/>
       <p>{r.achieved?t('🎯 Goal achieved! Your share card is ready.'):t('Keep logging. Your achievement will appear here.')}</p>
       {r.achieved&&<button className="primary-button" onClick={()=>setSelected(r.goal.id)}>{t('Create achievement card')}</button>}
-      {r.goal.kind==='bmi'&&<small>{t('Calculated using goal-start height: {n} cm.', { n: r.goal.heightCm })}</small>}
+      {r.goal.kind==='bmi'&&<small>{t('Calculated using goal-start height: {n} cm.', { n: r.goal.heightCm ?? '-' })}</small>}
       {r.goal.id!=='profile-weight-goal'&&<button className="link-button" onClick={()=>{if(confirm(t('Delete this goal?')))update(s=>({...s,goals:s.goals.filter(g=>g.id!==r.goal.id),deleted:[...s.deleted,r.goal.id]}))}}>{t('Delete goal')}</button>}
     </article>)}</div>
     {chosen&&<GoalPreview key={chosen.goal.id} result={chosen} onClose={()=>setSelected(undefined)}/>}

@@ -1,4 +1,4 @@
-import { translate, type Lang } from './i18n'
+import { translate, type Lang } from '../i18n'
 
 /** Ask before the action mutates chat history, compresses a photo or sends data. */
 export function confirmAiRequest(lang: string, kind: 'photo' | 'food' | 'coach' | 'plan' | 'review') {
