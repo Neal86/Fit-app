@@ -15,13 +15,14 @@ import './native.css'
 import './app.css'
 
 import { captureReferral } from './lib/social'
+import { resolveLang, translate } from './i18n'
 captureReferral()
 try {
   const invite = new URL(window.location.href).searchParams.get('join')
   if (window.location.pathname === '/challenges' && invite && /^[a-f0-9]{32}$/.test(invite)) sessionStorage.setItem('oki-challenge-invite', invite)
 } catch { /* storage unavailable */ }
 
-const zh = navigator.language.toLowerCase().startsWith('zh')
+const appLang = resolveLang(undefined)
 
 class ErrorBoundary extends React.Component<React.PropsWithChildren, { hasError: boolean }> {
   state = { hasError: false }
@@ -40,9 +41,9 @@ class ErrorBoundary extends React.Component<React.PropsWithChildren, { hasError:
         <main className="fatal-error">
           <div>
             <strong>okifit</strong>
-            <h1>{zh ? '出了点问题' : 'Something went wrong.'}</h1>
-            <p>{zh ? '你的数据仍保存在本设备上，重新加载通常就能恢复。' : 'Your saved fitness data is still on this device. Reloading usually fixes this.'}</p>
-            <button onClick={() => window.location.reload()}>{zh ? '重新加载' : 'Reload app'}</button>
+            <h1>{translate(appLang, 'Something went wrong.')}</h1>
+            <p>{translate(appLang, 'Your saved fitness data is still on this device. Reloading usually fixes this.')}</p>
+            <button onClick={() => window.location.reload()}>{translate(appLang, 'Reload app')}</button>
           </div>
         </main>
       )

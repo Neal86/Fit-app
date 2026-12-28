@@ -1,5 +1,6 @@
 import type { AppState, PersonalGoal } from '../types'
 import { localDate, today } from './dates'
+import { translate, type Lang } from '../i18n'
 
 export function bmi(weightKg: number, heightCm: number): number | undefined {
   if (!Number.isFinite(weightKg) || !Number.isFinite(heightCm) || weightKg <= 0 || heightCm <= 0) return undefined
@@ -48,15 +49,16 @@ export function allGoals(state: AppState): PersonalGoal[] {
 }
 export type GoalResult = NonNullable<ReturnType<typeof goalResult>>
 export type CardOptions = { values: boolean; chart: boolean; elapsed: boolean; photo?: string }
-export function cardLines(result: GoalResult, options: CardOptions, zh: boolean, imperial = false) {
+export function cardLines(result: GoalResult, options: CardOptions, zhOrLang: boolean | Lang, imperial = false) {
+  const l: Lang = typeof zhOrLang === 'boolean' ? (zhOrLang ? 'zh' : 'en') : zhOrLang
   const { goal, achieved } = result
   if (!achieved) throw new Error('Goal not achieved')
-  const name = ({ weight:zh?'体重目标达成':'Weight goal achieved',bmi:zh?'BMI 目标达成':'BMI goal achieved',bodyFat:zh?'体脂率目标达成':'Body fat goal achieved',workouts:zh?'训练目标达成':'Training goal achieved' })[goal.kind]
+  const name = ({ weight:translate(l,'Weight goal achieved'),bmi:translate(l,'BMI goal achieved'),bodyFat:translate(l,'Body fat goal achieved'),workouts:translate(l,'Training goal achieved') })[goal.kind]
   const format = (n:number) => goal.kind === 'workouts' ? String(n) : (goal.kind === 'weight' && imperial ? n*2.2046226218 : n).toFixed(1)
-  const unit = goal.kind === 'weight' ? (imperial?'lb':'kg') : goal.kind === 'bodyFat' ? '%' : goal.kind === 'workouts' ? (zh?'次':'workouts') : 'BMI'
+  const unit = goal.kind === 'weight' ? (imperial?'lb':'kg') : goal.kind === 'bodyFat' ? '%' : goal.kind === 'workouts' ? translate(l,'workouts') : 'BMI'
   const days = Math.max(1, Math.round((Date.parse(achieved.date)-Date.parse(goal.started))/86400000)+1)
-  return { title: options.values ? name : (zh?'我完成了自己的目标':'I reached my personal goal'),
-    detail: options.values ? `${format(goal.start)} → ${format(achieved.value)} ${unit}` : (zh?'每一次坚持，都算数':'Every step counts'),
-    elapsed: options.elapsed ? (zh?`坚持 ${days} 天`:`${days} ${days === 1 ? 'day' : 'days'} since setting this goal`) : '',
-    source: options.values ? goal.kind === 'bmi' ? (zh?'根据记录体重和设定目标时的身高计算；BMI ≠ 体脂率':'Calculated from logged weight and goal-start height; BMI ≠ body fat') : achieved.source === 'device' ? (zh?'来源：设备读数（用户记录/导入）':'Source: device reading (entered/imported)') : (zh?'来源：用户记录':'Source: user logs') : '' }
+  return { title: options.values ? name : translate(l,'I reached my personal goal'),
+    detail: options.values ? `${format(goal.start)} → ${format(achieved.value)} ${unit}` : translate(l,'Every step counts'),
+    elapsed: options.elapsed ? translate(l, days === 1 ? '{n} day since setting this goal' : '{n} days since setting this goal', { n: days }) : '',
+    source: options.values ? goal.kind === 'bmi' ? translate(l,'Calculated from logged weight and goal-start height; BMI ≠ body fat') : achieved.source === 'device' ? translate(l,'Source: device reading (entered/imported)') : translate(l,'Source: user logs') : '' }
 }

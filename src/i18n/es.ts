@@ -5,12 +5,14 @@ import exdb from './es/exdb.json'
 import exinfo from './es/exinfo.json'
 import foods from './es/foods.json'
 import content from './es/content.json'
+import inline from './es/inline.json'
 
 /** Spanish (neutral Latin American) UI strings keyed by the English source text (FIT-PEER-10). */
 export const ES: Record<string, string> = {
   ...ui1,
   ...ui2,
   ...ui3,
+  ...inline,
   'Switch to Spanish': 'Cambiar a español',
   'Save workouts to the health app': 'Guardar entrenamientos en la app de salud',
   'Adds each finished workout with its type, duration and calories': 'Agrega cada entrenamiento terminado con su tipo, duración y calorías',

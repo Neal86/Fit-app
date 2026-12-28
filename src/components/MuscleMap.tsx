@@ -56,7 +56,7 @@ export function CompactMuscleMap({
 
 export function MuscleMap() {
   const { state } = useStore()
-  const { lang, exName } = useI18n()
+  const { t, lang, exName } = useI18n()
   const zh = lang === 'zh'
   const [selected, setSelected] = useState<Muscle>('chest')
   const activity = muscleActivity(state.logs)
@@ -88,10 +88,10 @@ export function MuscleMap() {
   return (
     <section className="panel muscle-panel dt-muscle-panel">
       <SectionTitle
-        title={zh ? '肌肉训练分布' : 'Muscle activity'}
-        subtitle={zh ? '过去7天已完成的训练组数；不是医学恢复评分。' : 'Completed sets in the last 7 days; not a medical recovery score.'}
+        title={t('Muscle activity')}
+        subtitle={t('Completed sets in the last 7 days; not a medical recovery score.')}
       />
-      <div className="muscle-figures">{render(FRONT, zh ? '正面' : 'Front')}{render(BACK, zh ? '背面' : 'Back')}</div>
+      <div className="muscle-figures">{render(FRONT, t('Front'))}{render(BACK, t('{b}Back', { b: '' }))}</div>
       <div className="muscle-select">
         {MUSCLES.map((m) => (
           <button
@@ -106,10 +106,10 @@ export function MuscleMap() {
         ))}
       </div>
       <div className="muscle-detail">
-        <h3>{label(selected)} · {record.sets} {zh ? '组' : 'sets'}</h3>
-        <p>{record.last ? (zh ? '最近训练：' : 'Last trained: ') + new Date(record.last).toLocaleDateString(zh ? 'zh-CN' : 'en-US') : (zh ? '暂无已记录的训练组。' : 'No recorded sets yet.')}</p>
-        <p>{zh ? '可选动作：' : 'Exercise ideas: '}{EXERCISES.filter((e) => musclesFor(e.id).includes(selected) && e.equipment.includes(state.profile.equipment) && ranks[e.minLevel] <= ranks[state.profile.level]).slice(0, 4).map((e) => exName(e.id, e.name)).join(' · ') || '—'}</p>
-        <small>{zh ? '一组复合动作可能涉及多个肌群；不包含无法识别的动作。' : 'Compound sets may count toward multiple muscles. Unmapped exercises are excluded.'}</small>
+        <h3>{label(selected)} · {record.sets} {t('sets')}</h3>
+        <p>{record.last ? t('Last trained: ') + new Date(record.last).toLocaleDateString(zh ? 'zh-CN' : 'en-US') : t('No recorded sets yet.')}</p>
+        <p>{t('Exercise ideas: ')}{EXERCISES.filter((e) => musclesFor(e.id).includes(selected) && e.equipment.includes(state.profile.equipment) && ranks[e.minLevel] <= ranks[state.profile.level]).slice(0, 4).map((e) => exName(e.id, e.name)).join(' · ') || '—'}</p>
+        <small>{t('Compound sets may count toward multiple muscles. Unmapped exercises are excluded.')}</small>
       </div>
     </section>
   )
