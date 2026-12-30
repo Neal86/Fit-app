@@ -38,7 +38,7 @@ afterEach(() => {
   writeText.mockClear()
 })
 
-function setup() {
+function setup(pro = true, upgrades: string[] = []) {
   const base = createInitialState()
   const initial: AppState = {
     ...base,
@@ -66,8 +66,8 @@ function setup() {
       syncStatus: 'local',
       syncNow: async () => undefined,
       ai: { enabled: false, vision: false },
-      isPro: false,
-      showUpgrade: () => undefined,
+      isPro: pro,
+      showUpgrade: (reason?: string) => { upgrades.push(reason ?? '') },
       refreshAccount: async () => undefined,
       adoptSession: () => undefined,
     }), [state])
@@ -148,5 +148,25 @@ describe('meal plan sheet', () => {
       const after = (within(dialog).getByRole('heading', { name: 'Lunch' }).closest('section') as HTMLElement).textContent
       expect(after).not.toBe(before)
     })
+  })
+})
+
+describe('meal plan Pro gate', () => {
+  it('free users see a Pro badge and the upgrade sheet instead of the plan', async () => {
+    const upgrades: string[] = []
+    setup(false, upgrades)
+    const button = await screen.findByRole('button', { name: 'Meal plan' })
+    expect(button.querySelector('.pro-badge')).toBeTruthy()
+    fireEvent.click(button)
+    expect(upgrades).toEqual(['Meal plans and shopping lists are part of Pro.'])
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(localStorage.getItem(MEALPLAN_STORAGE_KEY)).toBeNull()
+  })
+
+  it('Pro users open the plan without a badge', async () => {
+    setup(true)
+    const button = await screen.findByRole('button', { name: 'Meal plan' })
+    expect(button.querySelector('.pro-badge')).toBeNull()
+    await openPlan()
   })
 })

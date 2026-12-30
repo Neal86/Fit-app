@@ -1,4 +1,4 @@
-package com.oakifit.app;
+package com.okimonkey.okifit;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;

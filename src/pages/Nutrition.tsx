@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CalendarDays, ChevronLeft, ChevronRight, RefreshCw, Sparkles } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
 import { useI18n } from '../i18n'
 import { track } from '../lib/telemetry'
@@ -34,7 +34,7 @@ const mealForNow = (): Meal => {
 }
 
 export default function Nutrition() {
-  const { state, update, notify, syncStatus, syncNow } = useStore()
+  const { state, update, notify, syncStatus, syncNow, isPro, showUpgrade } = useStore()
   const { t, locale } = useI18n()
   const [editing, setEditing] = useState<FoodEntry>()
   const [portion, setPortion] = useState('')
@@ -147,8 +147,8 @@ export default function Nutrition() {
             onCopyYesterday={copyYesterday}
           />
 
-          <button type="button" className="fv-btn fv-btn-soft" onClick={() => setPlanOpen(true)}><CalendarDays size={16} aria-hidden="true" />{t('Meal plan')}</button>
-          {planOpen && <MealPlanSheet targets={{ kcal: targets.kcal, protein: targets.protein }} onLog={(items, meal) => addEntries(items, meal)} onClose={() => setPlanOpen(false)} />}
+          <button type="button" className="fv-btn fv-btn-soft" onClick={() => (isPro ? setPlanOpen(true) : showUpgrade(t('Meal plans and shopping lists are part of Pro.')))}><CalendarDays size={16} aria-hidden="true" />{t('Meal plan')}{!isPro && <span className="pro-badge small" aria-hidden="true"><Sparkles size={10} />PRO</span>}</button>
+          {planOpen && isPro && <MealPlanSheet targets={{ kcal: targets.kcal, protein: targets.protein }} onLog={(items, meal) => addEntries(items, meal)} onClose={() => setPlanOpen(false)} />}
 
           {entries.length === 0 && <DayGhost />}
 

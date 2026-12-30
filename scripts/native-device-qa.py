@@ -1,7 +1,7 @@
 """Human-in-the-loop native acceptance, never an emulator or a substitute for OS permission UI."""
 import argparse, json, subprocess, sys, re, datetime
 from pathlib import Path
-PACKAGE='com.oakifit.app'
+PACKAGE='com.okimonkey.okifit'
 VERSION='4.7.0'
 BUILD='40700'
 CASES=[

@@ -1,5 +1,5 @@
 # OkiFit 4.7.0 — console-ready text and data-safety decision sheet
-Status: prepared for operator entry, **submission blocked** until the identified evidence is supplied. Product ID com.oakifit.app, build 40700 (confirm availability; do not overwrite an uploaded build). Production baseline d9b20acef10337f889e303ae7e749633349e7032; do not confuse with staging SHA or a newly built unsigned archive.
+Status: prepared for operator entry, **submission blocked** until the identified evidence is supplied. Product ID com.okimonkey.okifit, build 40700 (confirm availability; do not overwrite an uploaded build). Production baseline d9b20acef10337f889e303ae7e749633349e7032; do not confuse with staging SHA or a newly built unsigned archive.
 
 ## Paste-ready listing
 | Field | en-US | zh-Hans |

@@ -37,7 +37,7 @@ The iOS target opens in Xcode and the Android target opens in Android Studio.
 ## Application identity
 
 - App name: okifit
-- Bundle / application ID: `com.oakifit.app`
+- Bundle / application ID: `com.okimonkey.okifit`
 - Web output: `dist`
 - iOS deployment target: use the current Capacitor-supported minimum
 - Android target SDK: use the current Google Play requirement at release time
@@ -77,7 +77,7 @@ Use the included Dockerfile, expose port `3000`, use `/healthz` as the health en
 
 ## Store subscription setup
 
-1. Create monthly and yearly subscriptions in App Store Connect and Google Play for `com.oakifit.app`. Set pricing and territories in the stores.
+1. Create monthly and yearly subscriptions in App Store Connect and Google Play for `com.okimonkey.okifit`. Set pricing and territories in the stores.
 2. Add both apps to RevenueCat, connect store credentials, and attach the products to entitlement `pro` and the current offering. Use the “keep with original App User ID” restore-transfer policy for this account-based app.
 3. Put v1 server secret and iOS/Android public SDK keys in the server environment; never bundle the secret. Configure webhook `/api/revenuecat/webhook` with `Authorization: Bearer <REVENUECAT_WEBHOOK_SECRET>`.
 4. Test sandbox purchases on an isolated staging backend with `REVENUECAT_ALLOW_SANDBOX=1`. Verify purchase, restore on another device, cancellation, expiry, refund, logout/account switching and double-subscription prevention. Production keeps sandbox disabled.

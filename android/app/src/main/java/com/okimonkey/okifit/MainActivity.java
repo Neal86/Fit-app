@@ -1,4 +1,4 @@
-package com.oakifit.app;
+package com.okimonkey.okifit;
 import android.content.Intent;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
