@@ -18,32 +18,32 @@ State legend: L loading/busy, E empty, X error, P permission, O offline, S succe
 | # | Screen (route / component) | Feature | Design frame | L | E | X | P | O | S | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1 | Landing `/` (signed-out) | Offer, compare, CTA | r9 Web landing; UIUX-2.0 P0 | n/a | n/a | n/a | n/a | ok | ok | landing.test, landing-paywall.test, a11y-r9.test |
-| 2 | Onboarding | Goal, body data, plan | r9 iOS onboarding steps | ok | ok | gap | n/a | ok | ok | onboarding.test, onboarding-polish.test, core-e2e |
-| 3 | Sign-in / register / forgot (AuthForm) | Optional account + sync | r9 account sheet | lane | n/a | lane | n/a | lane | lane | c4-auth (src/auth-states.test.tsx) |
-| 4 | Account link `/profile` (AccountLink) | Link guest data to account | r9 settings | n/a | n/a | lane | n/a | n/a | lane | c4-auth |
-| 5 | Delete account (DeleteAccount) | Store requirement | r9 settings | lane | n/a | lane | n/a | n/a | lane | c4-auth |
+| 2 | Onboarding | Goal, body data, plan | r9 iOS onboarding steps | ok | ok | n/a (local, steppers clamp) | n/a | ok | ok | onboarding.test, onboarding-polish.test, core-e2e |
+| 3 | Sign-in / register / forgot (AuthForm) | Optional account + sync | r9 account sheet | ok | n/a | ok | n/a | ok | ok | c4-auth (src/auth-states.test.tsx) |
+| 4 | Account link `/profile` (AccountLink) | Link guest data to account | r9 settings | n/a | n/a | ok | n/a | n/a | ok | c4-auth |
+| 5 | Delete account (DeleteAccount) | Store requirement | r9 settings | ok | n/a | ok | n/a | n/a | ok | c4-auth |
 | 6 | Today `/` (Dashboard) | Rings, actions, today's workout | r9 Today; UIUX-2.0 P0 | ok | ok | n/a | n/a | ok | ok | dashboard-train.test, core-e2e |
 | 7 | Food `/nutrition` | Log meals, water, macros | r9 Food | ok | ok | ok | n/a | ok | ok | food-cal, food-visual, a11y-r9, core-e2e |
-| 8 | AddFood (search/AI/photo/barcode/manual) | USDA DB, AI, barcode | r9 Food add sheet | ok | ok | ok | gap[N camera] | lane | ok | fooddb.test, food-cal.test, c4-dialogs |
+| 8 | AddFood (search/AI/photo/barcode/manual) | USDA DB, AI, barcode | r9 Food add sheet | ok | ok | ok | gap[N camera] | ok | ok | fooddb.test, food-cal.test, c4-dialogs |
 | 9 | Label photo (LabelPhotoButton) | Nutrition label OCR via /api/ai | r9 Food add sheet | ok | n/a | ok | n/a (file input) | gap | ok | label-photo.test |
-| 10 | QuickAdd | Fast calories | r9 Food | n/a | lane | lane | n/a | n/a | lane | c4-dialogs |
-| 11 | Meal plan + shopping (MealPlanSheet) Pro | Weekly plan, list | r9 Food plan sheet | n/a | ok | gap | n/a | n/a | ok | mealplan-ui.test, c4-pay (Pro gate) |
+| 10 | QuickAdd | Fast calories | r9 Food | n/a | ok | ok | n/a | n/a | ok | c4-dialogs |
+| 11 | Meal plan + shopping (MealPlanSheet) Pro | Weekly plan, list | r9 Food plan sheet | n/a | ok | n/a (local; clipboard failure caught) | n/a | n/a | ok | mealplan-ui.test, c4-pay (Pro gate) |
 | 12 | Train `/train` | Plan, library, recovery map | r9 Train | n/a | ok | ok | n/a | ok | ok | dashboard-train, exercise-visual, a11y-r9 |
-| 13 | SwapExerciseDialog | 850-move library search | r9 Train swap | lane | lane | lane | n/a | n/a | lane | c4-dialogs, exercise-db-i18n.test |
+| 13 | SwapExerciseDialog | 850-move library search | r9 Train swap | ok | ok | ok | n/a | n/a | ok | c4-dialogs, exercise-db-i18n.test |
 | 14 | ExerciseDetailSheet | Steps, photos, zh/es | r9 exercise detail | n/a | n/a | n/a | n/a | n/a | ok | exercise-db-i18n, exercise-photos, train-motion |
-| 15 | Workout session `/train/:id` | Log sets, rest timer | r9 session | n/a | lane | n/a | n/a | ok(global) | lane | c4-workout, core-e2e (log) |
-| 16 | Workout summary `/summary/:logId` | Saved, share, health write [N] | r9 summary | n/a | n/a | n/a | gap[N health] | n/a | lane | c4-workout; health write unit tests |
+| 15 | Workout session `/train/:id` | Log sets, rest timer | r9 session | n/a | ok | n/a | n/a | ok(global) | ok | c4-workout, core-e2e (log) |
+| 16 | Workout summary `/summary/:logId` | Saved, share, health write [N] | r9 summary | n/a | n/a | n/a | gap[N health] | n/a | ok | c4-workout; health write unit tests |
 | 17 | Progress `/progress` | Weight, PRs, streak, GLP-1 | r9 Progress | ok | ok | n/a | n/a | ok | ok | progress-visual, glp1.test, paywall-proof |
 | 18 | Coach `/coach` | AI chat (sign-in needed) | r9 Coach | ok | ok | ok | n/a | ok | ok | coach-chat, coach-guest, coach-mobile |
 | 19 | Pro `/pro` + PlanPicker | Plans, yearly saving | r9 paywall; UIUX-2.0 P1 | n/a | n/a | ok | n/a | n/a | ok | landing-paywall, paywall-proof, c4-pay |
-| 20 | UpgradeSheet | Pro gate prompt | r9 paywall sheet | n/a | n/a | n/a | n/a | n/a | lane | c4-pay |
-| 21 | NativePro [N] | Store purchase / restore | r9 iOS paywall | lane | n/a | lane | n/a | n/a | lane | c4-pay (mocked store) |
+| 20 | UpgradeSheet | Pro gate prompt | r9 paywall sheet | n/a | n/a | n/a | n/a | n/a | ok | c4-pay |
+| 21 | NativePro [N] | Store purchase / restore | r9 iOS paywall | ok | n/a | ok | n/a | n/a | ok | c4-pay (mocked store) |
 | 22 | Profile `/profile` | Settings, language, units | r9 settings | n/a | n/a | ok | n/a | ok | ok | coach-* tests, i18n tests |
-| 23 | Review `/review` | Weekly review | r9 review | n/a | lane | gap | n/a | n/a | lane | c4-dialogs |
+| 23 | Review `/review` | Weekly review | r9 review | n/a | ok | gap | n/a | n/a | ok | c4-dialogs |
 | 24 | Challenges / Family / Community | Post-launch social | r9 (post-launch) | n/a | gap | gap | n/a | gap | gap | after launch (PEER-11/12) |
 | 25 | Admin `/admin` | Internal ops | none (internal) | n/a | n/a | gap | n/a | n/a | gap | internal only, not a launch gate |
 
-`lane` = being proven in OpenCode round c4 (2026-12-31); the supervisor updates the cell to ok / gap after review.
+Round c4 (2026-12-31) proofs merged: src/auth-states.test.tsx (15), src/pay-states.test.tsx (9), src/workout-states.test.tsx (4), src/dialog-states.test.tsx (8).
 
 ## Acceptance criteria (launch gate)
 1. Rows 1-23: every state that exists is `ok` or has a written reason (it.todo / [N] native pending user approval).
