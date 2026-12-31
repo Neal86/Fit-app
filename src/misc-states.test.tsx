@@ -121,7 +121,7 @@ function renderWithStore(
         adoptSession: () => undefined,
         ...overrides,
       }),
-      [state, overrides],
+      [state],
     )
     return (
       <StoreContext.Provider value={store}>

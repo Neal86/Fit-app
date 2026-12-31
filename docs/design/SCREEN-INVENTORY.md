@@ -25,7 +25,7 @@ State legend: L loading/busy, E empty, X error, P permission, O offline, S succe
 | 6 | Today `/` (Dashboard) | Rings, actions, today's workout | r9 Today; UIUX-2.0 P0 | ok | ok | n/a | n/a | ok | ok | dashboard-train.test, core-e2e |
 | 7 | Food `/nutrition` | Log meals, water, macros | r9 Food | ok | ok | ok | n/a | ok | ok | food-cal, food-visual, a11y-r9, core-e2e |
 | 8 | AddFood (search/AI/photo/barcode/manual) | USDA DB, AI, barcode | r9 Food add sheet | ok | ok | ok | gap[N camera] | ok | ok | fooddb.test, food-cal.test, c4-dialogs |
-| 9 | Label photo (LabelPhotoButton) | Nutrition label OCR via /api/ai | r9 Food add sheet | ok | n/a | ok | n/a (file input) | gap | ok | label-photo.test |
+| 9 | Label photo (LabelPhotoButton) | Nutrition label OCR via /api/ai | r9 Food add sheet | ok | n/a | ok | n/a (file input) | ok | ok | label-photo.test, misc-states |
 | 10 | QuickAdd | Fast calories | r9 Food | n/a | ok | ok | n/a | n/a | ok | c4-dialogs |
 | 11 | Meal plan + shopping (MealPlanSheet) Pro | Weekly plan, list | r9 Food plan sheet | n/a | ok | n/a (local; clipboard failure caught) | n/a | n/a | ok | mealplan-ui.test, c4-pay (Pro gate) |
 | 12 | Train `/train` | Plan, library, recovery map | r9 Train | n/a | ok | ok | n/a | ok | ok | dashboard-train, exercise-visual, a11y-r9 |
@@ -39,11 +39,11 @@ State legend: L loading/busy, E empty, X error, P permission, O offline, S succe
 | 20 | UpgradeSheet | Pro gate prompt | r9 paywall sheet | n/a | n/a | n/a | n/a | n/a | ok | c4-pay |
 | 21 | NativePro [N] | Store purchase / restore | r9 iOS paywall | ok | n/a | ok | n/a | n/a | ok | c4-pay (mocked store) |
 | 22 | Profile `/profile` | Settings, language, units | r9 settings | n/a | n/a | ok | n/a | ok | ok | coach-* tests, i18n tests |
-| 23 | Review `/review` | Weekly review | r9 review | n/a | ok | gap | n/a | n/a | ok | c4-dialogs |
-| 24 | Challenges / Family / Community | Post-launch social | r9 (post-launch) | n/a | gap | gap | n/a | gap | gap | after launch (PEER-11/12) |
-| 25 | Admin `/admin` | Internal ops | none (internal) | n/a | n/a | gap | n/a | n/a | gap | internal only, not a launch gate |
+| 23 | Review `/review` | Weekly review | r9 review | n/a | ok | ok | n/a | n/a | ok | c4-dialogs, misc-states |
+| 24 | Challenges / Family / Community | Social (FIT-02) | r9 (post-launch polish) | ok | ok | ok | n/a | ok (Community; others no offline code) | ok | social-states (18) |
+| 25 | Admin `/admin` | Internal ops | none (internal) | n/a | n/a | ok | ok (non-admin redirect) | n/a | ok | misc-states |
 
-Round c4 (2026-12-31) proofs merged: src/auth-states.test.tsx (15), src/pay-states.test.tsx (9), src/workout-states.test.tsx (4), src/dialog-states.test.tsx (8).
+Round c4 (2026-12-31) proofs merged: src/auth-states.test.tsx (15), src/pay-states.test.tsx (9), src/workout-states.test.tsx (4), src/dialog-states.test.tsx (8). Round c5: src/social-states.test.tsx (18), src/misc-states.test.tsx (6).
 
 ## Acceptance criteria (launch gate)
 1. Rows 1-23: every state that exists is `ok` or has a written reason (it.todo / [N] native pending user approval).
