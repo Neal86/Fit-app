@@ -3,18 +3,18 @@
  * Selectors are deliberately more specific than app.css because component CSS is loaded
  * before the app stylesheet in the Vite graph. */
 
-/* Light theme: muted grey (#6f7c8f was 4.24:1 on white, 3.95:1 on #f5f7fb).
- * #5b6779 is 5.74:1 on white and 5.35:1 on #f5f7fb. */
+/* Light theme uses a restrained slate for muted text.
+ * #5b6779 is 5.74:1 on white and 5.35:1 on var(--oki-canvas). */
 html:root,
 html:root:not([data-theme=dark]) {
   --muted: #5b6779;
-  /* #15966d was 3.74:1 on white and 3.54:1 on tint-green; #00664f is 6.97:1 on white. */
-  --green-dark: #00664f;
+  /* Use the shared light action for links and selected tabs. */
+  --green-dark: var(--oki-blue);
 }
 
-/* Dark theme: #15966d was 4.06:1 on #192923; #34d399 is 7.90:1 there. */
+/* Use the brighter action on dark surfaces. */
 html:root[data-theme=dark] {
-  --green-dark: #34d399;
+  --green-dark: var(--oki-night-blue);
 }
 
 /* Day-type chip "Rest day": #3b82f6 on #f0f7ff was 3.41:1.

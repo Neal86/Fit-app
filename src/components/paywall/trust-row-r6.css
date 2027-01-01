@@ -1,9 +1,9 @@
 /* Compact trust row shared by the landing page and paywall. */
 ul.ok-trust-row {
   --ok-trust-surface: var(--lp-surface, var(--pp-surface, #ffffff));
-  --ok-trust-text: var(--lp-text, var(--pp-text, #142c27));
-  --ok-trust-line: var(--lp-line, var(--pp-line, #dce6e0));
-  --ok-trust-action: var(--lp-action, var(--pp-action, #00664f));
+  --ok-trust-text: var(--lp-text, var(--pp-text, var(--oki-ink)));
+  --ok-trust-line: var(--lp-line, var(--pp-line, var(--oki-line)));
+  --ok-trust-action: var(--lp-action, var(--pp-action, var(--oki-blue)));
 
   display: flex;
   flex-wrap: wrap;

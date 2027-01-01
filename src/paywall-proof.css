@@ -5,25 +5,25 @@
 }
 
 .pp-paywall {
-  --pp-canvas: #f5f7f3;
+  --pp-canvas: var(--oki-canvas);
   --pp-surface: #ffffff;
-  --pp-text: #142c27;
-  --pp-muted: #4c635c;
-  --pp-line: #dce6e0;
-  --pp-action: #00664f;
+  --pp-text: var(--oki-ink);
+  --pp-muted: var(--oki-muted);
+  --pp-line: var(--oki-line);
+  --pp-action: var(--oki-blue);
   --pp-on-action: #ffffff;
-  --pp-tint: #dbf2e8;
-  --pp-feature: #10362e;
-  --pp-on-feature: #f0f7f2;
+  --pp-tint: var(--oki-tint);
+  --pp-feature: var(--oki-hero);
+  --pp-on-feature: var(--oki-night-ink);
   --pp-accent: #f6bc86;
-  --pp-accent-ink: #142c27;
+  --pp-accent-ink: var(--oki-ink);
   --pp-error: #a63626;
   --pp-art-bg: #e2f2ea;
   --pp-art-card: #ffffff;
-  --pp-art-ink: #142c27;
-  --pp-art-line: #dce6e0;
-  --pp-art-tint: #dbf2e8;
-  --pp-art-action: #00664f;
+  --pp-art-ink: var(--oki-ink);
+  --pp-art-line: var(--oki-line);
+  --pp-art-tint: var(--oki-tint);
+  --pp-art-action: var(--oki-blue);
   --pp-art-on-action: #ffffff;
   --pp-art-accent: #f6bc86;
   --pp-shadow: 0 1px 2px rgb(20 44 39 / 5%), 0 22px 55px -26px rgb(20 44 39 / 26%);
@@ -36,26 +36,26 @@
 }
 
 :root[data-theme='dark'] .pp-paywall {
-  --pp-canvas: #101d19;
-  --pp-surface: #192923;
-  --pp-text: #f0f7f2;
-  --pp-muted: #b2c9bd;
-  --pp-line: #374b42;
-  --pp-action: #a6eacd;
-  --pp-on-action: #102d25;
-  --pp-tint: #213e34;
-  --pp-feature: #173b32;
-  --pp-on-feature: #f0f7f2;
+  --pp-canvas: var(--oki-night);
+  --pp-surface: var(--oki-night-surface);
+  --pp-text: var(--oki-night-ink);
+  --pp-muted: var(--oki-night-muted);
+  --pp-line: var(--oki-night-line);
+  --pp-action: var(--oki-night-blue);
+  --pp-on-action: #10182b;
+  --pp-tint: var(--oki-night-tint);
+  --pp-feature: var(--oki-night-hero);
+  --pp-on-feature: var(--oki-night-ink);
   --pp-accent: #f6bc86;
-  --pp-accent-ink: #142c27;
+  --pp-accent-ink: var(--oki-ink);
   --pp-error: #ffab98;
-  --pp-art-bg: #213e34;
-  --pp-art-card: #192923;
-  --pp-art-ink: #d9f1e4;
-  --pp-art-line: #374b42;
-  --pp-art-tint: #213e34;
-  --pp-art-action: #a6eacd;
-  --pp-art-on-action: #102d25;
+  --pp-art-bg: var(--oki-night-tint);
+  --pp-art-card: var(--oki-night-surface);
+  --pp-art-ink: #dce6ff;
+  --pp-art-line: var(--oki-night-line);
+  --pp-art-tint: var(--oki-night-tint);
+  --pp-art-action: var(--oki-night-blue);
+  --pp-art-on-action: #10182b;
   --pp-art-accent: #f6bc86;
   --pp-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 24px 60px -26px rgb(0 0 0 / 65%);
   --pp-shadow-sm: 0 1px 2px rgb(0 0 0 / 30%), 0 14px 34px -20px rgb(0 0 0 / 55%);
@@ -63,26 +63,26 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .pp-paywall {
-    --pp-canvas: #101d19;
-    --pp-surface: #192923;
-    --pp-text: #f0f7f2;
-    --pp-muted: #b2c9bd;
-    --pp-line: #374b42;
-    --pp-action: #a6eacd;
-    --pp-on-action: #102d25;
-    --pp-tint: #213e34;
-    --pp-feature: #173b32;
-    --pp-on-feature: #f0f7f2;
+    --pp-canvas: var(--oki-night);
+    --pp-surface: var(--oki-night-surface);
+    --pp-text: var(--oki-night-ink);
+    --pp-muted: var(--oki-night-muted);
+    --pp-line: var(--oki-night-line);
+    --pp-action: var(--oki-night-blue);
+    --pp-on-action: #10182b;
+    --pp-tint: var(--oki-night-tint);
+    --pp-feature: var(--oki-night-hero);
+    --pp-on-feature: var(--oki-night-ink);
     --pp-accent: #f6bc86;
-    --pp-accent-ink: #142c27;
+    --pp-accent-ink: var(--oki-ink);
     --pp-error: #ffab98;
-    --pp-art-bg: #213e34;
-    --pp-art-card: #192923;
-    --pp-art-ink: #d9f1e4;
-    --pp-art-line: #374b42;
-    --pp-art-tint: #213e34;
-    --pp-art-action: #a6eacd;
-    --pp-art-on-action: #102d25;
+    --pp-art-bg: var(--oki-night-tint);
+    --pp-art-card: var(--oki-night-surface);
+    --pp-art-ink: #dce6ff;
+    --pp-art-line: var(--oki-night-line);
+    --pp-art-tint: var(--oki-night-tint);
+    --pp-art-action: var(--oki-night-blue);
+    --pp-art-on-action: #10182b;
     --pp-art-accent: #f6bc86;
     --pp-shadow: 0 1px 2px rgb(0 0 0 / 35%), 0 24px 60px -26px rgb(0 0 0 / 65%);
     --pp-shadow-sm: 0 1px 2px rgb(0 0 0 / 30%), 0 14px 34px -20px rgb(0 0 0 / 55%);

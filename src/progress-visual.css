@@ -1,14 +1,14 @@
 /* Progress page visual refresh (lane progress-visual). Tokens follow docs/sup/fit-r3/UI-SPEC.md. */
 .pv-page {
-  --pv-canvas: #F5F7F3;
+  --pv-canvas: var(--oki-canvas);
   --pv-surface: #FFFFFF;
-  --pv-text: #142C27;
-  --pv-muted: #4C635C;
-  --pv-line: #DCE6E0;
-  --pv-action: #00664F;
+  --pv-text: var(--oki-ink);
+  --pv-muted: var(--oki-muted);
+  --pv-line: var(--oki-line);
+  --pv-action: var(--oki-blue);
   --pv-on-action: #FFFFFF;
-  --pv-tint: #DBF2E8;
-  --pv-feature: #10362E;
+  --pv-tint: var(--oki-tint);
+  --pv-feature: var(--oki-hero);
   --pv-accent: #F6BC86;
   --pv-error: #A63626;
   --pv-shadow: 0 10px 28px rgba(20, 44, 39, 0.07);
@@ -22,15 +22,15 @@
 }
 .pv-page > * { min-width: 0; }
 :root[data-theme=dark] .pv-page {
-  --pv-canvas: #101D19;
-  --pv-surface: #192923;
-  --pv-text: #F0F7F2;
-  --pv-muted: #B2C9BD;
-  --pv-line: #374B42;
-  --pv-action: #A6EACD;
-  --pv-on-action: #102D25;
-  --pv-tint: #213E34;
-  --pv-feature: #173B32;
+  --pv-canvas: var(--oki-night);
+  --pv-surface: var(--oki-night-surface);
+  --pv-text: var(--oki-night-ink);
+  --pv-muted: var(--oki-night-muted);
+  --pv-line: var(--oki-night-line);
+  --pv-action: var(--oki-night-blue);
+  --pv-on-action: #10182b;
+  --pv-tint: var(--oki-night-tint);
+  --pv-feature: var(--oki-night-hero);
   --pv-accent: #F6BC86;
   --pv-error: #FFAB98;
   --pv-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
@@ -183,7 +183,7 @@
   align-items: center;
   gap: 6px;
   background: var(--pv-accent);
-  color: #142C27;
+  color: var(--oki-ink);
   font-size: 12px;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -367,7 +367,7 @@
   display: grid;
   place-items: center;
   background: var(--pv-accent);
-  color: #102D25;
+  color: #10182b;
 }
 .pv-streak-body > div { min-width: 0; }
 .pv-streak-body strong { display: block; font-size: 36px; line-height: 1; font-variant-numeric: tabular-nums; }

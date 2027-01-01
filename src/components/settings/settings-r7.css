@@ -25,29 +25,29 @@
 .settings-r7 {
   /* UI-SPEC tokens (light) */
   --sr-surface: #FFFFFF;
-  --sr-text: #142C27;
-  --sr-text-2: #314B44;
-  --sr-muted: #4C635C;
-  --sr-line: #DCE6E0;
-  --sr-action: #00664F;
+  --sr-text: var(--oki-ink);
+  --sr-text-2: var(--oki-muted);
+  --sr-muted: var(--oki-muted);
+  --sr-line: var(--oki-line);
+  --sr-action: var(--oki-blue);
   --sr-on-action: #FFFFFF;
-  --sr-tint: #DBF2E8;
-  --sr-feature: #10362E;
-  --sr-soft: #F1F6F3;
-  --sr-input: #F7FAF8;
-  --sr-row-hover: #F4F9F6;
-  --sr-switch-off: #D5DFDB;
+  --sr-tint: var(--oki-tint);
+  --sr-feature: var(--oki-hero);
+  --sr-soft: var(--oki-soft);
+  --sr-input: var(--oki-canvas);
+  --sr-row-hover: var(--oki-soft);
+  --sr-switch-off: var(--oki-line);
   --sr-error: #A63626;
   --sr-error-tint: #FBE9E6;
   --sr-danger-bg: #A63626;
   --sr-danger-fg: #FFFFFF;
   --sr-warn-bg: #FFF4E4;
   --sr-warn-text: #7A4A12;
-  --sr-avatar-bg: #10362E;
+  --sr-avatar-bg: var(--oki-hero);
   --sr-avatar-fg: #FFFFFF;
   --sr-shadow: 0 1px 2px rgba(20, 44, 39, .04), 0 10px 28px rgba(20, 44, 39, .06);
   --sr-row-pad: 20px;
-  --sr-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234C635C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+  --sr-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%234B5873' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
   /* Icon glyphs (alpha masks; colour comes from CSS) */
   --sr-ic-goals: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Ccircle cx='12' cy='12' r='1.2'/%3E%3C/svg%3E");
   --sr-ic-account: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8' r='4'/%3E%3Cpath d='M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7'/%3E%3C/svg%3E");
@@ -68,29 +68,29 @@
   -webkit-text-size-adjust: 100%;
 }
 :root[data-theme=dark] .settings-r7 {
-  --sr-surface: #192923;
-  --sr-text: #F0F7F2;
-  --sr-text-2: #C9DCD2;
-  --sr-muted: #B2C9BD;
-  --sr-line: #374B42;
-  --sr-action: #A6EACD;
-  --sr-on-action: #102D25;
-  --sr-tint: #213E34;
-  --sr-feature: #173B32;
-  --sr-soft: #20322B;
-  --sr-input: #12201B;
-  --sr-row-hover: #1F322C;
-  --sr-switch-off: #42574E;
+  --sr-surface: var(--oki-night-surface);
+  --sr-text: var(--oki-night-ink);
+  --sr-text-2: var(--oki-night-muted);
+  --sr-muted: var(--oki-night-muted);
+  --sr-line: var(--oki-night-line);
+  --sr-action: var(--oki-night-blue);
+  --sr-on-action: #10182b;
+  --sr-tint: var(--oki-night-tint);
+  --sr-feature: var(--oki-night-hero);
+  --sr-soft: var(--oki-night-soft);
+  --sr-input: var(--oki-night);
+  --sr-row-hover: var(--oki-night-soft);
+  --sr-switch-off: var(--oki-night-line);
   --sr-error: #FFAB98;
   --sr-error-tint: #3A211D;
   --sr-danger-bg: #FFAB98;
   --sr-danger-fg: #2A0E08;
   --sr-warn-bg: #33261A;
   --sr-warn-text: #F3C68D;
-  --sr-avatar-bg: #A6EACD;
-  --sr-avatar-fg: #102D25;
+  --sr-avatar-bg: var(--oki-night-blue);
+  --sr-avatar-fg: #10182b;
   --sr-shadow: 0 1px 2px rgba(0, 0, 0, .25), 0 12px 32px rgba(0, 0, 0, .3);
-  --sr-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B2C9BD' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
+  --sr-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B3BFD9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 6l6 6-6 6'/%3E%3C/svg%3E");
 }
 
 .settings-r7,
@@ -433,7 +433,7 @@ html[lang="zh-CN"] .settings-r7 .profile-layout > .form::before { content: "ç›®æ
   background-size: 14px 14px;
   cursor: pointer;
 }
-.settings-r7 .profile-layout > .form > label > select option { color: #142C27; background: #FFFFFF; }
+.settings-r7 .profile-layout > .form > label > select option { color: var(--oki-ink); background: #FFFFFF; }
 :root[data-theme=dark] .settings-r7 .profile-layout > .form > label > select option { color: var(--sr-text); background: var(--sr-surface); }
 .settings-r7 .profile-layout > .form > label > input[type="date"] { cursor: pointer; }
 .settings-r7 .profile-layout > .form > label > input[type="date"]::-webkit-calendar-picker-indicator { opacity: .6; }

@@ -1,0 +1,68 @@
+/* OkiFit brand. Light and dark keep the same action, surface and text roles. */
+:root {
+  --oki-canvas: #f1f5ff;
+  --oki-ink: #10182b;
+  --oki-muted: #4b5873;
+  --oki-soft: #edf2ff;
+  --oki-line: #d8e2ff;
+  --oki-blue: #2448f5;
+  --oki-blue-hover: #1937cb;
+  --oki-tint: #e1e9ff;
+  --oki-hero: #162765;
+  --oki-night: #10182b;
+  --oki-night-surface: #172237;
+  --oki-night-soft: #1f2e49;
+  --oki-night-ink: #f1f5ff;
+  --oki-night-muted: #b3bfd9;
+  --oki-night-line: #374864;
+  --oki-night-blue: #aabaff;
+  --oki-night-tint: #263b70;
+  --oki-night-hero: #26396d;
+  --oki-lime: #ccfa63;
+}
+:root { accent-color: var(--oki-blue); }
+:root[data-theme=dark] { accent-color: var(--oki-night-blue); }
+:root :focus-visible { outline-color: var(--oki-blue); }
+:root[data-theme=dark] :focus-visible { outline-color: var(--oki-night-blue); }
+.primary-button { background: var(--oki-blue); color: #fff; }
+:root[data-theme=dark] .primary-button { background: var(--oki-night-blue); color: var(--oki-ink); }
+:root :is(.mobile-nav,.sidebar) .nav-link.active { font-weight: 800; }
+:root .today .dt-workout-card:not(.is-done) {
+  position: relative;
+  isolation: isolate;
+  min-height: 228px;
+  padding: clamp(16px, 4vw, 26px);
+  background: linear-gradient(115deg,#203eeb 0%,#192e99 57%,#10182b 100%);
+  border-color: transparent;
+  color: white;
+}
+.today .dt-workout-card:not(.is-done) > * { position: relative; }
+.today .dt-workout-card:not(.is-done) :is(h2,.dt-workout-meta,.dt-workout-meta svg,.dt-workout-hint) { color: #fff; }
+.today .dt-workout-card:not(.is-done) h2 { max-width: 24ch; font-size: clamp(24px,5vw,36px); letter-spacing: -.04em; }
+.today .dt-workout-card:not(.is-done) :is(.dt-pill,.dt-today-pill,.dt-muscle-chip) { color: #fff; background: #10182b9c; border-color: #ffffff42; }
+:root .today .dt-workout-card:not(.is-done) .dt-start-button { background: var(--oki-lime); color: #192b0e; }
+.today .dt-col-main > .dt-workout-card { margin-bottom: 0; }
+.today .dt-week-head .week-progress small { font-size: 14px; font-weight: 800; }
+:root .pv-page .goal-measurements dd { font-size: clamp(15px,3.5vw,20px); font-variant-numeric: tabular-nums; }
+:root .dt-goals .goal-item { box-shadow: none; }
+:root .goal-preview .goal-card-image { border: 1px solid var(--line); }
+@media (max-width:600px) {
+  .today .dt-col-main > .dt-quick { margin-top: -3px; }
+  .pv-page .goal-measurements { gap: 5px; }
+  .pv-page .goal-measurements div { padding: 7px 5px; }
+}
+.today .dt-workout-card:not(.is-done)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg,#2448f5 8%,#2448f5f0 29%,#193aca6b 64%,#10182b2e),
+    url('/oki-training-hero.webp') center right / cover no-repeat;
+}
+@media (max-width:400px) {
+  .today .dt-workout-card:not(.is-done)::before {
+    background-image: linear-gradient(90deg,#2448f5 12%,#2448f5e8 42%,#1c35847a),url('/oki-training-hero.webp');
+  }
+}

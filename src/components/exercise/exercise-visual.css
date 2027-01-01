@@ -1,29 +1,29 @@
 /* FIT-UX-12 exercise-visual lane: muscle-tinted thumbnail tiles, plan-list rows and detail sheet. */
 :root {
   --ev-surface: #FFFFFF;
-  --ev-soft: #EEF3F0;
-  --ev-text: #142C27;
-  --ev-muted: #4C635C;
-  --ev-line: #DCE6E0;
-  --ev-action: #00664F;
+  --ev-soft: var(--oki-soft);
+  --ev-text: var(--oki-ink);
+  --ev-muted: var(--oki-muted);
+  --ev-line: var(--oki-line);
+  --ev-action: var(--oki-blue);
   --ev-on-action: #FFFFFF;
-  --ev-tint: #DBF2E8;
+  --ev-tint: var(--oki-tint);
   --ev-error: #A63626;
-  --ev-photo-bg: #EEF3F0;
-  --ev-photo-edge: #D5E0DA;
+  --ev-photo-bg: var(--oki-soft);
+  --ev-photo-edge: #d8e2ff;
 }
 :root[data-theme=dark] {
-  --ev-surface: #192923;
-  --ev-soft: #1F312B;
-  --ev-text: #F0F7F2;
-  --ev-muted: #B2C9BD;
-  --ev-line: #374B42;
-  --ev-action: #A6EACD;
-  --ev-on-action: #102D25;
-  --ev-tint: #213E34;
+  --ev-surface: var(--oki-night-surface);
+  --ev-soft: var(--oki-night-soft);
+  --ev-text: var(--oki-night-ink);
+  --ev-muted: var(--oki-night-muted);
+  --ev-line: var(--oki-night-line);
+  --ev-action: var(--oki-night-blue);
+  --ev-on-action: #10182b;
+  --ev-tint: var(--oki-night-tint);
   --ev-error: #FFAB98;
   --ev-photo-bg: #E6ECE9;
-  --ev-photo-edge: #374B42;
+  --ev-photo-edge: var(--oki-night-line);
 }
 
 /* Thumbnail tile sizes and figure strokes */
@@ -37,9 +37,9 @@
   flex: none;
   position: relative;
   border-radius: 16px;
-  background: var(--ev-tile, #DBF2E8);
-  color: var(--ev-ink, #10362E);
-  border: 1px solid color-mix(in srgb, var(--ev-ink, #10362E) 18%, transparent);
+  background: var(--ev-tile, var(--oki-tint));
+  color: var(--ev-ink, var(--oki-hero));
+  border: 1px solid color-mix(in srgb, var(--ev-ink, var(--oki-hero)) 18%, transparent);
   overflow: hidden;
 }
 .ev-thumb--photo.ev-thumb--sm,
@@ -57,7 +57,7 @@
 .ev-figure .ev-floor { fill: none; stroke: var(--ev-accent); stroke-width: 2.4; stroke-linecap: round; opacity: 0.55; }
 
 /* Primary muscle group tones: light */
-.ev-tone--legs { --ev-tile: #DFF3E8; --ev-ink: #0E4634; --ev-accent: #00664F; }
+.ev-tone--legs { --ev-tile: #DFF3E8; --ev-ink: #0E4634; --ev-accent: var(--oki-blue); }
 .ev-tone--posterior { --ev-tile: #F6E4F0; --ev-ink: #6E1B50; --ev-accent: #BE185D; }
 .ev-tone--chest { --ev-tile: #FCE6E1; --ev-ink: #7A2417; --ev-accent: #C2410C; }
 .ev-tone--back { --ev-tile: #E3ECFB; --ev-ink: #1D3A75; --ev-accent: #2563EB; }
@@ -66,10 +66,10 @@
 .ev-tone--core { --ev-tile: #FBEFD8; --ev-ink: #6F4306; --ev-accent: #B45309; }
 .ev-tone--cardio { --ev-tile: #FFE7D9; --ev-ink: #7C3310; --ev-accent: #C2410C; }
 .ev-tone--mobility { --ev-tile: #E2F0EC; --ev-ink: #234D45; --ev-accent: #0F766E; }
-.ev-tone--default { --ev-tile: #DBF2E8; --ev-ink: #10362E; --ev-accent: #00664F; }
+.ev-tone--default { --ev-tile: var(--oki-tint); --ev-ink: var(--oki-hero); --ev-accent: var(--oki-blue); }
 
 /* Primary muscle group tones: dark */
-:root[data-theme=dark] .ev-tone--legs { --ev-tile: #15382C; --ev-ink: #C9F5E0; --ev-accent: #A6EACD; }
+:root[data-theme=dark] .ev-tone--legs { --ev-tile: #15382C; --ev-ink: #C9F5E0; --ev-accent: var(--oki-night-blue); }
 :root[data-theme=dark] .ev-tone--posterior { --ev-tile: #3A1B30; --ev-ink: #FFD3EC; --ev-accent: #F9A8D4; }
 :root[data-theme=dark] .ev-tone--chest { --ev-tile: #3A1D19; --ev-ink: #FFD6CC; --ev-accent: #FFAB98; }
 :root[data-theme=dark] .ev-tone--back { --ev-tile: #182A4A; --ev-ink: #CFE0FF; --ev-accent: #8AB4FF; }
@@ -78,7 +78,7 @@
 :root[data-theme=dark] .ev-tone--core { --ev-tile: #3A2D12; --ev-ink: #FDEBC8; --ev-accent: #F6BC86; }
 :root[data-theme=dark] .ev-tone--cardio { --ev-tile: #3B2318; --ev-ink: #FFDCC7; --ev-accent: #F6BC86; }
 :root[data-theme=dark] .ev-tone--mobility { --ev-tile: #1B3330; --ev-ink: #C8EFE8; --ev-accent: #5EEAD4; }
-:root[data-theme=dark] .ev-tone--default { --ev-tile: #213E34; --ev-ink: #F0F7F2; --ev-accent: #A6EACD; }
+:root[data-theme=dark] .ev-tone--default { --ev-tile: var(--oki-night-tint); --ev-ink: var(--oki-night-ink); --ev-accent: var(--oki-night-blue); }
 
 /* Primary muscle chips in rows and plan lists */
 .ev-muscle-chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; min-width: 0; }
@@ -267,15 +267,15 @@
   place-items: center;
   padding: 8px;
   border-radius: 20px;
-  background: var(--ev-tile, #DBF2E8);
-  border: 1px solid color-mix(in srgb, var(--ev-ink, #10362E) 16%, transparent);
+  background: var(--ev-tile, var(--oki-tint));
+  border: 1px solid color-mix(in srgb, var(--ev-ink, var(--oki-hero)) 16%, transparent);
 }
-.ev-demo-svg { display: block; width: 100%; height: 100%; color: var(--ev-ink, #10362E); overflow: visible; }
+.ev-demo-svg { display: block; width: 100%; height: 100%; color: var(--ev-ink, var(--oki-hero)); overflow: visible; }
 .ev-demo-svg .ev-line { fill: none; stroke: currentColor; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .ev-demo-svg .ev-head { fill: currentColor; stroke: none; }
-.ev-demo-svg .ev-gear { fill: none; stroke: var(--ev-accent, #00664F); stroke-width: 4.4; stroke-linecap: round; stroke-linejoin: round; }
-.ev-demo-svg .ev-gear-fill { fill: var(--ev-accent, #00664F); stroke: none; }
-.ev-demo-svg .ev-floor { fill: none; stroke: var(--ev-accent, #00664F); stroke-width: 3; stroke-linecap: round; opacity: 0.55; }
+.ev-demo-svg .ev-gear { fill: none; stroke: var(--ev-accent, var(--oki-blue)); stroke-width: 4.4; stroke-linecap: round; stroke-linejoin: round; }
+.ev-demo-svg .ev-gear-fill { fill: var(--ev-accent, var(--oki-blue)); stroke: none; }
+.ev-demo-svg .ev-floor { fill: none; stroke: var(--ev-accent, var(--oki-blue)); stroke-width: 3; stroke-linecap: round; opacity: 0.55; }
 .ev-demo-svg .ed-pose { animation-duration: var(--ev-demo-dur, 2s); animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
 .ev-demo-svg .ed-pose-start { animation-name: evDemoStart; }
 .ev-demo-svg .ed-pose-end { animation-name: evDemoEnd; opacity: 0; }

@@ -1,21 +1,21 @@
 /* OkiFit goal-first onboarding. Scoped to the .onboarding root and its own tokens. */
 .onboarding.ob {
-  --ob-canvas: #F5F7F3;
+  --ob-canvas: var(--oki-canvas);
   --ob-surface: #FFFFFF;
-  --ob-text: #142C27;
-  --ob-muted: #4C635C;
-  --ob-line: #DCE6E0;
-  --ob-action: #00664F;
-  --ob-action-2: #15966D;
+  --ob-text: var(--oki-ink);
+  --ob-muted: var(--oki-muted);
+  --ob-line: var(--oki-line);
+  --ob-action: var(--oki-blue);
+  --ob-action-2: #2448f5;
   --ob-on-action: #FFFFFF;
-  --ob-tint: #DBF2E8;
-  --ob-feature: #10362E;
+  --ob-tint: var(--oki-tint);
+  --ob-feature: var(--oki-hero);
   --ob-accent: #F6BC86;
   --ob-error: #A63626;
   --ob-error-bg: #FCEEE9;
   --ob-error-line: #F3C9BE;
-  --ob-art-bg: #F5F7F3;
-  --ob-glow-1: #DBF2E8;
+  --ob-art-bg: var(--oki-canvas);
+  --ob-glow-1: var(--oki-tint);
   --ob-glow-2: #F6BC8626;
   --ob-shadow: 0 24px 70px #10362E14;
   position: relative;
@@ -33,44 +33,44 @@
 }
 
 :root[data-theme=dark] .onboarding.ob {
-  --ob-canvas: #101D19;
-  --ob-surface: #192923;
-  --ob-text: #F0F7F2;
-  --ob-muted: #B2C9BD;
-  --ob-line: #374B42;
-  --ob-action: #A6EACD;
-  --ob-action-2: #55D98B;
-  --ob-on-action: #102D25;
-  --ob-tint: #213E34;
-  --ob-feature: #173B32;
+  --ob-canvas: var(--oki-night);
+  --ob-surface: var(--oki-night-surface);
+  --ob-text: var(--oki-night-ink);
+  --ob-muted: var(--oki-night-muted);
+  --ob-line: var(--oki-night-line);
+  --ob-action: var(--oki-night-blue);
+  --ob-action-2: #9aafff;
+  --ob-on-action: #10182b;
+  --ob-tint: var(--oki-night-tint);
+  --ob-feature: var(--oki-night-hero);
   --ob-accent: #F6BC86;
   --ob-error: #FFAB98;
   --ob-error-bg: #3A211B;
   --ob-error-line: #5B2E25;
-  --ob-art-bg: #DBF2E8;
-  --ob-glow-1: #173B32;
+  --ob-art-bg: var(--oki-tint);
+  --ob-glow-1: var(--oki-night-hero);
   --ob-glow-2: #F6BC861C;
   --ob-shadow: 0 24px 70px #00000052;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .onboarding.ob {
-    --ob-canvas: #101D19;
-    --ob-surface: #192923;
-    --ob-text: #F0F7F2;
-    --ob-muted: #B2C9BD;
-    --ob-line: #374B42;
-    --ob-action: #A6EACD;
-    --ob-action-2: #55D98B;
-    --ob-on-action: #102D25;
-    --ob-tint: #213E34;
-    --ob-feature: #173B32;
+    --ob-canvas: var(--oki-night);
+    --ob-surface: var(--oki-night-surface);
+    --ob-text: var(--oki-night-ink);
+    --ob-muted: var(--oki-night-muted);
+    --ob-line: var(--oki-night-line);
+    --ob-action: var(--oki-night-blue);
+    --ob-action-2: #9aafff;
+    --ob-on-action: #10182b;
+    --ob-tint: var(--oki-night-tint);
+    --ob-feature: var(--oki-night-hero);
     --ob-accent: #F6BC86;
     --ob-error: #FFAB98;
     --ob-error-bg: #3A211B;
     --ob-error-line: #5B2E25;
-    --ob-art-bg: #DBF2E8;
-    --ob-glow-1: #173B32;
+    --ob-art-bg: var(--oki-tint);
+    --ob-glow-1: var(--oki-night-hero);
     --ob-glow-2: #F6BC861C;
     --ob-shadow: 0 24px 70px #00000052;
   }
@@ -112,7 +112,7 @@
   height: 36px;
   border-radius: 11px;
   background: var(--ob-feature);
-  color: #DBF2E8;
+  color: var(--oki-tint);
 }
 
 .onboarding .onboarding-brand .brand-mark svg {
@@ -457,9 +457,9 @@
   place-items: center;
   overflow: hidden;
   border-radius: 13px;
-  background: #DBF2E8;
-  color: #10362E;
-  box-shadow: inset 0 0 0 1.5px #10362E;
+  background: var(--oki-tint);
+  color: var(--oki-hero);
+  box-shadow: inset 0 0 0 1.5px var(--oki-hero);
 }
 
 .onboarding .ob-icon .ob-svg {

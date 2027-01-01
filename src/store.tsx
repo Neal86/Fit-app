@@ -163,7 +163,7 @@ export function StoreProvider({ children }: PropsWithChildren) {
     const apply = () => {
       const dark = theme === 'dark' || (theme === 'auto' && mq.matches)
       document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0b1120' : '#f5f7fb')
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#10182b' : '#f1f5ff')
     }
     apply()
     mq.addEventListener('change', apply)
