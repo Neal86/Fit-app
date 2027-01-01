@@ -161,7 +161,7 @@ export type Language = 'auto' | 'en' | 'zh'
 
 export type BodyFatEntry = { id: string; date: string; percent: number; source: 'manual' | 'device'; device?: string }
 export type Measurement = { id: string; date: string; kind: 'waist' | 'hip' | 'chest' | 'upperArm' | 'thigh'; cm: number }
-export type PersonalGoal = { id: string; kind: 'weight' | 'bmi' | 'bodyFat' | 'workouts'; start: number; target: number; started: string; heightCm?: number }
+export type PersonalGoal = { id: string; kind: 'weight' | 'bmi' | 'bodyFat' | 'workouts' | 'waist'; start: number; target: number; started: string; heightCm?: number }
 
 export type AppState = {
   version: 3

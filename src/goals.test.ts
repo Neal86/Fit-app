@@ -33,6 +33,25 @@ describe('goal achievements',()=>{
   expect(cardLines(result,{values:true,chart:false,elapsed:false},false).source).toContain('device')
   s.bodyFatHistory=[];expect(goalResult(s,g)?.achieved).toBeUndefined()
  })
+ it('tracks waist only, keeps the historical first achievement and converts share units',()=>{
+  const s=state(),g:PersonalGoal={...goal,kind:'waist',start:88,target:84}
+  s.measurements=[
+    {id:'earlier',date:'2025-12-31',kind:'waist',cm:80},
+    {id:'a',date:'2026-01-03',kind:'waist',cm:87},
+    {id:'hip',date:'2026-01-04',kind:'hip',cm:82},
+    {id:'hit',date:'2026-01-05',kind:'waist',cm:84},
+    {id:'last',date:'2026-01-06',kind:'waist',cm:85},
+    {id:'future',date:'2099-01-01',kind:'waist',cm:70},
+  ]
+  expect(currentGoalValue(s,'waist')).toBe(85)
+  const r=goalResult(s,g,'2026-01-06')!
+  expect(r.achieved?.date).toBe('2026-01-05')
+  expect(r.current).toBe(85)
+  expect(r.history.map(point=>point.value)).toEqual([87,84,85])
+  expect(cardLines(r,{values:true,chart:true,elapsed:false},false,true).detail).toBe('34.6 → 33.1 in')
+  expect(cardLines(r,{values:false,chart:false,elapsed:false},false).detail).toBe('Every step counts')
+  expect(goalResult(s,{...g,start:82,target:85},'2026-01-06')?.achieved?.value).toBe(87)
+ })
  it('hidden values never enter shared titles, details or metadata',()=>{
   const result=goalResult(state(),goal,'2026-02-01')!
   const hidden=JSON.stringify(cardLines(result,{values:false,chart:false,elapsed:false},false))

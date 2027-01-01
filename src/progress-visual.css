@@ -531,3 +531,11 @@ html[data-motion=reduced] .pv-page .pv-ghost-line { opacity: 0.5; }
   .pv-page .pv-area { opacity: 0.1; }
   .pv-page .pv-ghost-line { opacity: 0.5; }
 }
+
+.pv-page .goal-measurements { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
+.pv-page .goal-measurements div { min-width: 0; padding: 8px; border-radius: 10px; background: var(--pv-tint); }
+.pv-page .goal-measurements dt { font-size: 12px; }
+.pv-page .goal-measurements dd { margin: 4px 0 0; font-weight: 750; overflow-wrap: anywhere; }
+.pv-page .goal-history summary { cursor: pointer; }
+.pv-page .goal-history ul { list-style: none; padding: 0; }
+.pv-page .goal-history li { display: flex; gap: 12px; justify-content: space-between; padding: 3px 0; }

@@ -1,16 +1,18 @@
 import QRCode from 'qrcode'
 import { Capacitor } from '@capacitor/core'
 import { cardLines, type CardOptions, type GoalResult } from './goals'
+import { translate, type Lang } from '../i18n'
 
 const loadImage = (url: string) => new Promise<HTMLImageElement>((resolve,reject) => { const img = new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Image unavailable'));img.src=url })
-export async function renderGoalCard(result: GoalResult, options: CardOptions, zh: boolean, url: string, imperial: boolean): Promise<Blob> {
-  const lines = cardLines(result,options,zh,imperial)
+export async function renderGoalCard(result: GoalResult, options: CardOptions, zhOrLang: boolean | Lang, url: string, imperial: boolean): Promise<Blob> {
+  const l: Lang = typeof zhOrLang === 'boolean' ? (zhOrLang ? 'zh' : 'en') : zhOrLang
+  const lines = cardLines(result,options,zhOrLang,imperial)
   const canvas = document.createElement('canvas');canvas.width=1080;canvas.height=1350
   const ctx=canvas.getContext('2d');if(!ctx) throw new Error('Canvas unavailable')
-  const gradient=ctx.createLinearGradient(0,0,1080,1350);gradient.addColorStop(0,'#122b2b');gradient.addColorStop(1,'#101724');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1350)
+  const gradient=ctx.createLinearGradient(0,0,1080,1350);gradient.addColorStop(0,'#10182b');gradient.addColorStop(1,'#2448f5');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1350)
   const text=(s:string,y:number,size:number,color='#f4f7f5')=>{ctx.fillStyle=color;ctx.font=`600 ${size}px system-ui, sans-serif`;ctx.fillText(s,72,y,936)}
-  text('OkiFit',100,38,'#a3ebc2');text(zh?'我的进步，值得纪念':'PROGRESS WORTH CELEBRATING',170,24,'#b7c5c7')
-  text(lines.title,290,56);text(lines.detail,390,64,'#a3ebc2')
+  text('OkiFit',100,38,'#ccfa63');text(translate(l,'PROGRESS WORTH CELEBRATING'),170,24,'#b7c5c7')
+  text(lines.title,290,56);text(lines.detail,390,64,'#ccfa63')
   if(lines.elapsed) text(lines.elapsed,450,30)
   if(options.photo) {
     const img=await loadImage(options.photo)
@@ -20,14 +22,14 @@ export async function renderGoalCard(result: GoalResult, options: CardOptions, z
   if(options.values && options.chart && result.points.length) {
     const values=[result.goal.start,...result.points.map(p=>p.value)],min=Math.min(...values),max=Math.max(...values)
     const top=options.photo?880:560, height=options.photo?120:300
-    ctx.strokeStyle='#a3ebc2';ctx.lineWidth=7;ctx.beginPath()
+    ctx.strokeStyle='#ccfa63';ctx.lineWidth=7;ctx.beginPath()
     values.forEach((v,i)=>{const x=84+i/(values.length-1)*912,y=top+height-(v-min)/(max-min||1)*height;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke()
-    text(zh?'记录趋势（按记录顺序）':'Logged trend (record order)',top+height+38,22,'#b7c5c7')
-  } else if(!options.photo) { text(zh?'每一天，向自己的目标靠近。':'Showing up for myself, one day at a time.',680,34,'#b7c5c7') }
+    text(translate(l,'Logged trend (record order)'),top+height+38,22,'#b7c5c7')
+  } else if(!options.photo) { text(translate(l,'Showing up for myself, one day at a time.'),680,34,'#b7c5c7') }
   if(lines.source) text(lines.source,1080,21,'#b7c5c7')
   const qr=await QRCode.toDataURL(url,{width:180,margin:2,errorCorrectionLevel:'M'})
   ctx.drawImage(await loadImage(qr),828,1130,180,180)
-  text(zh?'扫码，一起开始':'Scan to start your journey',1190,32)
+  text(translate(l,'Scan to start your journey'),1190,32)
   text('okifit.okimonkey.com',1250,26,'#b7c5c7')
   return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(new Error('Export failed')),'image/png'))
 }
