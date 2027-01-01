@@ -439,5 +439,10 @@
   "Enter a valid weight, body fat or waist measurement.": "Introduce una medición válida de peso, grasa corporal o cintura.",
   "Use a similar angle, pose and lighting for a clearer comparison.": "Usa un ángulo, una postura y una luz similares para comparar las fotos.",
   "Remove before photo": "Quitar foto inicial",
-  "Remove current photo": "Quitar foto actual"
+  "Remove current photo": "Quitar foto actual",
+  "A weekly training plan, food tracking and coaching that adapts as you log.": "Un plan de entrenamiento semanal, registro de comidas y un coach que se adapta a lo que registras.",
+  "Log measurement": "Registrar medida",
+  "Add goal": "Añadir objetivo",
+  "About body measurements": "Sobre las medidas corporales",
+  "{n}% complete": "{n}% completado"
 }
