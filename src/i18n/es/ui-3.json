@@ -426,5 +426,18 @@
   "{weekday} {date}: {status}": "{weekday} {date}: {status}",
   "{w} by {date}": "{w} para {date}",
   "~{n} kcal": "~{n} kcal",
-  "© {year} OkiMonkey": "© {year} OkiMonkey"
+  "© {year} OkiMonkey": "© {year} OkiMonkey",
+  "Waist goal achieved": "Meta de cintura alcanzada",
+  "Measurement date": "Fecha de medición",
+  "Waist measurement": "Medición de la cintura",
+  "Starting value": "Valor inicial",
+  "Latest value": "Última medición",
+  "Measurement history": "Historial de mediciones",
+  "First reached on {date}": "Alcanzada por primera vez el {date}",
+  "Compare waist and body fat using the same method under similar conditions.": "Compara la cintura y la grasa corporal con el mismo método en condiciones similares.",
+  "Choose today or an earlier date.": "Elige hoy o una fecha anterior.",
+  "Enter a valid weight, body fat or waist measurement.": "Introduce una medición válida de peso, grasa corporal o cintura.",
+  "Use a similar angle, pose and lighting for a clearer comparison.": "Usa un ángulo, una postura y una luz similares para comparar las fotos.",
+  "Remove before photo": "Quitar foto inicial",
+  "Remove current photo": "Quitar foto actual"
 }

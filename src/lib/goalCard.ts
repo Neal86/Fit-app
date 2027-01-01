@@ -9,10 +9,10 @@ export async function renderGoalCard(result: GoalResult, options: CardOptions, z
   const lines = cardLines(result,options,zhOrLang,imperial)
   const canvas = document.createElement('canvas');canvas.width=1080;canvas.height=1350
   const ctx=canvas.getContext('2d');if(!ctx) throw new Error('Canvas unavailable')
-  const gradient=ctx.createLinearGradient(0,0,1080,1350);gradient.addColorStop(0,'#122b2b');gradient.addColorStop(1,'#101724');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1350)
+  const gradient=ctx.createLinearGradient(0,0,1080,1350);gradient.addColorStop(0,'#10182b');gradient.addColorStop(1,'#2448f5');ctx.fillStyle=gradient;ctx.fillRect(0,0,1080,1350)
   const text=(s:string,y:number,size:number,color='#f4f7f5')=>{ctx.fillStyle=color;ctx.font=`600 ${size}px system-ui, sans-serif`;ctx.fillText(s,72,y,936)}
-  text('OkiFit',100,38,'#a3ebc2');text(translate(l,'PROGRESS WORTH CELEBRATING'),170,24,'#b7c5c7')
-  text(lines.title,290,56);text(lines.detail,390,64,'#a3ebc2')
+  text('OkiFit',100,38,'#ccfa63');text(translate(l,'PROGRESS WORTH CELEBRATING'),170,24,'#b7c5c7')
+  text(lines.title,290,56);text(lines.detail,390,64,'#ccfa63')
   if(lines.elapsed) text(lines.elapsed,450,30)
   if(options.photo) {
     const img=await loadImage(options.photo)
@@ -22,7 +22,7 @@ export async function renderGoalCard(result: GoalResult, options: CardOptions, z
   if(options.values && options.chart && result.points.length) {
     const values=[result.goal.start,...result.points.map(p=>p.value)],min=Math.min(...values),max=Math.max(...values)
     const top=options.photo?880:560, height=options.photo?120:300
-    ctx.strokeStyle='#a3ebc2';ctx.lineWidth=7;ctx.beginPath()
+    ctx.strokeStyle='#ccfa63';ctx.lineWidth=7;ctx.beginPath()
     values.forEach((v,i)=>{const x=84+i/(values.length-1)*912,y=top+height-(v-min)/(max-min||1)*height;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)});ctx.stroke()
     text(translate(l,'Logged trend (record order)'),top+height+38,22,'#b7c5c7')
   } else if(!options.photo) { text(translate(l,'Showing up for myself, one day at a time.'),680,34,'#b7c5c7') }

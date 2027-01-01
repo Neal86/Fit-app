@@ -6,7 +6,8 @@ import { allGoals, bmi, cardLines, currentGoalValue, goalResult, validGoal, type
 import { renderGoalCard, downloadCard, shareGoalCard } from '../lib/goalCard'
 import { publicAppUrl } from '../lib/share'
 import { api } from '../lib/api'
-import { today } from '../lib/dates'
+import { shortDate, today } from '../lib/dates'
+import { LineChart } from './ui'
 import { track } from '../lib/telemetry'
 import { fromDisplayWeight, toDisplayWeight, wUnit } from '../lib/units'
 import type { PersonalGoal } from '../types'
@@ -18,34 +19,56 @@ export function GoalCards() {
   const [target,setTarget]=useState('')
   const [weight,setWeight]=useState('')
   const [fat,setFat]=useState('')
+  const [waist,setWaist]=useState('')
+  const [date,setDate]=useState(today)
+  const imperial=state.profile.unit==='imperial'
+  const lengthFactor=imperial?2.54:1
+  const waistUnit=imperial?'in':'cm'
+  const displayValue=(value:number, goalKind:PersonalGoal['kind']) =>
+    goalKind==='weight'?toDisplayWeight(value,state.profile.unit):goalKind==='waist'?value/lengthFactor:value
+  const unit=(goalKind:PersonalGoal['kind']) =>
+    goalKind==='weight'?wUnit(state.profile.unit):goalKind==='waist'?waistUnit:goalKind==='bodyFat'?'%':''
+  const format=(value:number, goalKind:PersonalGoal['kind']) => {
+    const shown=displayValue(value,goalKind).toFixed(goalKind==='workouts'?0:1)
+    const suffix=unit(goalKind)
+    return suffix==='%'?shown+suffix:suffix?shown+' '+suffix:shown
+  }
   const [source,setSource]=useState<'manual'|'device'>('manual')
   const [error,setError]=useState('')
   const [selected,setSelected]=useState<string>()
   const results=allGoals(state).map(g=>goalResult(state,g)).filter((g):g is GoalResult=>!!g)
   const chosen=results.find(r=>r.goal.id===selected && r.achieved)
-  const names={weight:t('Weight'),bmi:'BMI',bodyFat:t('Body fat'),workouts:t('Total workouts')}
+  const names={weight:t('Weight'),bmi:'BMI',bodyFat:t('Body fat'),workouts:t('Total workouts'),waist:t('Waist')}
   const currentBmi=bmi(currentGoalValue(state,'weight')??0,state.profile.heightCm)
   const addGoal=(e:React.FormEvent)=>{
     e.preventDefault();setError('')
     const start=currentGoalValue(state,kind)
     if(start===undefined) {setError(t('Record a current measurement first.'));return}
-    const g:PersonalGoal={id:uid(),kind,start,target:kind==='weight'?fromDisplayWeight(Number(target),state.profile.unit):Number(target),started:today(),heightCm:kind==='bmi'?state.profile.heightCm:undefined}
+    const g:PersonalGoal={id:uid(),kind,start,target:kind==='weight'?fromDisplayWeight(Number(target),state.profile.unit):kind==='waist'?Math.round(Number(target)*lengthFactor*10)/10:Number(target),started:today(),heightCm:kind==='bmi'?state.profile.heightCm:undefined}
     if(!validGoal(g)){setError(t('Enter a valid target different from today; workout targets must exceed your current count.'));return}
     update(s=>({...s,goals:[...s.goals,g]}));setTarget('')
   }
   const record=(e:React.FormEvent)=>{
     e.preventDefault();setError('')
-    const kg=fromDisplayWeight(Number(weight),state.profile.unit),percent=Number(fat),date=today()
-    if((weight && (!Number.isFinite(kg)||kg<30||kg>300))||(fat&&(!Number.isFinite(percent)||percent<=0||percent>=100))||(!weight&&!fat)){setError(t('Enter a valid weight or body fat measurement.'));return}
-    update(s=>({...s,profile:weight?{...s.profile,weightKg:kg}:s.profile,
+    const kg=fromDisplayWeight(Number(weight),state.profile.unit),percent=Number(fat),cm=Math.round(Number(waist)*lengthFactor*10)/10
+    if((weight && (!Number.isFinite(kg)||kg<30||kg>300))||(fat&&(!Number.isFinite(percent)||percent<=0||percent>=100))||(waist&&(!Number.isFinite(cm)||cm<10||cm>300))||(!weight&&!fat&&!waist)){
+      setError(t('Enter a valid weight, body fat or waist measurement.'));return
+    }
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today()){setError(t('Choose today or an earlier date.'));return}
+    update(s=>({...s,profile:weight&&(date===today()||!s.weightHistory.some(w=>w.date>date&&w.date<=today()))?{...s.profile,weightKg:kg}:s.profile,
       weightHistory:weight?[...s.weightHistory.filter(w=>w.date!==date),{id:s.weightHistory.find(w=>w.date===date)?.id??uid(),date,weightKg:kg}].sort((a,b)=>a.date.localeCompare(b.date)):s.weightHistory,
-      bodyFatHistory:fat?[...s.bodyFatHistory.filter(w=>w.date!==date),{id:s.bodyFatHistory.find(w=>w.date===date)?.id??uid(),date,percent,source}].sort((a,b)=>a.date.localeCompare(b.date)):s.bodyFatHistory}))
-    setWeight('');setFat('')
+      bodyFatHistory:fat?[...s.bodyFatHistory.filter(w=>w.date!==date),{id:s.bodyFatHistory.find(w=>w.date===date)?.id??uid(),date,percent,source}].sort((a,b)=>a.date.localeCompare(b.date)):s.bodyFatHistory,
+      measurements:waist?[...s.measurements.filter(m=>m.kind!=='waist'||m.date!==date),
+        {id:s.measurements.find(m=>m.kind==='waist'&&m.date===date)?.id??uid(),date,kind:'waist',cm}]:s.measurements}))
+    setWeight('');setFat('');setWaist('')
   }
-  return <section className="goal-section panel dt-goals"><h2>{t('Goals & share cards')}</h2>
+  return <section className="goal-section panel dt-goals" id="outcome-goals"><h2>{t('Goals & share cards')}</h2>
     <p>{t('Current BMI')}: <strong>{currentBmi?.toFixed(1)??'—'}</strong> · {t('BMI = kg ÷ m², not body fat percentage.')}</p>
     <p>{t('Goals are personal choices, not health assessments. Body fat uses only measurements you record.')}</p>
+    <p>{t('Compare waist and body fat using the same method under similar conditions.')}</p>
     <form className="goal-form dt-goal-form" onSubmit={record}>
+      <label>{t('Measurement date')}<input type="date" max={today()} required value={date} onChange={e=>setDate(e.target.value)} /></label>
+      <label>{t('Waist')} ({waistUnit})<input aria-label={t('Waist measurement')} type="number" inputMode="decimal" step="0.1" value={waist} onChange={e=>setWaist(e.target.value)} /></label>
       <label>{t('Log today’s weight')} ({wUnit(state.profile.unit)})<input aria-label={t('Today weight')} type="number" step="0.1" value={weight} onChange={e=>setWeight(e.target.value)} /></label>
       <label>{t('Log today’s body fat')} (%)<input aria-label={t('Today body fat')} type="number" min="0.1" max="99.9" step="0.1" value={fat} onChange={e=>setFat(e.target.value)} /></label>
       <label>{t('Body fat source')}<select aria-label="Body fat source" value={source} onChange={e=>setSource(e.target.value as typeof source)}><option value="manual">{t('Manually logged measurement')}</option><option value="device">{t('Entered device reading')}</option></select></label>
@@ -54,14 +77,25 @@ export function GoalCards() {
     <details><summary>{t('Body fat history')}</summary>{state.bodyFatHistory.map(x=><p key={x.id}>{x.date} · {x.percent}% · {x.source==='device'?t('Device reading'):t('Manual entry')} <button className="link-button" onClick={()=>{if(confirm(t('Delete this reading? Achievements will be recalculated.')))update(s=>({...s,bodyFatHistory:s.bodyFatHistory.filter(b=>b.id!==x.id),deleted:[...s.deleted,x.id]}))}}>{t('Delete')}</button></p>)}</details>
     <form className="goal-form dt-goal-form" onSubmit={addGoal}>
       <label>{t('Goal type')}<select aria-label="Goal type" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setTarget('')}}>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-      <label>{t('Target value')} {kind==='weight'?`(${wUnit(state.profile.unit)})`:kind==='bodyFat'?'(%)':''}<input aria-label="Target value" type="number" required min="0.1" step={kind==='workouts'?'1':'0.1'} value={target} onChange={e=>setTarget(e.target.value)} /></label>
+      <label>{t('Target value')} {unit(kind)?`(${unit(kind)})`:''}<input aria-label="Target value" type="number" required min="0.1" step={kind==='workouts'?'1':'0.1'} value={target} onChange={e=>setTarget(e.target.value)} /></label>
       <button className="primary-button">{t('Set goal')}</button>
     </form>
     {error&&<p role="alert">{error}</p>}
     <div className="goal-list">{results.map(r=><article key={r.goal.id} className="goal-item">
-      <h3>{names[r.goal.kind]} · {r.goal.kind==='weight'?toDisplayWeight(r.goal.target,state.profile.unit):r.goal.target}{r.goal.kind==='bodyFat'?'%':''}</h3>
+      <h3>{names[r.goal.kind]} · {r.goal.kind==='waist'?format(r.goal.target,r.goal.kind):r.goal.kind==='weight'?toDisplayWeight(r.goal.target,state.profile.unit):r.goal.target}{r.goal.kind==='bodyFat'?'%':''}</h3>
+      <dl className="goal-measurements">
+        <div><dt>{t('Starting value')}</dt><dd>{format(r.goal.start,r.goal.kind)}</dd></div>
+        <div><dt>{t('Latest value')}</dt><dd>{format(r.current,r.goal.kind)}</dd></div>
+        <div><dt>{t('Target value')}</dt><dd>{format(r.goal.target,r.goal.kind)}</dd></div>
+      </dl>
       <progress aria-label={names[r.goal.kind]} value={r.achieved?100:r.progress} max={100}/>
       <p>{r.achieved?t('🎯 Goal achieved! Your share card is ready.'):t('Keep logging. Your achievement will appear here.')}</p>
+      {r.history.length>0&&<details className="goal-history"><summary>{t('Measurement history')}</summary>
+        {r.history.length>=2&&<LineChart points={r.history.slice(-20).map(point=>({x:shortDate(point.date),y:displayValue(point.value,r.goal.kind)}))}
+          format={v=>v.toFixed(r.goal.kind==='workouts'?0:1)} />}
+        <ul>{r.history.slice(-20).reverse().map((point,i)=><li key={point.date+'-'+i}><span>{point.date}</span><strong>{format(point.value,r.goal.kind)}</strong></li>)}</ul>
+      </details>}
+      {r.achieved&&<p>{t('First reached on {date}',{date:r.achieved.date})}</p>}
       {r.achieved&&<button className="primary-button" onClick={()=>setSelected(r.goal.id)}>{t('Create achievement card')}</button>}
       {r.goal.kind==='bmi'&&<small>{t('Calculated using goal-start height: {n} cm.', { n: r.goal.heightCm ?? '-' })}</small>}
       {r.goal.id!=='profile-weight-goal'&&<button className="link-button" onClick={()=>{if(confirm(t('Delete this goal?')))update(s=>({...s,goals:s.goals.filter(g=>g.id!==r.goal.id),deleted:[...s.deleted,r.goal.id]}))}}>{t('Delete goal')}</button>}

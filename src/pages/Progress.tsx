@@ -34,6 +34,7 @@ export default function Progress() {
     <section className="pv-page">
       <PageHeader eyebrow={t('Analytics')} title={t('Your progress')} subtitle={t('Consistency, strength and body-weight trends over time.')} />
 
+      <GoalCards />
       <WeightChart />
       {state.profile.glp1 && <Glp1Card />}
 
@@ -51,7 +52,6 @@ export default function Progress() {
         <PersonalRecordsCard />
       </div>
 
-      <GoalCards />
       <MuscleMap />
 
       <div className="pv-two-col">
