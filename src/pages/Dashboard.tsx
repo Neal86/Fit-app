@@ -134,8 +134,6 @@ export default function Dashboard() {
 
       <div className="dt-today-grid">
         <div className="dt-col-main">
-          <MacroRings eaten={eaten} targets={targets} burned={burned} />
-          <div className="dt-daytype"><DayTypeChip trainingDay={targets.trainingDay} cycleKcal={targets.cycleKcal} /></div>
           <TodayWorkoutCard
             workout={todayCardWorkout}
             label={todayCardLabel}
@@ -150,6 +148,8 @@ export default function Dashboard() {
             onWeightChange={setWeight}
             onSaveWeight={logWeight}
           />
+          <MacroRings eaten={eaten} targets={targets} burned={burned} />
+          <div className="dt-daytype"><DayTypeChip trainingDay={targets.trainingDay} cycleKcal={targets.cycleKcal} /></div>
           <details className="daily-adjust panel dt-panel">
             <summary>{t('Your three actions today')} · {t('Adjust')}</summary>
             <DailyActions />

@@ -69,7 +69,7 @@ export default function Review() {
 
   return (
     <section className="review-page">
-      <PageHeader eyebrow={t('Weekly review')} title={t('Week of {date}', { date: shortDate(week) })} subtitle={t('Training, food and weight together, and what to change next.')}
+      <PageHeader eyebrow={t('Weekly review')} title={t('Week of {date}', { date: shortDate(week) })}
         action={<div className="date-nav">
           <button className="icon-button" aria-label={t('Previous week')} onClick={() => setWeek(addDays(week, -7))}><ChevronLeft /></button>
           <button className="date-label" onClick={() => setWeek(thisWeek)}>{week === thisWeek ? t('This week') : t('Week')}</button>
@@ -107,7 +107,7 @@ export default function Review() {
       </div>
 
       <div className="panel">
-        <SectionTitle title={t('Next week')} subtitle={t('What changes, and why')} />
+        <SectionTitle title={t('Next week')} />
         <ul className="next-list">{r.next.map((m, i) => <li key={i}>{tm(m)}</li>)}</ul>
         {r.adjustment && week === thisWeek && (
           <button className={isPro ? 'primary-button' : 'secondary-button locked'} onClick={apply}>{isPro ? <Zap size={16} /> : <Lock size={16} />}{isPro ? t(r.adjustment.kcal > 0 ? 'Raise target by {n} kcal' : 'Lower target by {n} kcal', { n: Math.abs(r.adjustment.kcal) }) : t('Unlock with Pro')}</button>
@@ -116,7 +116,7 @@ export default function Review() {
       </div>
 
       <div className="panel">
-        <SectionTitle title={t("Coach's take")} subtitle={t('A short written review from the AI coach, using the numbers above.')} />
+        <SectionTitle title={t("Coach's take")} />
         {!session ? <p className="form-note"><Link to="/profile">{t('Sign in or create one')}</Link></p>
           : !ai.enabled ? <p className="form-note">{t('The AI coach is not configured on this server yet.')}</p>
             : <>

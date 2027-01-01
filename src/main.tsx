@@ -13,6 +13,7 @@ import './styles.css'
 import './runtime.css'
 import './native.css'
 import './app.css'
+import './electric-blue.css'
 
 import { captureReferral } from './lib/social'
 import { resolveLang, translate } from './i18n'

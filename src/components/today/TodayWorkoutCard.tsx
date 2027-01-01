@@ -39,7 +39,7 @@ export function TodayWorkoutCard({ workout, label, doneLog, ready, isToday }: To
   for (const e of workout.exercises) {
     for (const m of musclesFor(e.id)) if (!muscles.includes(m)) muscles.push(m)
   }
-  const shown = muscles.slice(0, 5)
+  const shown = muscles.slice(0, 3)
   const extra = muscles.length - shown.length
   const muscleLabel = (m: Muscle) => muscleLabels[m][zh ? 1 : 0]
 
@@ -47,7 +47,6 @@ export function TodayWorkoutCard({ workout, label, doneLog, ready, isToday }: To
     <section className={`panel dt-workout-card${done ? ' is-done' : ''}`} aria-labelledby="dt-workout-title">
       <div className="dt-workout-top">
         <span className="dt-pill">{done ? t('Done') : label}</span>
-        {isToday && !done && <span className="dt-today-pill">{t('Today')}</span>}
       </div>
       <div className="dt-workout-heading">
         {done && <span className="dt-done-mark" aria-hidden="true"><CheckCircle2 size={28} /></span>}

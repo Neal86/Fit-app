@@ -13,11 +13,11 @@
 }
 .fv-meal-icon svg { width: 27px; height: 27px; display: block; }
 .fv-meal-breakfast { --fv-meal-bg: #FEF3C7; --fv-meal-ink: #92400E; }
-.fv-meal-lunch { --fv-meal-bg: #DBF2E8; --fv-meal-ink: #00664F; }
+.fv-meal-lunch { --fv-meal-bg: var(--oki-tint); --fv-meal-ink: var(--oki-blue); }
 .fv-meal-dinner { --fv-meal-bg: #E0E7FF; --fv-meal-ink: #3730A3; }
 .fv-meal-snack { --fv-meal-bg: #FCE7F3; --fv-meal-ink: #9D174D; }
 :root[data-theme=dark] .fv-meal-breakfast { --fv-meal-bg: #3B2A12; --fv-meal-ink: #FCD34D; }
-:root[data-theme=dark] .fv-meal-lunch { --fv-meal-bg: #213E34; --fv-meal-ink: #A6EACD; }
+:root[data-theme=dark] .fv-meal-lunch { --fv-meal-bg: var(--oki-night-tint); --fv-meal-ink: var(--oki-night-blue); }
 :root[data-theme=dark] .fv-meal-dinner { --fv-meal-bg: #1E2749; --fv-meal-ink: #C7D2FE; }
 :root[data-theme=dark] .fv-meal-snack { --fv-meal-bg: #3B1D2E; --fv-meal-ink: #F9A8D4; }
 
@@ -58,7 +58,7 @@
 .fv-cat-dairy { --fv-cat-bg: #E0F2FE; --fv-cat-ink: #0369A1; }
 .fv-cat-drink { --fv-cat-bg: #CFFAFE; --fv-cat-ink: #155E75; }
 .fv-cat-sweet { --fv-cat-bg: #FCE7F3; --fv-cat-ink: #9D174D; }
-.fv-cat-fallback { --fv-cat-bg: #E6EEE9; --fv-cat-ink: #3F5650; }
+.fv-cat-fallback { --fv-cat-bg: #e8eeff; --fv-cat-ink: #3F5650; }
 :root[data-theme=dark] .fv-cat-fruit { --fv-cat-bg: #3B1518; --fv-cat-ink: #FCA5A5; }
 :root[data-theme=dark] .fv-cat-veg { --fv-cat-bg: #14311F; --fv-cat-ink: #86EFAC; }
 :root[data-theme=dark] .fv-cat-grain { --fv-cat-bg: #3B2A12; --fv-cat-ink: #FCD34D; }
@@ -66,7 +66,7 @@
 :root[data-theme=dark] .fv-cat-dairy { --fv-cat-bg: #0C2B3A; --fv-cat-ink: #7DD3FC; }
 :root[data-theme=dark] .fv-cat-drink { --fv-cat-bg: #103B42; --fv-cat-ink: #67E8F9; }
 :root[data-theme=dark] .fv-cat-sweet { --fv-cat-bg: #3B1D2E; --fv-cat-ink: #F9A8D4; }
-:root[data-theme=dark] .fv-cat-fallback { --fv-cat-bg: #213E34; --fv-cat-ink: #B2C9BD; }
+:root[data-theme=dark] .fv-cat-fallback { --fv-cat-bg: var(--oki-night-tint); --fv-cat-ink: var(--oki-night-muted); }
 
 .fv-page .fv-food-list li { grid-template-columns: 34px minmax(0, 1fr) auto 44px; gap: 10px; }
 

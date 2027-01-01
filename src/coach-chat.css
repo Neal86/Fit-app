@@ -1,40 +1,40 @@
 .coach-page.coach-chat-page {
   --cc-surface: #FFFFFF;
-  --cc-text: #142C27;
-  --cc-muted: #4C635C;
-  --cc-line: #DCE6E0;
-  --cc-action: #00664F;
+  --cc-text: var(--oki-ink);
+  --cc-muted: var(--oki-muted);
+  --cc-line: var(--oki-line);
+  --cc-action: var(--oki-blue);
   --cc-on-action: #FFFFFF;
-  --cc-tint: #DBF2E8;
-  --cc-feature: #10362E;
+  --cc-tint: var(--oki-tint);
+  --cc-feature: var(--oki-hero);
   --cc-accent: #F6BC86;
   --cc-error: #A63626;
   --cc-error-bg: #FDECEA;
-  --cc-coach-bubble: #DBF2E8;
-  --cc-user-bg: #10362E;
-  --cc-user-text: #F0F7F2;
-  --cc-user-muted: #C9E5D7;
+  --cc-coach-bubble: var(--oki-tint);
+  --cc-user-bg: var(--oki-hero);
+  --cc-user-text: var(--oki-night-ink);
+  --cc-user-muted: #d7e1ff;
   --cc-shadow: 0 18px 44px #10362E14;
   max-width: 920px;
   margin: 0 auto;
 }
 
 :root[data-theme=dark] .coach-page.coach-chat-page {
-  --cc-surface: #192923;
-  --cc-text: #F0F7F2;
-  --cc-muted: #B2C9BD;
-  --cc-line: #374B42;
-  --cc-action: #A6EACD;
-  --cc-on-action: #102D25;
-  --cc-tint: #213E34;
-  --cc-feature: #173B32;
+  --cc-surface: var(--oki-night-surface);
+  --cc-text: var(--oki-night-ink);
+  --cc-muted: var(--oki-night-muted);
+  --cc-line: var(--oki-night-line);
+  --cc-action: var(--oki-night-blue);
+  --cc-on-action: #10182b;
+  --cc-tint: var(--oki-night-tint);
+  --cc-feature: var(--oki-night-hero);
   --cc-accent: #F6BC86;
   --cc-error: #FFAB98;
   --cc-error-bg: #3A1E1A;
-  --cc-coach-bubble: #213E34;
-  --cc-user-bg: #A6EACD;
-  --cc-user-text: #102D25;
-  --cc-user-muted: #1F4A3C;
+  --cc-coach-bubble: var(--oki-night-tint);
+  --cc-user-bg: var(--oki-night-blue);
+  --cc-user-text: #10182b;
+  --cc-user-muted: #23345a;
   --cc-shadow: 0 18px 44px #00000066;
 }
 

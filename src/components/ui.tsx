@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, type CSSProperties, type PropsWithChildren, t
 import { BarChart3, X } from 'lucide-react'
 import { useI18n } from '../i18n'
 
-export function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow: string; title: string; subtitle?: string; action?: ReactNode }) {
+export function PageHeader({ eyebrow, title, subtitle, action }: { eyebrow?: string; title: string; subtitle?: string; action?: ReactNode }) {
   return (
     <header className="page-header with-action">
       <div>
-        <span>{eyebrow}</span>
+        {eyebrow && <span>{eyebrow}</span>}
         <h1>{title}</h1>
         {subtitle && <p>{subtitle}</p>}
       </div>

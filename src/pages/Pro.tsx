@@ -123,7 +123,6 @@ function WebPro() {
         <div className="pp-hero-copy">
           <span className="pro-badge pp-badge"><Sparkles size={14} aria-hidden="true" />PRO</span>
           <h1>{t('Reach your goal faster with Pro')}</h1>
-          <p>{t('Personalized workouts, calorie targets and AI coaching in one app.')}</p>
         </div>
         <div className="pp-hero-visual">
           <HeroArt label={t('Illustration of the AI coach next to your progress chart')} />
@@ -195,7 +194,6 @@ function WebPro() {
 
       <div className="two-in-one pp-two-in-one">
         <span><Dumbbell size={18} aria-hidden="true" />{t('Workout app')}</span><b aria-hidden="true">+</b><span><Utensils size={18} aria-hidden="true" />{t('Nutrition app')}</span><b aria-hidden="true">+</b><span><Sparkles size={18} aria-hidden="true" />{t('AI coach')}</span>
-        <small>{t('One subscription instead of two or three, and they finally talk to each other: your food follows your training, and your training follows your recovery.')}</small>
       </div>
 
       <section className="pp-section pp-compare-section" aria-labelledby="pp-compare-title">

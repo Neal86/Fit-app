@@ -1,26 +1,26 @@
 /* Food lane visuals: nutrition hero, macro rings, meal cards, fast log and the add-food sheet. */
 .fv-page {
-  --fv-canvas: #F5F7F3;
+  --fv-canvas: var(--oki-canvas);
   --fv-surface: #FFFFFF;
-  --fv-input: #F5F7F3;
-  --fv-track: #E6EEE9;
-  --fv-text: #142C27;
-  --fv-muted: #4C635C;
-  --fv-line: #DCE6E0;
-  --fv-action: #00664F;
+  --fv-input: var(--oki-canvas);
+  --fv-track: #e8eeff;
+  --fv-text: var(--oki-ink);
+  --fv-muted: var(--oki-muted);
+  --fv-line: var(--oki-line);
+  --fv-action: var(--oki-blue);
   --fv-on-action: #FFFFFF;
-  --fv-tint: #DBF2E8;
-  --fv-feature: #10362E;
-  --fv-feature-2: #0B2A24;
+  --fv-tint: var(--oki-tint);
+  --fv-feature: var(--oki-hero);
+  --fv-feature-2: var(--oki-hero);
   --fv-accent: #F6BC86;
   --fv-error: #A63626;
-  --fv-focus: #00664F;
+  --fv-focus: var(--oki-blue);
   --fv-warn-bg: #FFF7ED;
   --fv-warn-text: #7C2D12;
   --fv-hero-text: #F7FBF8;
-  --fv-hero-muted: #B8D8CC;
-  --fv-hero-line: #2E5A4C;
-  --fv-hero-track: #2A5449;
+  --fv-hero-muted: var(--oki-night-muted);
+  --fv-hero-line: var(--oki-night-line);
+  --fv-hero-track: var(--oki-night-line);
   --fv-hero-over: #FFB4A2;
   --fv-protein-ink: #1D4ED8;
   --fv-carbs-ink: #B45309;
@@ -35,27 +35,27 @@
 }
 
 :root[data-theme=dark] .fv-page {
-  --fv-canvas: #101D19;
-  --fv-surface: #192923;
-  --fv-input: #12201B;
-  --fv-track: #263A32;
-  --fv-text: #F0F7F2;
-  --fv-muted: #B2C9BD;
-  --fv-line: #374B42;
-  --fv-action: #A6EACD;
-  --fv-on-action: #102D25;
-  --fv-tint: #213E34;
-  --fv-feature: #173B32;
-  --fv-feature-2: #102D25;
+  --fv-canvas: var(--oki-night);
+  --fv-surface: var(--oki-night-surface);
+  --fv-input: var(--oki-night);
+  --fv-track: var(--oki-night-line);
+  --fv-text: var(--oki-night-ink);
+  --fv-muted: var(--oki-night-muted);
+  --fv-line: var(--oki-night-line);
+  --fv-action: var(--oki-night-blue);
+  --fv-on-action: #10182b;
+  --fv-tint: var(--oki-night-tint);
+  --fv-feature: var(--oki-night-hero);
+  --fv-feature-2: #10182b;
   --fv-accent: #F6BC86;
   --fv-error: #FFAB98;
-  --fv-focus: #A6EACD;
+  --fv-focus: var(--oki-night-blue);
   --fv-warn-bg: #2B1D0E;
   --fv-warn-text: #FCD9A8;
-  --fv-hero-text: #F0F7F2;
-  --fv-hero-muted: #B2C9BD;
-  --fv-hero-line: #356456;
-  --fv-hero-track: #356456;
+  --fv-hero-text: var(--oki-night-ink);
+  --fv-hero-muted: var(--oki-night-muted);
+  --fv-hero-line: #4b5e87;
+  --fv-hero-track: #4b5e87;
   --fv-hero-over: #FFAB98;
   --fv-protein-ink: #93C5FD;
   --fv-carbs-ink: #FCD34D;
@@ -385,12 +385,12 @@
 .fv-skel i,
 .fv-skel-ring { display: block; border-radius: 10px; background: linear-gradient(90deg, var(--fv-track) 25%, var(--fv-input) 40%, var(--fv-track) 55%); background-size: 400% 100%; animation: fvShimmer 1.4s ease infinite; }
 .fv-skel-hero { min-height: 230px; grid-template-columns: minmax(0, 1fr) 150px; align-items: center; gap: 20px; background: var(--fv-feature); border-color: var(--fv-hero-line); }
-.fv-skel-hero i { background: linear-gradient(90deg, #274F44 25%, #356356 40%, #274F44 55%); background-size: 400% 100%; height: 14px; }
+.fv-skel-hero i { background: linear-gradient(90deg, #364b7c 25%, #4c5d87 40%, #364b7c 55%); background-size: 400% 100%; height: 14px; }
 .fv-skel-lines { display: grid; gap: 12px; }
 .fv-skel-lines i:first-child { width: 38%; height: 12px; }
 .fv-skel-lines i:nth-child(2) { width: 72%; height: 30px; }
 .fv-skel-lines i:nth-child(3) { width: 88%; }
-.fv-skel-ring { width: 140px; height: 140px; border-radius: 50%; justify-self: end; background: linear-gradient(90deg, #274F44 25%, #356356 40%, #274F44 55%); background-size: 400% 100%; animation: fvShimmer 1.4s ease infinite; }
+.fv-skel-ring { width: 140px; height: 140px; border-radius: 50%; justify-self: end; background: linear-gradient(90deg, #364b7c 25%, #4c5d87 40%, #364b7c 55%); background-size: 400% 100%; animation: fvShimmer 1.4s ease infinite; }
 .fv-skel-macros { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .fv-skel-macros i { height: 52px; border-radius: 14px; }
 .fv-skel-row { grid-template-columns: repeat(4, 1fr); }

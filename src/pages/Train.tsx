@@ -123,7 +123,6 @@ export default function Train() {
                 <div className="card-top"><div className="card-icon"><Dumbbell /></div><span className="difficulty">{t(w.kind === 'conditioning' ? 'Conditioning' : w.kind === 'mobility' ? 'Recovery' : w.difficulty)}</span></div>
                 <span>{t(w.day)}</span>
                 <h3>{tc(w.title)}</h3>
-                <p>{tc(w.description)}</p>
                 <ul className="exercise-preview">{w.exercises.slice(0, 4).map((e) => {
                   const names = musclesFor(e.id).map((m) => muscleLabels[m][locale === 'zh-CN' ? 1 : 0])
                   return (

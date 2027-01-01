@@ -32,7 +32,7 @@ export default function Progress() {
 
   return (
     <section className="pv-page">
-      <PageHeader eyebrow={t('Analytics')} title={t('Your progress')} subtitle={t('Consistency, strength and body-weight trends over time.')} />
+      <PageHeader title={t('Your progress')} />
 
       <GoalCards />
       <WeightChart />

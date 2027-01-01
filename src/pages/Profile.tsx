@@ -156,7 +156,7 @@ export default function ProfilePage() {
   return (
     <section>
       <Link className="secondary-button" to="/community">{t('Achievements & friends')}</Link>
-      <PageHeader eyebrow={t('Account')} title={t('Profile & settings')} subtitle={t('Your body stats, goal, sync and data.')} />
+      <PageHeader title={t('Profile & settings')} />
       <div className="profile-layout">
         <form className="panel form" onSubmit={save}>
           <label>{t('Name')}<input required maxLength={40} value={form.name} onChange={(e) => set('name', e.target.value)} /></label>
@@ -194,7 +194,7 @@ export default function ProfilePage() {
       <WatchSettings />
       <div className="settings-grid">
         <div className="panel">
-          <SectionTitle title={t('Account & sync')} subtitle={session ? session.email : t('Optional — back up and use on several devices')} />
+          <SectionTitle title={t('Account & sync')} subtitle={session?.email} />
           {session ? (
             <div className="account-box">
               {account?.mail && !account.verified && (
@@ -258,11 +258,11 @@ export default function ProfilePage() {
             <Toggle label={t('Import weight and steps')} hint={t('Reads the last 30 days when the app opens')} checked={state.preferences.healthSync} onChange={(v) => void toggleHealth(v)} />
             {state.preferences.healthSync && <Toggle label={t('Save workouts to the health app')} hint={t('Adds each finished workout with its type, duration and calories')} checked={state.preferences.healthWriteWorkouts !== false} onChange={(v) => void toggleHealthWrite(v)} />}
             <p className="form-note"><HeartPulse size={14} /> {shouldWriteWorkouts(state.preferences) ? t('okifit reads weight, steps, sleep and heart data, and saves only the workouts you finish.') : t('okifit only reads data. Nothing is written to your health app.')}</p>
-          </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : t('The web app cannot directly read phone health data. Authorize sync in the native iPhone or Android app, or log manually on the web. Synced weight records are available through the same account.')}</p>}
+          </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : (lang === 'zh' ? '用手机 App 同步健康数据。网页版可手动记录，也可查看已同步的体重。' : 'Use the iPhone or Android app to sync health data. On the web, you can log manually and see synced weight.')}</p>}
         </div>
 
         <div className="panel">
-          <SectionTitle title={t('Your data')} subtitle={t('Portable and under your control')} />
+          <SectionTitle title={t('Your data')} />
           <div className="data-actions">
             <button className="secondary-button" onClick={exportData}><Download size={16} />{t('Export backup')}</button>
             <button className="secondary-button" onClick={() => fileRef.current?.click()}><Upload size={16} />{t('Import backup')}</button>
