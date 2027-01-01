@@ -4,7 +4,7 @@ import type { PullResult, buildPush } from './sync'
 
 /**
  * API origin. The web build uses the same origin. Native (Capacitor) builds set
- * VITE_API_BASE to the deployed server, e.g. https://oakifit.com
+ * VITE_API_BASE to the deployed server, e.g. https://okifit.okimonkey.com
  */
 export const API_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') ?? ''
 

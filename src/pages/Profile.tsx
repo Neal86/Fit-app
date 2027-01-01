@@ -66,10 +66,10 @@ export default function ProfilePage() {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
-  const exportData = () => download(JSON.stringify(state, null, 2), `oakifit-backup-${today()}.json`, 'application/json')
+  const exportData = () => download(JSON.stringify(state, null, 2), `okifit-backup-${today()}.json`, 'application/json')
   const exportCsv = (kind: 'food' | 'workouts' | 'weight') => {
     // BOM so Excel opens UTF-8 (Chinese food names) correctly.
-    download('\ufeff' + toCsv(state, kind), `oakifit-${kind}-${today()}.csv`, 'text/csv;charset=utf-8')
+    download('\ufeff' + toCsv(state, kind), `okifit-${kind}-${today()}.csv`, 'text/csv;charset=utf-8')
     track('csv_export')
   }
 
