@@ -1,4 +1,4 @@
-# Release gate · com.oakifit.app
+# Release gate · com.okimonkey.okifit
 
 ## Local verification
 

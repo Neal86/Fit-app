@@ -36,6 +36,7 @@
     "@capacitor/splash-screen": "^8.0.0",
     "@capacitor/status-bar": "^8.0.0",
     "@capgo/capacitor-health": "~8.14.1",
+    "@okimonkey/oki-health-write": "file:native/oki-health-write",
     "@revenuecat/purchases-capacitor": "^15.2.0",
     "@zxing/browser": "^0.2.1",
     "@zxing/library": "^0.23.0",

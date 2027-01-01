@@ -123,7 +123,7 @@ VITE_API_BASE=https://your-domain npm run native:sync
 npm run native:open:ios       # or native:open:android
 ```
 
-`native:add:ios` / `native:add:android` create the native folders the first time. App ID: `com.oakifit.app`. See `STORE_RELEASE.md`.
+`native:add:ios` / `native:add:android` create the native folders the first time. App ID: `com.okimonkey.okifit`. See `STORE_RELEASE.md`.
 
 ## Health disclaimer
 

@@ -2,6 +2,9 @@ import { useEffect, useId, useRef } from 'react'
 import { AlertTriangle, ExternalLink, X } from 'lucide-react'
 import { useI18n } from '../../i18n'
 import { EXERCISE_INFO, demoUrl } from '../../lib/exerciseInfo'
+import { ES_EXGUIDE } from '../../i18n/es'
+import { dbMuscles, useDbExercise } from '../../lib/exerciseDb'
+import { useDbExerciseI18n } from '../../lib/exerciseDbI18n'
 import { muscleLabels, musclesFor } from '../../lib/muscles'
 import type { Exercise } from '../../types'
 import { CompactMuscleMap } from '../MuscleMap'
@@ -67,18 +70,22 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
     }
   }, [])
 
-  const info = EXERCISE_INFO[exercise.id.replace(/-\d+$/, '')]
+  const base = exercise.id.replace(/-\d+$/, '')
+  const info = EXERCISE_INFO[base]
+  const esGuide = lang === 'es' ? ES_EXGUIDE[base] : undefined
+  const libRecord = useDbExercise(exercise.id)
+  const libI18n = useDbExerciseI18n(lang, exercise.id)
   const name = exName(exercise.id, exercise.name)
-  const guide = info?.[lang]
-  const muscles = musclesFor(exercise.id)
+  const guide = esGuide ?? info?.[(lang === 'zh' ? 'zh' : 'en')]
+  const muscles = libRecord ? dbMuscles(libRecord.primary) : musclesFor(exercise.id)
   const { family, group } = exerciseVisual(exercise.id, exercise.name)
   const primary = muscles.map((m) => muscleLabels[m][zh ? 1 : 0])
-  const secondary = SECONDARY_MUSCLES[family].filter((m) => !muscles.includes(m)).map((m) => muscleLabels[m][zh ? 1 : 0])
+  const secondary = (libRecord ? dbMuscles(libRecord.secondary) : SECONDARY_MUSCLES[family]).filter((m) => !muscles.includes(m)).map((m) => muscleLabels[m][zh ? 1 : 0])
   const names = primary
   const mapLabel = names.length
     ? t('Target muscles: {list}', { list: names.join(', ') })
     : t('Muscles: not mapped')
-  const cues = guide ? guide.steps : FALLBACK_CUES.map((cue) => t(cue))
+  const cues = guide ? guide.steps : libI18n?.steps.length ? libI18n.steps : libRecord?.steps.length ? libRecord.steps : FALLBACK_CUES.map((cue) => t(cue))
   const tip = guide ? guide.tip : exercise.notes
   const mistakes = COMMON_MISTAKES[family]
 
@@ -153,7 +160,7 @@ export function ExerciseDetailSheet({ exercise, onClose }: { exercise: Exercise;
         </div>
 
         <div className="ev-sheet-actions">
-          <a className="ev-sheet-link" href={demoUrl(exercise.name, lang, info?.zhName)} target="_blank" rel="noreferrer">
+          <a className="ev-sheet-link" href={demoUrl(exercise.name, (lang === 'zh' ? 'zh' : 'en'), info?.zhName)} target="_blank" rel="noreferrer">
             <ExternalLink size={16} aria-hidden="true" />
             {lang === 'zh' ? t('Watch demos on Bilibili') : t('Watch demos on YouTube')}
           </a>

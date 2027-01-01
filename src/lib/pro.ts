@@ -5,6 +5,7 @@ export const PRO_FEATURES = [
   { key: 'photo', title: 'Snap a meal, get the macros', text: 'Unlimited AI photo and text meal logging (fair use).' },
   { key: 'coach', title: 'AI coach that knows your data', text: 'Ask anything; answers use your plan, targets and progress.' },
   { key: 'plan', title: 'AI-built training plans', text: 'Plans that work around injuries, schedule and equipment.' },
+  { key: 'meals', title: 'Meal plans that hit your macros', text: '7-day plans built from your targets, with a ready shopping list.' },
   { key: 'adapt', title: 'Smart calorie adjustments', text: 'Targets adapt weekly to your real weight trend.' },
   { key: 'review', title: "A coach who checks in", text: 'A written weekly review and alerts when you stall, slip or need more fuel.' },
 ] as const
@@ -23,6 +24,7 @@ export const COMPARE_ROWS: { label: string; free: string | boolean; pro: string 
   { label: 'AI-built training plans', free: '{n} / week', pro: 'Unlimited*' },
   { label: "AI-written weekly review", free: '{n} / week', pro: 'Unlimited*' },
   { label: 'Smart calorie adjustments', free: false, pro: true },
+  { label: '7-day meal plan & shopping list', free: false, pro: true },
 ]
 
 export const isQuotaError = (err: unknown) => err instanceof ApiError && err.code === 'ai_quota'

@@ -3,8 +3,8 @@ import { api, formatPrice, type AdminStats, type AdminUser, type StudioApp } fro
 import { useI18n } from '../i18n'
 
 export function AdminOperations({token,stats}:{token:string;stats:AdminStats}) {
- const {locale}=useI18n(),zh=locale?.startsWith('zh')
- const l=(cn:string,en:string)=>zh?cn:en
+ const {t,locale}=useI18n()
+ const l=(_cn:string,en:string)=>t(en)
  const [users,setUsers]=useState<AdminUser[]>([]),[total,setTotal]=useState(0),[q,setQ]=useState(''),[offset,setOffset]=useState(0)
  const [checks,setChecks]=useState<{name:string;configured:boolean}[]>([]),[apps,setApps]=useState<StudioApp[]>([])
  const [audit,setAudit]=useState<{action:string;target_id:string;ts:number}[]>([])
@@ -16,7 +16,7 @@ export function AdminOperations({token,stats}:{token:string;stats:AdminStats}) {
   return()=>{alive=false}
  },[token,q,offset])
  async function change(user:AdminUser){
-  if(!confirm(l(`确认${user.suspended?'恢复':'暂停'} ${user.email} 的登录权限？暂停不会取消订阅。`,`Confirm ${user.suspended?'restoring':'suspending'} login for ${user.email}? Suspension does not cancel billing.`)))return
+  if(!confirm(t('Confirm {action} login for {email}? Suspension does not cancel billing.', { action: user.suspended ? t('restoring') : t('suspending'), email: user.email })))return
   setBusy(true);setError('')
   try {await api.adminAccess(token,user.id,!user.suspended);const u=await api.adminUsers(token,q,offset);setUsers(u.items);setAudit((await api.adminAudit(token)).items)}catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
@@ -38,7 +38,7 @@ export function AdminOperations({token,stats}:{token:string;stats:AdminStats}) {
   <div className="panel"><h2>{l('邀请与推广转化','Referral & campaign conversion')}</h2>
    <p>{l('邀请注册','Referral sign-ups')}: {stats.growth.referrals} · {l('有收款记录的受邀用户','Referred users with recorded payments')}: {stats.growth.referredPayers}</p>
    <p className="muted">{l('分享次数可在活动统计中查看。推广链接支持 utm_source、utm_medium、utm_campaign；首次来源保留 30 天，并在注册时归因。','Share events appear in activity counts. Campaign links support utm_source, utm_medium and utm_campaign; first-touch attribution is retained for 30 days and applied at registration.')}</p>
-   <div className="admin-table-wrap"><table><thead><tr><th>{l('来源 / 活动','Source / campaign')}</th><th>{l('注册','Sign-ups')}</th><th>{l('有收款记录','Recorded payers')}</th></tr></thead><tbody>{stats.growth.campaigns.map(c=><tr key={[c.source,c.medium,c.campaign].join('/')}><td>{c.source} / {c.medium} / {c.campaign}</td><td>{c.signups}</td><td>{c.payers}</td></tr>)}</tbody></table></div>
+   <div className="admin-table-wrap"><table><thead><tr><th>{l('来源 / 活动','Source / campaign')}</th><th>{t('{a}Sign-ups', { a: '' })}</th><th>{l('有收款记录','Recorded payers')}</th></tr></thead><tbody>{stats.growth.campaigns.map(c=><tr key={[c.source,c.medium,c.campaign].join('/')}><td>{c.source} / {c.medium} / {c.campaign}</td><td>{c.signups}</td><td>{c.payers}</td></tr>)}</tbody></table></div>
   </div>
   <div className="panel"><h2>{l('用户管理','User management')} · {total}</h2>
    <label>{l('按邮箱搜索','Search email')}<input value={q} onChange={e=>{setQ(e.target.value);setOffset(0)}} type="search" maxLength={100}/></label>

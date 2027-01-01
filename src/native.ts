@@ -4,6 +4,7 @@ import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { Network } from '@capacitor/network'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import type { Workout } from './types'
+import { translate } from './i18n'
 
 export async function initializeNativePlatform() {
   if (!Capacitor.isNativePlatform()) return
@@ -38,7 +39,7 @@ const WEEKDAY_NUMBER: Record<string, number> = { Sunday: 1, Monday: 2, Tuesday: 
  * Schedule weekly local notifications on each planned training day.
  * Returns false when notifications are not permitted.
  */
-export async function scheduleReminders(enabled: boolean, workouts: Workout[], time: string, lang: 'en' | 'zh' = 'en') {
+export async function scheduleReminders(enabled: boolean, workouts: Workout[], time: string, lang: 'en' | 'zh' | 'es' = 'en') {
   if (!Capacitor.isNativePlatform()) return false
   const { LocalNotifications } = await import('@capacitor/local-notifications')
   const pending = await LocalNotifications.getPending().catch(() => ({ notifications: [] }))
@@ -50,14 +51,14 @@ export async function scheduleReminders(enabled: boolean, workouts: Workout[], t
   await LocalNotifications.schedule({
     notifications: workouts.map((w, i) => ({
       id: 1000 + i,
-      title: lang === 'zh' ? `该练「${w.title}」了` : `Time for ${w.title}`,
-      body: lang === 'zh' ? `${w.duration} 分钟 · ${w.exercises.length} 个动作，计划已准备好。` : `${w.duration} min · ${w.exercises.length} exercises. Your plan is ready.`,
+      title: translate(lang, 'Time for {title}', { title: w.title }),
+      body: translate(lang, '{duration} min · {exercises} exercises. Your plan is ready.', { duration: w.duration, exercises: w.exercises.length }),
       schedule: { on: { weekday: WEEKDAY_NUMBER[w.day] ?? 2, hour, minute }, allowWhileIdle: true },
     })).concat({
       // Sunday evening: the weekly review.
       id: 2000,
-      title: lang === 'zh' ? '本周复盘已生成' : 'Your weekly review is ready',
-      body: lang === 'zh' ? '训练、饮食和体重一页看完，还有下周该调整什么。' : 'Training, food and weight in one place, with what to change next week.',
+      title: translate(lang, 'Your weekly review is ready'),
+      body: translate(lang, 'Training, food and weight in one place, with what to change next week.'),
       schedule: { on: { weekday: 1, hour: 19, minute: 0 }, allowWhileIdle: true },
     }),
   })

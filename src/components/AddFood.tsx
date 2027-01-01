@@ -1,4 +1,5 @@
-import { confirmAiRequest } from '../lib/aiConsent'
+import { confirmAiRequest } from '../lib/aiConsent'
+import { ES_FOODS } from '../i18n/es'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Camera, Mic, MicOff, PackagePlus, RefreshCw, ScanBarcode, Search, Sparkles, Users, UtensilsCrossed, X } from 'lucide-react'
 import { useStore, uid } from '../storeContext'
@@ -7,12 +8,16 @@ import { AiQuota } from './AiQuota'
 import { isQuotaError } from '../lib/pro'
 import { Modal, Segmented } from './ui'
 import { searchFoods } from '../lib/foods'
+import { FOOD_DB_SOURCE, loadFoodDb, loadFoodNames, searchFoodDb } from '../lib/foodDb'
 import { macroKcal, round1, scaleFood } from '../lib/nutrition'
-import { api, type AiFoodItem, type ApiError, type BarcodeProduct } from '../lib/api'
+import { api, type AiFoodItem, type ApiError, type BarcodeProduct, type LabelReading } from '../lib/api'
 import { canScan, nativeScanAvailable, scanNative, startWebScan } from '../lib/barcode'
 import { nativeSuccessFeedback } from '../native'
 import { track } from '../lib/telemetry'
 import type { CustomFood, FoodEntry, Meal, SavedMeal } from '../types'
+import { toJpegDataUrl } from '../lib/photo'
+import { LabelPhotoButton } from './nutrition/LabelPhotoButton'
+import './nutrition/label-photo.css'
 
 type NewItem = Omit<FoodEntry, 'id' | 'date' | 'meal' | 'createdAt'>
 type Tab = 'search' | 'ai' | 'photo' | 'barcode' | 'manual'
@@ -72,7 +77,7 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
   const { t, ts, lang } = useI18n()
   const { update } = useStore()
   const zh = lang === 'zh'
-  const fname = (f: CustomFood) => (zh && f.zh ? f.zh : f.name)
+  const fname = (f: CustomFood) => (zh && f.zh ? f.zh : lang === 'es' ? ES_FOODS[f.id] ?? f.name : f.name)
   const [q, setQ] = useState('')
   const [selected, setSelected] = useState<CustomFood>()
   const [servings, setServings] = useState(1)
@@ -81,6 +86,22 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
   const servingsId = useId()
   const submit = (items: NewItem[]) => { if (batch) { setQueue((x) => [...x, ...items]); setSelected(undefined); setQ('') } else onAdd(items) }
   const results = useMemo(() => searchFoods(q, custom), [q, custom])
+  // Past the built-in library: the USDA database (fetched once, on the first real search).
+  const term = q.trim()
+  const [more, setMore] = useState<{ term: string; foods: CustomFood[]; failed?: boolean }>()
+  useEffect(() => {
+    if (term.length < 2) return
+    let live = true
+    const timer = setTimeout(() => {
+      Promise.all([loadFoodDb(), loadFoodNames(lang)])
+        .then(([db, names]) => { if (live) setMore({ term, foods: searchFoodDb(db, term, 25, names) }) })
+        .catch(() => { if (live) setMore({ term, foods: [], failed: true }) })
+    }, 180)
+    return () => { live = false; clearTimeout(timer) }
+  }, [term, lang])
+  const moreFoods = term.length >= 2 && more?.term === term ? more.foods : []
+  const moreLoading = term.length >= 2 && more?.term !== term
+  const moreFailed = term.length >= 2 && more?.term === term && !!more.failed
   // Recent and frequent foods first: ranked by how often you log them, then by recency.
   const frequent = useMemo(() => {
     const map = new Map<string, { entry: FoodEntry; count: number; last: string }>()
@@ -170,7 +191,13 @@ function SearchTab({ custom, recent, saved, onAdd }: { custom: CustomFood[]; rec
       </>}
       <h4 className="list-heading">{t('Foods')}</h4>
       <ul className="pick-list">{results.map((f) => <li key={f.id}><button type="button" onClick={() => { setSelected(f); setServings(1) }}><span>{fname(f)}<small>{ts(f.servingLabel)}</small></span><small>{f.kcal} kcal</small><b>›</b></button></li>)}</ul>
-      {!results.length && !recentMatches.length && <p className="muted">{t('No match. Try Describe for an AI estimate, or Manual.')}</p>}
+      {term.length >= 2 && (moreLoading || moreFoods.length > 0 || moreFailed) && <>
+        <h4 className="list-heading fv-more-heading">{t('More foods')} <small className="muted">{FOOD_DB_SOURCE}</small></h4>
+        {moreLoading && <p className="muted" aria-live="polite">{t('Searching more foods…')}</p>}
+        {moreFailed && <p className="muted">{t('More foods are unavailable offline.')}</p>}
+        {moreFoods.length > 0 && <ul className="pick-list fv-more-list">{moreFoods.map((f) => <li key={f.id}><button type="button" onClick={() => { setSelected(f); setServings(1) }}><span>{fname(f)}<small>{ts(f.servingLabel)}</small></span><small>{f.kcal} kcal</small><b aria-hidden="true">+</b></button></li>)}</ul>}
+      </>}
+      {!results.length && !recentMatches.length && !moreFoods.length && !moreLoading && <p className="muted">{t('No match. Try Describe for an AI estimate, or Manual.')}</p>}
       {!q && frequent.length === 0 && saved.length === 0 && <p className="form-note">{t('Frequent foods will appear here as you log meals.')}</p>}
     </div>
   )
@@ -231,7 +258,7 @@ function useDictation(lang: string, onText: (text: string) => void) {
     if (!Ctor) return
     if (listening) { rec.current?.stop(); return }
     const r = new Ctor()
-    r.lang = lang === 'zh' ? 'zh-CN' : 'en-US'
+    r.lang = lang === 'zh' ? 'zh-CN' : lang === 'es' ? 'es-ES' : 'en-US'
     r.interimResults = true
     r.continuous = false
     r.onresult = (e) => onText(Array.from(e.results).map((x) => x[0].transcript).join(''))
@@ -275,18 +302,6 @@ function AiTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void 
       {items && <EstimateList items={items} onAdd={onAdd} source="ai" />}
     </div>
   )
-}
-
-/** Downscale a photo to keep uploads small and fast. */
-async function toJpegDataUrl(file: File, max = 1024): Promise<string> {
-  const bitmap = await createImageBitmap(file)
-  const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(bitmap.width * scale)
-  canvas.height = Math.round(bitmap.height * scale)
-  canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-  bitmap.close()
-  return canvas.toDataURL('image/jpeg', 0.82)
 }
 
 function PhotoTab({ token, onAdd }: { token: string; onAdd: (i: NewItem[]) => void }) {
@@ -435,6 +450,7 @@ function BarcodeTab({ onAdd, autoStart, onSwitch }: { onAdd: (i: NewItem[]) => v
 function ContributeForm({ token, code, onDone, onCancel }: { token: string; code: string; onDone: (p: BarcodeProduct) => void; onCancel: () => void }) {
   const { t } = useI18n()
   const [f, setF] = useState({ name: '', brand: '', servingGrams: 0, kcal: 0, protein: 0, carbs: 0, fat: 0 })
+  const [read, setRead] = useState<LabelReading>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const num = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: Math.max(0, Number(e.target.value)) })
@@ -451,6 +467,11 @@ function ContributeForm({ token, code, onDone, onCancel }: { token: string; code
   return (
     <form className="form contribute-form" onSubmit={(e) => void submit(e)}>
       <p className="form-note span-2">{t('Copy the "per 100 g" column from the nutrition label. Everyone who scans this barcode after you will find it.')}</p>
+      <LabelPhotoButton token={token} onRead={(l) => {
+        setRead(l)
+        setF((cur) => ({ ...cur, name: cur.name || l.name, brand: cur.brand || l.brand, servingGrams: l.servingGrams ?? cur.servingGrams, ...l.per100 }))
+      }} />
+      {read && <p className={`form-note label-read-note ${read.confidence === 'high' && !read.mismatch ? 'ok' : 'warn'}`} role="status">{t(read.confidence === 'high' && !read.mismatch ? 'Filled in from the photo. Check every number against the label.' : 'Some numbers were hard to read. Check them carefully.')}</p>}
       <label>{t('Product name')}<input required maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       <label>{t('Brand (optional)')}<input maxLength={40} value={f.brand} onChange={(e) => setF({ ...f, brand: e.target.value })} /></label>
       <label>{t('Calories per 100 g')}<input type="number" min={0} max={900} required value={f.kcal || ''} onChange={num('kcal')} /></label>

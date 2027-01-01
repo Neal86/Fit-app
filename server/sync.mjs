@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util'
 // Compare JSON values structurally: retries may reorder object keys.
 const sameData = (a, b) => a === b || (a !== null && b !== null && isDeepStrictEqual(JSON.parse(a), JSON.parse(b)))
 
-export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals', 'measurements']
+export const COLLECTIONS = ['logs', 'weightHistory', 'foodLog', 'customFoods', 'water', 'coachChat', 'savedMeals', 'checkins', 'bodyFatHistory', 'goals', 'measurements', 'medLog']
 const SETTINGS_KEYS = ['profile', 'preferences', 'workouts', 'planSource']
 const MAX_RECORD_BYTES = 64 * 1024
 const MAX_PUSH_RECORDS = 3000

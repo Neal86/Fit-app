@@ -4,7 +4,7 @@ import type { PullResult, buildPush } from './sync'
 
 /**
  * API origin. The web build uses the same origin. Native (Capacitor) builds set
- * VITE_API_BASE to the deployed server, e.g. https://oakifit.com
+ * VITE_API_BASE to the deployed server, e.g. https://okifit.okimonkey.com
  */
 export const API_BASE: string = (import.meta.env.VITE_API_BASE as string | undefined)?.replace(/\/$/, '') ?? ''
 
@@ -86,6 +86,7 @@ export const api = {
   aiStatus: () => request<{ enabled: boolean; vision: boolean }>('/api/ai/status', { timeoutMs: 8000 }),
   aiPlan: (token: string, context: unknown, request_: string, lang: string) => request<{ workouts: Workout[]; summary?: string }>('/api/ai/plan', { method: 'POST', token, body: JSON.stringify({ context, request: request_, lang }), timeoutMs: 90000 }),
   aiFood: (token: string, input: { text?: string; image?: string; lang: string }) => request<{ items: AiFoodItem[] }>('/api/ai/food', { method: 'POST', token, body: JSON.stringify(input), timeoutMs: 90000 }),
+  aiLabel: (token: string, image: string, lang: string) => request<{ label: LabelReading }>('/api/ai/food', { method: 'POST', token, body: JSON.stringify({ mode: 'label', image, lang }), timeoutMs: 90000 }),
   aiCoach: (token: string, context: unknown, messages: { role: string; content: string }[]) => request<{ reply: string; actions?: CoachAction[] }>('/api/ai/coach', { method: 'POST', token, body: JSON.stringify({ context, messages }), timeoutMs: 90000 }),
   familyAdd: (token: string, email: string, lang: string) => request<{ members: string[] }>('/api/family', { method: 'POST', token, body: JSON.stringify({ email, lang }) }),
   familyRemove: (token: string, email: string) => request<{ members: string[] }>(`/api/family/${encodeURIComponent(email)}`, { method: 'DELETE', token }),
@@ -94,6 +95,7 @@ export const api = {
 }
 
 export type AiFoodItem = { name: string; grams?: number; kcal: number; protein: number; carbs: number; fat: number; confidence?: 'high' | 'medium' | 'low'; note?: string }
+export type LabelReading = { name: string; brand: string; servingGrams?: number; per100: { kcal: number; protein: number; carbs: number; fat: number }; confidence: 'high' | 'medium' | 'low'; mismatch: boolean }
 export type BarcodeProduct = { code: string; name: string; brand?: string; servingGrams?: number; per100: { kcal: number; protein: number; carbs: number; fat: number }; community?: boolean }
 
 export type Plan = {

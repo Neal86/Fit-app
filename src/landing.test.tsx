@@ -153,7 +153,9 @@ describe('public landing page', () => {
     renderApp('/')
     expect(screen.getByRole('heading', { level: 1, name: 'Your AI coach for training and food, in one plan.' })).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: /Switch to Chinese/ }))
+    fireEvent.click(screen.getByRole('button', { name: /Switch to Spanish/ }))
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').preferences.language).toBe('es')
+    fireEvent.click(screen.getByRole('button', { name: /chino/i }))
     expect(screen.getByRole('heading', { level: 1, name: '你的训练与饮食 AI 教练，一个计划全搞定。' })).toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}').preferences.language).toBe('zh')
   })

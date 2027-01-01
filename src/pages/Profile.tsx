@@ -15,6 +15,7 @@ import { today } from '../lib/dates'
 import { toCsv } from '../lib/csv'
 import { api } from '../lib/api'
 import { connectHealth, healthAvailable } from '../lib/health'
+import { requestWorkoutWrite, shouldWriteWorkouts } from '../lib/healthWrite'
 import { diagnosticsEnabled, setDiagnostics, track, VERSION } from '../lib/telemetry'
 import { fromDisplayHeight, fromDisplayWeight, hUnit, toDisplayHeight, toDisplayWeight, wUnit } from '../lib/units'
 import { isNativeApp, scheduleReminders } from '../native'
@@ -65,10 +66,10 @@ export default function ProfilePage() {
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
-  const exportData = () => download(JSON.stringify(state, null, 2), `oakifit-backup-${today()}.json`, 'application/json')
+  const exportData = () => download(JSON.stringify(state, null, 2), `okifit-backup-${today()}.json`, 'application/json')
   const exportCsv = (kind: 'food' | 'workouts' | 'weight') => {
     // BOM so Excel opens UTF-8 (Chinese food names) correctly.
-    download('\ufeff' + toCsv(state, kind), `oakifit-${kind}-${today()}.csv`, 'text/csv;charset=utf-8')
+    download('\ufeff' + toCsv(state, kind), `okifit-${kind}-${today()}.csv`, 'text/csv;charset=utf-8')
     track('csv_export')
   }
 
@@ -111,11 +112,11 @@ export default function ProfilePage() {
 
   const setLanguage = (v: Language) => {
     update((s) => ({ ...s, preferences: { ...s.preferences, language: v } }))
-    if (v !== 'auto') track(v === 'zh' ? 'lang_zh' : 'lang_en')
+    if (v !== 'auto') track(v === 'zh' ? 'lang_zh' : v === 'es' ? 'lang_es' : 'lang_en')
   }
 
   const toggleReminders = async (on: boolean) => {
-    const ok = await scheduleReminders(on, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), state.preferences.reminderTime, lang)
+    const ok = await scheduleReminders(on, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), state.preferences.reminderTime, (lang === 'zh' ? 'zh' : lang === 'es' ? 'es' : 'en'))
     if (on && !ok) { notify(t('Notifications are blocked. Enable them in system settings.')); return }
     setPref('remindersEnabled', on, on ? t('Workout reminders on') : t('Reminders off'))
   }
@@ -125,8 +126,14 @@ export default function ProfilePage() {
       const ok = await connectHealth().catch(() => false)
       if (!ok) { notify(t('Health access was not granted. You can allow it in system settings.')); return }
       track('health_connected')
+      if (state.preferences.healthWriteWorkouts !== false) void requestWorkoutWrite()
     }
     setPref('healthSync', on, on ? t('Health data connected') : t('Health data disconnected'))
+  }
+
+  const toggleHealthWrite = async (on: boolean) => {
+    if (on) await requestWorkoutWrite()
+    setPref('healthWriteWorkouts', on, on ? t('Workouts will be saved to your health app') : t('Workouts will no longer be saved to your health app'))
   }
 
   const resend = async () => {
@@ -182,7 +189,7 @@ export default function ProfilePage() {
         </aside>
       </div>
 
-      {session&&sessionStorage.getItem('oki-challenge-invite')&&<Link className="primary-button" to="/challenges">{lang==='zh'?'继续加入好友挑战':'Continue to friend challenge'}</Link>}
+      {session&&sessionStorage.getItem('oki-challenge-invite')&&<Link className="primary-button" to="/challenges">{t('Continue to friend challenge')}</Link>}
       <PwaInstallLink />
       <WatchSettings />
       <div className="settings-grid">
@@ -235,12 +242,12 @@ export default function ProfilePage() {
         <div className="panel">
           <SectionTitle title={t('Preferences')} />
           <div className="field pref-lang"><span>{t('Appearance')}</span><Segmented label={t('Appearance')} value={state.preferences.theme ?? 'auto'} onChange={(v: Theme) => setPref('theme', v)} options={[{ value: 'auto', label: t('Auto') }, { value: 'light', label: t('Light') }, { value: 'dark', label: t('Dark') }]} /></div>
-          <div className="field pref-lang"><span>{t('Language')}</span><Segmented label={t('Language')} value={state.preferences.language} onChange={setLanguage} options={[{ value: 'auto', label: t('Auto') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }]} /></div>
+          <div className="field pref-lang"><span>{t('Language')}</span><Segmented label={t('Language')} value={state.preferences.language} onChange={setLanguage} options={[{ value: 'auto', label: t('Auto') }, { value: 'zh', label: '中文' }, { value: 'en', label: 'English' }, { value: 'es', label: 'Español' }]} /></div>
           <Toggle label={t('Reduce motion')} checked={state.preferences.reducedMotion} onChange={(v) => setPref('reducedMotion', v)} />
           <Toggle label={t('Sound when rest ends')} checked={state.preferences.soundEnabled} onChange={(v) => setPref('soundEnabled', v)} />
           {isNativeApp() && <>
             <Toggle label={t('Workout reminders')} hint={t('On your planned training days')} checked={state.preferences.remindersEnabled} onChange={(v) => void toggleReminders(v)} />
-            {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, lang) }} /></label>}
+            {state.preferences.remindersEnabled && <label className="inline-field">{t('Reminder time')}<input type="time" value={state.preferences.reminderTime} onChange={(e) => { setPref('reminderTime', e.target.value); void scheduleReminders(true, state.workouts.map((w) => ({ ...w, title: tc(w.title) })), e.target.value, (lang === 'zh' ? 'zh' : lang === 'es' ? 'es' : 'en')) }} /></label>}
           </>}
           <label className="inline-field">{t('Daily water goal (L)')}<input type="number" min={0.5} max={6} step={0.25} value={state.preferences.waterTargetMl / 1000} onChange={(e) => setPref('waterTargetMl', Math.round(Number(e.target.value) * 1000))} /></label>
         </div>
@@ -249,7 +256,8 @@ export default function ProfilePage() {
           <SectionTitle title={t('Health data')} subtitle={t('Apple Health / Health Connect')} />
           {healthOk ? <>
             <Toggle label={t('Import weight and steps')} hint={t('Reads the last 30 days when the app opens')} checked={state.preferences.healthSync} onChange={(v) => void toggleHealth(v)} />
-            <p className="form-note"><HeartPulse size={14} /> {t('okifit only reads data. Nothing is written to your health app.')}</p>
+            {state.preferences.healthSync && <Toggle label={t('Save workouts to the health app')} hint={t('Adds each finished workout with its type, duration and calories')} checked={state.preferences.healthWriteWorkouts !== false} onChange={(v) => void toggleHealthWrite(v)} />}
+            <p className="form-note"><HeartPulse size={14} /> {shouldWriteWorkouts(state.preferences) ? t('okifit reads weight, steps, sleep and heart data, and saves only the workouts you finish.') : t('okifit only reads data. Nothing is written to your health app.')}</p>
           </> : <p className="form-note"><HeartPulse size={14} /> {isNativeApp() ? t('Health data is not available on this device.') : (lang === 'zh' ? '用手机 App 同步健康数据。网页版可手动记录，也可查看已同步的体重。' : 'Use the iPhone or Android app to sync health data. On the web, you can log manually and see synced weight.')}</p>}
         </div>
 
@@ -268,19 +276,19 @@ export default function ProfilePage() {
             <button className="link-button" onClick={() => exportCsv('weight')}>{t('Weight')}</button>
           </div>
           <Toggle
-            label={lang === 'zh' ? '可选诊断' : 'Optional diagnostics'}
-            hint={lang === 'zh' ? '仅此设备。向 OkiFit 发送功能使用计数和错误类型，可随时关闭。' : 'Share feature counts and error types with OkiFit on this device. Turn off anytime.'}
+            label={t('Optional diagnostics')}
+            hint={t('Share feature counts and error types with OkiFit on this device. Turn off anytime.')}
             checked={diagnostics}
             onChange={(enabled) => {
               try {
                 setDiagnostics(enabled)
                 setEnabled(enabled)
               } catch {
-                notify(lang === 'zh' ? '无法保存诊断设置' : 'Unable to save diagnostic settings')
+                notify(t('Unable to save diagnostic settings'))
               }
             }}
           />
-          <p className="form-note privacy-promise"><EyeOff size={14} /> {lang === 'zh' ? '无广告。你可以随时导出数据或删除账号。' : 'No ads. Export your data or delete your account at any time.'}</p>
+          <p className="form-note privacy-promise"><EyeOff size={14} /> {t('No ads. Export your data or delete your account at any time.')}</p>
           <p className="legal-links"><a href="/terms.html" target="_blank" rel="noreferrer">{t('Terms')}</a> · <a href="/privacypolicy.html" target="_blank" rel="noreferrer">{t('Privacy')}</a> · okifit v{VERSION}</p>
           {!session && <p className="form-note"><CloudUpload size={14} /> {t('Without an account, data lives only in this browser or app. Export backups regularly.')}</p>}
         </div>

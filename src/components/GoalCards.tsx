@@ -89,8 +89,8 @@ export function GoalCards() {
     <form className="goal-form dt-goal-form" onSubmit={record}>
       <label>{t('Measurement date')}<input type="date" max={today()} required value={date} onChange={e=>setDate(e.target.value)} /></label>
       <label>{t('Waist')} ({waistUnit})<input aria-label={t('Waist measurement')} type="number" inputMode="decimal" step="0.1" value={waist} onChange={e=>setWaist(e.target.value)} /></label>
-      <label>{t('Log today’s weight')} ({wUnit(state.profile.unit)})<input aria-label={t('Today weight')} type="number" step="0.1" value={weight} onChange={e=>setWeight(e.target.value)} /></label>
-      <label>{t('Log today’s body fat')} (%)<input aria-label={t('Today body fat')} type="number" min="0.1" max="99.9" step="0.1" value={fat} onChange={e=>setFat(e.target.value)} /></label>
+      <label>{t('Body weight')} ({wUnit(state.profile.unit)})<input aria-label={t('Today weight')} type="number" step="0.1" value={weight} onChange={e=>setWeight(e.target.value)} /></label>
+      <label>{t('Body fat')} (%)<input aria-label={t('Today body fat')} type="number" min="0.1" max="99.9" step="0.1" value={fat} onChange={e=>setFat(e.target.value)} /></label>
       <label>{t('Body fat source')}<select aria-label="Body fat source" value={source} onChange={e=>setSource(e.target.value as typeof source)}><option value="manual">{t('Manually logged measurement')}</option><option value="device">{t('Entered device reading')}</option></select></label>
       <button className="secondary-button">{t('Save measurements')}</button>
     </form>

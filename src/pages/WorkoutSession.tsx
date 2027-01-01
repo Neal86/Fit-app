@@ -17,6 +17,7 @@ import { formatTime, today } from '../lib/dates'
 import { LIGHT_LOAD, lighten, readiness } from '../lib/coach'
 import { fmtWeight, fromDisplayWeight, toDisplayWeight, wUnit } from '../lib/units'
 import { nativeSuccessFeedback } from '../native'
+import { shouldWriteWorkouts, writeWorkoutToHealth } from '../lib/healthWrite'
 import type { ActiveSession, Exercise, SetEntry } from '../types'
 
 function beep() {
@@ -70,7 +71,7 @@ export default function WorkoutSession() {
   const [focusMode,setFocusMode]=useState(false)
   const [voice,setVoice]=useState(false)
   const [voiceError,setVoiceError]=useState('')
-  const speak=(text:string)=>{if(voice)void speakCue(text,zh?'zh-CN':'en-US').catch(()=>setVoiceError(zh?'语音不可用，请检查系统语音。':'Voice unavailable. Check system speech settings.'))}
+  const speak=(text:string)=>{if(voice)void speakCue(text,zh?'zh-CN':'en-US').catch(()=>setVoiceError(t('Voice unavailable. Check system speech settings.')))}
   useEffect(()=>()=>stopCue(),[])
   const [guide, setGuide] = useState<Exercise>()
   const [params] = useSearchParams()
@@ -102,10 +103,10 @@ export default function WorkoutSession() {
     if (session?.restEndsAt && restLeft <= 0) {
       void nativeSuccessFeedback()
       if (state.preferences.soundEnabled) beep()
-      if (voice) void speakCue(zh?'休息结束。':'Rest complete.',zh?'zh-CN':'en-US').catch(()=>setVoiceError(zh?'语音不可用':'Voice unavailable'))
+      if (voice) void speakCue(t('Rest complete.'),zh?'zh-CN':'en-US').catch(()=>setVoiceError(t('Voice unavailable')))
       update((s) => (s.activeSession ? { ...s, activeSession: { ...s.activeSession, restEndsAt: undefined } } : s))
     }
-  }, [restLeft, session?.restEndsAt, state.preferences.soundEnabled, update, voice, zh])
+  }, [restLeft, session?.restEndsAt, state.preferences.soundEnabled, update, voice, zh, t])
 
   if (!workout) return <Navigate to="/train" replace />
 
@@ -129,7 +130,7 @@ export default function WorkoutSession() {
       sets: s.sets.map((x) => (x.exerciseId === ex.id && x.setIndex === set.setIndex ? { ...x, done } : x)),
       restEndsAt: done && ex.restSeconds > 0 ? Date.now() + ex.restSeconds * 1000 : s.restEndsAt,
     }))
-    if (done) { void nativeSuccessFeedback(); speak(zh ? '本组完成，开始休息。' : 'Set complete. Rest now.') }
+    if (done) { void nativeSuccessFeedback(); speak(t('Set complete. Rest now.')) }
   }
 
   const addSet = (ex: Exercise) => setSession((s) => {
@@ -146,17 +147,19 @@ export default function WorkoutSession() {
     const minutes = Math.max(1, Math.round(seconds / 60))
     const completedExerciseIds = workout.exercises.filter((e) => done.some((x) => x.exerciseId === e.id)).map((e) => e.id)
     const logId = uid()
+    const entry = {
+      id: logId, workoutId: workout.id, title: workout.title,
+      startedAt: new Date(session.startedAt).toISOString(), completedAt: new Date().toISOString(),
+      duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, state.profile.weightKg),
+      completedExerciseIds, sets: done, notes: session.notes.trim() || undefined, light: session.light,
+    }
     update((s) => ({
       ...s,
       activeSession: undefined,
-      logs: [{
-        id: logId, workoutId: workout.id, title: workout.title,
-        startedAt: new Date(session.startedAt).toISOString(), completedAt: new Date().toISOString(),
-        duration: minutes, calories: estimateCalories(workout.kind ?? 'strength', minutes, s.profile.weightKg),
-        completedExerciseIds, sets: done, notes: session.notes.trim() || undefined, light: session.light,
-      }, ...s.logs],
+      logs: [entry, ...s.logs],
     }), t('Workout saved — {sets} sets in {min} min', { sets: done.length, min: minutes }))
     track('workout_complete')
+    if (shouldWriteWorkouts(state.preferences)) void writeWorkoutToHealth(entry, workout.kind)
     navigate(`/summary/${logId}`, { replace: true })
   }
 
@@ -211,9 +214,9 @@ export default function WorkoutSession() {
         </div>
       )}
 
-      {session&&<div className="session-mode panel"><div className="segmented"><button type="button" className={!focusMode?'active':''} aria-pressed={!focusMode} onClick={()=>setFocusMode(false)}>{zh?'全部动作':'All exercises'}</button><button type="button" className={focusMode?'active':''} aria-pressed={focusMode} onClick={()=>setFocusMode(true)}>{zh?'专注训练':'Focus mode'}</button></div>{voiceAvailable()&&<label className="voice-option"><input type="checkbox" checked={voice} onChange={e=>{setVoice(e.target.checked);setVoiceError('');if(e.target.checked)void speakCue(zh?'语音指导已开启':'Voice cues enabled',zh?'zh-CN':'en-US').catch(()=>{setVoice(false);setVoiceError(zh?'语音不可用':'Voice unavailable')});else stopCue()}}/>{zh?'语音提示':'Voice cues'}</label>}{voiceError&&<p role="alert">{voiceError}</p>}</div>}
-      {session&&focusMode&&focusExercise&&nextSet&&<div className="panel focus-workout"><small>{zh?'当前动作':'CURRENT EXERCISE'} · {doneCount}/{totalSets}</small><h2>{exName(focusExercise.id,focusExercise.name)}</h2><p>{zh?'第':'Set'} {nextSet.setIndex+1} · {tc(focusExercise.reps)}</p>{focusVisual&&<div className="focus-demo"><ExerciseDemo family={focusVisual.family} group={focusVisual.group} name={exName(focusExercise.id,focusExercise.name)} exerciseId={focusExercise.id} controls={false}/></div>}<div className="focus-values">{focusExercise.weighted&&<label>{wUnit(unit)}<input aria-label={zh?'重量':'Weight'} type="number" inputMode="decimal" min={0} value={nextSet.weightKg===undefined?'':toDisplayWeight(nextSet.weightKg,unit)} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{weightKg:e.target.value===''?undefined:Math.max(0,fromDisplayWeight(Number(e.target.value),unit))})}/></label>}<label>{zh?'次数':'Reps'}<input aria-label={zh?'次数':'Reps'} type="number" inputMode="numeric" min={0} max={200} value={nextSet.reps??''} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{reps:e.target.value===''?undefined:Math.max(0,Math.min(200,Number(e.target.value)))})}/></label></div><button className="secondary-button" onClick={()=>setGuide(focusExercise)}><Info size={16}/>{zh?'动作指导':'Exercise guide'}</button><button className="primary-button wide focus-complete" onClick={()=>toggleSet(focusExercise,nextSet)}><Check size={22}/>{zh?'完成本组':'Complete set'}</button></div>}
-      {session&&focusMode&&!nextSet&&<div className="panel focus-workout"><h2>{zh?'全部训练组已完成':'All sets complete'}</h2><button className="primary-button wide" onClick={finish}>{zh?'保存训练':'Save workout'}</button></div>}
+      {session&&<div className="session-mode panel"><div className="segmented"><button type="button" className={!focusMode?'active':''} aria-pressed={!focusMode} onClick={()=>setFocusMode(false)}>{t('All exercises')}</button><button type="button" className={focusMode?'active':''} aria-pressed={focusMode} onClick={()=>setFocusMode(true)}>{t('Focus mode')}</button></div>{voiceAvailable()&&<label className="voice-option"><input type="checkbox" checked={voice} onChange={e=>{setVoice(e.target.checked);setVoiceError('');if(e.target.checked)void speakCue(t('Voice cues enabled'),zh?'zh-CN':'en-US').catch(()=>{setVoice(false);setVoiceError(t('Voice unavailable'))});else stopCue()}}/>{t('Voice cues')}</label>}{voiceError&&<p role="alert">{voiceError}</p>}</div>}
+      {session&&focusMode&&focusExercise&&nextSet&&<div className="panel focus-workout"><small>{t('CURRENT EXERCISE')} · {doneCount}/{totalSets}</small><h2>{exName(focusExercise.id,focusExercise.name)}</h2><p>{t('{s}Set', { s: '' })} {nextSet.setIndex+1} · {tc(focusExercise.reps)}</p>{focusVisual&&<div className="focus-demo"><ExerciseDemo family={focusVisual.family} group={focusVisual.group} name={exName(focusExercise.id,focusExercise.name)} exerciseId={focusExercise.id} controls={false}/></div>}<div className="focus-values">{focusExercise.weighted&&<label>{wUnit(unit)}<input aria-label={t('{w}Weight', { w: '' })} type="number" inputMode="decimal" min={0} value={nextSet.weightKg===undefined?'':toDisplayWeight(nextSet.weightKg,unit)} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{weightKg:e.target.value===''?undefined:Math.max(0,fromDisplayWeight(Number(e.target.value),unit))})}/></label>}<label>{t('Reps')}<input aria-label={t('Reps')} type="number" inputMode="numeric" min={0} max={200} value={nextSet.reps??''} onChange={e=>editSet(focusExercise.id,nextSet.setIndex,{reps:e.target.value===''?undefined:Math.max(0,Math.min(200,Number(e.target.value)))})}/></label></div><button className="secondary-button" onClick={()=>setGuide(focusExercise)}><Info size={16}/>{t('Exercise guide')}</button><button className="primary-button wide focus-complete" onClick={()=>toggleSet(focusExercise,nextSet)}><Check size={22}/>{t('Complete set')}</button></div>}
+      {session&&focusMode&&!nextSet&&<div className="panel focus-workout"><h2>{t('All sets complete')}</h2><button className="primary-button wide" onClick={finish}>{t('Save workout')}</button></div>}
       <div className="exercise-blocks" hidden={Boolean(session&&focusMode)}>
         {workout.exercises.map((ex, i) => {
           const sug = suggestions.get(ex.id)

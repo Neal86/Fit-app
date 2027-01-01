@@ -81,7 +81,9 @@ describe('landing header', () => {
     expect(within(header).getByRole('button', { name: 'Sign in' })).toBeInTheDocument()
     expect(within(header).getByRole('link', { name: 'Start free' })).toHaveAttribute('href', '/start')
 
-    const toggle = within(header).getByRole('button', { name: /Switch to Chinese/ })
+    fireEvent.click(within(header).getByRole('button', { name: /Switch to Spanish/ }))
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/IA/)
+    const toggle = within(header).getByRole('button', { name: /chino/i })
     fireEvent.click(toggle)
     expect(within(header).getByRole('button', { name: /切换到英文/ })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('你的训练与饮食 AI 教练，一个计划全搞定。')

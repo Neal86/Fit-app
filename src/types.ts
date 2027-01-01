@@ -106,6 +106,8 @@ export type Checkin = { id: string; date: string; sleep: 1 | 2 | 3; energy: 1 | 
 /** Recovery data read from the health app (device only, not synced). */
 export type HealthDay = { date: string; sleepMin?: number; restingHr?: number; hrv?: number }
 
+export type MedDose = { id: string; date: string; medication: 'semaglutide' | 'tirzepatide' | 'liraglutide' | 'other'; doseMg: number; site?: 'abdomen' | 'thigh' | 'arm'; sideEffects?: string[]; note?: string; createdAt: string }
+
 export type WaterEntry = { id: string; date: string; ml: number }
 
 export type CoachAction = 'training' | 'short-workout' | 'food-log' | 'review' | 'shared-space'
@@ -145,6 +147,8 @@ export type Preferences = {
   language: Language
   /** Import weight and steps from Apple Health / Health Connect (native apps). */
   healthSync: boolean
+  /** Save finished workouts to Apple Health / Health Connect (on by default while healthSync is on). */
+  healthWriteWorkouts?: boolean
   watchCompanion?: boolean
   theme: Theme
   /** Dismissed the getting-started checklist on Today. */
@@ -157,7 +161,7 @@ export type Preferences = {
 
 export type Theme = 'auto' | 'light' | 'dark'
 
-export type Language = 'auto' | 'en' | 'zh'
+export type Language = 'auto' | 'en' | 'zh' | 'es'
 
 export type BodyFatEntry = { id: string; date: string; percent: number; source: 'manual' | 'device'; device?: string }
 export type Measurement = { id: string; date: string; kind: 'waist' | 'hip' | 'chest' | 'upperArm' | 'thigh'; cm: number }
@@ -184,6 +188,7 @@ export type AppState = {
   coachChat: ChatMessage[]
   savedMeals: SavedMeal[]
   checkins: Checkin[]
+  medLog: MedDose[]
   activeSession?: ActiveSession
   /** Ids of deleted records, so a backup merge does not bring them back. */
   deleted: string[]

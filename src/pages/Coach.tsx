@@ -39,7 +39,6 @@ const GUEST_REPLY = "I'd love to help with that. With a free account, your AI co
 export default function Coach() {
   const { state, update, session, ai, account, isPro, showUpgrade, refreshAccount } = useStore()
   const { t, tm, lang, locale } = useI18n()
-  const zh = lang === 'zh'
   const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -128,10 +127,10 @@ export default function Coach() {
   }
 
   const actionLink = (a: CoachAction) => {
-    const routes: Record<string, [string, string, string]> = { training: ['/train', 'Open training plan', '打开训练计划'], 'food-log': ['/nutrition', 'Log food', '记录饮食'], review: ['/review', 'Weekly review', '每周总结'], 'shared-space': ['/family', 'Shared space', '好友空间'] }
-    if (a === 'short-workout') { const d = dailyActions(state, today()), m = Math.min(30, state.profile.sessionMinutes), w = d.workout && adaptWorkout(d.workout, state.profile, m, state.profile.equipment); if (!w?.exercises.length || d.done) return null; return <Link key={a} className="secondary-button small" to={'/train/' + w.id + '?minutes=' + m + '&equipment=' + state.profile.equipment}>{zh ? '预览短时训练' : 'Preview short workout'}</Link> }
+    const routes: Record<string, [string, string]> = { training: ['/train', 'Open training plan'], 'food-log': ['/nutrition', 'Log food'], review: ['/review', '{coach}Weekly review'], 'shared-space': ['/family', 'Shared space'] }
+    if (a === 'short-workout') { const d = dailyActions(state, today()), m = Math.min(30, state.profile.sessionMinutes), w = d.workout && adaptWorkout(d.workout, state.profile, m, state.profile.equipment); if (!w?.exercises.length || d.done) return null; return <Link key={a} className="secondary-button small" to={'/train/' + w.id + '?minutes=' + m + '&equipment=' + state.profile.equipment}>{t('Preview short workout')}</Link> }
     const r = routes[a]; if (!r) return null
-    return <Link key={a} className="secondary-button small" to={r[0]} state={a === 'food-log' ? { add: 'search' } : undefined}>{r[zh ? 2 : 1]}</Link>
+    return <Link key={a} className="secondary-button small" to={r[0]} state={a === 'food-log' ? { add: 'search' } : undefined}>{t(r[1], { coach: '' })}</Link>
   }
 
   const threadCount = chat.length + guestChat.length

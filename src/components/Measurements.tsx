@@ -16,11 +16,12 @@ const labels: Record<Measurement['kind'], [string, string]> = {
 
 export function Measurements() {
   const { state, update } = useStore()
-  const { lang } = useI18n()
-  const zh = lang === 'zh', imperial = state.profile.unit === 'imperial'
+  const { t } = useI18n()
+  const imperial = state.profile.unit === 'imperial'
   const [kind, setKind] = useState<Measurement['kind']>('waist')
   const [value, setValue] = useState('')
-  const factor = imperial ? 2.54 : 1, unit = imperial ? 'in' : 'cm', label = labels[kind][zh ? 1 : 0]
+  const labelOf = (k: Measurement['kind']) => k === 'chest' ? t('{m}Chest', { m: '' }) : t(labels[k][0])
+  const factor = imperial ? 2.54 : 1, unit = imperial ? 'in' : 'cm', label = labelOf(kind)
   const items = state.measurements.filter((m) => m.kind === kind).sort((a, b) => a.date.localeCompare(b.date))
 
   const submit = (e: FormEvent) => {
@@ -40,21 +41,21 @@ export function Measurements() {
   return (
     <section className="panel pv-card pv-measurements">
       <SectionTitle
-        title={zh ? '身体围度' : 'Body measurements'}
-        subtitle={zh ? '自愿记录的测量值。登录后随账户同步，不公开分享。' : 'Optional manual measurements. Syncs with your account when signed in; not publicly shared.'}
+        title={t('Body measurements')}
+        subtitle={t('Optional manual measurements. Syncs with your account when signed in; not publicly shared.')}
       />
       <form className="form pv-measure-form" onSubmit={submit}>
         <label>
-          {zh ? '部位' : 'Measurement'}
+          {t('Measurement')}
           <select value={kind} onChange={(e) => setKind(e.target.value as Measurement['kind'])}>
-            {kinds.map((k) => <option key={k} value={k}>{labels[k][zh ? 1 : 0]}</option>)}
+            {kinds.map((k) => <option key={k} value={k}>{labelOf(k)}</option>)}
           </select>
         </label>
         <label>
           {label} ({unit})
           <input type="number" inputMode="decimal" min={10 / factor} max={300 / factor} step=".1" required value={value} onChange={(e) => setValue(e.target.value)} />
         </label>
-        <button className="primary-button">{zh ? '保存围度' : 'Save measurement'}</button>
+        <button className="primary-button">{t('Save measurement')}</button>
       </form>
       {items.length >= 2 && (
         <div className="pv-mini-chart">
@@ -70,7 +71,7 @@ export function Measurements() {
               className="link-button danger"
               onClick={() => update((s) => ({ ...s, measurements: s.measurements.filter((x) => x.id !== m.id), deleted: [...s.deleted, m.id] }))}
             >
-              {zh ? '删除' : 'Delete'}
+              {t('Delete')}
             </button>
           </div>
         ))}

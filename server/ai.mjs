@@ -73,10 +73,10 @@ function contextBlock(context) {
 }
 
 export async function buildPlan(context, request, lang = 'en') {
-  const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
+  const langName = lang === 'zh' ? 'Simplified Chinese' : lang === 'es' ? 'Latin American Spanish' : 'English'
   const system = `You are an experienced strength and conditioning coach designing a weekly training plan.
 ${SAFETY}
-Design a plan that fits the user's goal, experience level, available equipment, sessions per week and minutes per session. Use well-known exercise names. Prefer compound movements, include a warm-up note in descriptions, and balance push, pull, legs and core across the week. Respect anything the user says about injuries or preferences.
+Design a plan that fits the user's goal, experience level, available equipment, sessions per week and minutes per session. Use well-known exercise names as written in the free-exercise-db library (for example "Barbell Squat", "Dumbbell Bench Press", "Seated Cable Rows", "Romanian Deadlift"). Prefer compound movements, include a warm-up note in descriptions, and balance push, pull, legs and core across the week. Respect anything the user says about injuries or preferences.
 Reply with ONLY a JSON object, no prose, in exactly this shape:
 {"summary":"2-3 sentences explaining the plan, written in ${langName}","workouts":[{"day":"Monday","title":"Upper Body","kind":"strength|conditioning|mobility","duration":45,"description":"one sentence","exercises":[{"name":"Dumbbell Bench Press","sets":3,"reps":"8–12","restSeconds":90,"category":"Chest","weighted":true,"notes":"optional short cue"}]}]}
 Write "title", "description" and "notes" in ${langName}, but keep exercise "name" values as standard English exercise names so the app can match them to its library. Use full English weekday names for "day". 4–8 exercises per session. "reps" may be a range like "8–12" or a time like "30 sec".`
@@ -94,7 +94,7 @@ const CONFIDENCE = new Set(['high', 'medium', 'low'])
 
 export async function estimateFood({ text, image, lang = 'en', model, detail = process.env.AI_IMAGE_DETAIL || 'auto' }) {
   const cfg = aiConfig()
-  const langName = lang === 'zh' ? 'Simplified Chinese' : 'English'
+  const langName = lang === 'zh' ? 'Simplified Chinese' : lang === 'es' ? 'Latin American Spanish' : 'English'
   const system = `You are a nutrition analyst who knows home cooking and restaurant food from every cuisine, especially Chinese (all regional styles), Japanese, Korean, Southeast Asian and Indian food as well as Western food. Estimate the foods and portions, then the calories and macronutrients for each item, using typical recipes and USDA / China Food Composition style reference values.
 Reply with ONLY a JSON object: {"items":[{"name":"short food name in ${langName}","grams":250,"kcal":420,"protein":25,"carbs":40,"fat":15,"confidence":"high|medium|low","note":"optional, max 12 words, the main assumption in ${langName}"}]}
 Rules:
@@ -123,6 +123,45 @@ Rules:
     if (!item.kcal || (implied > 0 && Math.abs(implied - item.kcal) > Math.max(80, item.kcal * 0.35))) item.kcal = implied
     return item
   }).filter((i) => i.kcal > 0 || i.protein > 0)
+}
+
+/** Clean up a nutrition-label reading from the AI. Returns null when no usable label was read. */
+export function normalizeLabel(raw) {
+  if (!raw || typeof raw !== 'object' || raw.found === false) return null
+  const p = raw.per100 && typeof raw.per100 === 'object' ? raw.per100 : {}
+  const per100 = { kcal: Math.round(num(p.kcal, 900)), protein: num(p.protein, 100), carbs: num(p.carbs, 100), fat: num(p.fat, 100) }
+  if (per100.protein + per100.carbs + per100.fat > 100) return null
+  const implied = Math.round(per100.protein * 4 + per100.carbs * 4 + per100.fat * 9)
+  if (!per100.kcal) per100.kcal = implied
+  if (!per100.kcal && !implied) return null
+  return {
+    name: raw.name ? String(raw.name).trim().slice(0, 80) : '',
+    brand: raw.brand ? String(raw.brand).trim().slice(0, 40) : '',
+    servingGrams: num(raw.servingGrams, 2000) || undefined,
+    per100,
+    confidence: CONFIDENCE.has(raw.confidence) ? raw.confidence : 'medium',
+    // Calories that do not fit the macros usually mean a misread digit: tell the user to check.
+    mismatch: per100.kcal >= 20 && implied > 0 && Math.abs(implied - per100.kcal) > Math.max(40, per100.kcal * 0.35),
+  }
+}
+
+/** Read a packaged-food nutrition facts panel from a photo and return values per 100 g. */
+export async function readLabel({ image, lang = 'en', model, detail = process.env.AI_LABEL_DETAIL || 'high' }) {
+  const cfg = aiConfig()
+  const system = `You read nutrition facts labels (US Nutrition Facts, EU/UK nutrition declarations, Chinese 营养成分表, Japanese 栄養成分表示 and similar) from photos of packaged food.
+Reply with ONLY a JSON object: {"found":true,"name":"product name if printed on the visible package, else empty","brand":"brand if visible, else empty","servingGrams":30,"per100":{"kcal":0,"protein":0,"carbs":0,"fat":0},"basis":"per100|perServing","confidence":"high|medium|low"}
+Rules:
+- per100 is per 100 g (or 100 ml for drinks). If the label only gives values per serving, convert to per 100 g using the serving size in grams and set basis to perServing.
+- Energy in kJ only: kcal = kJ / 4.184. Use total carbohydrate (including sugars) and total fat.
+- servingGrams is the serving size in grams if printed, else 0.
+- Numbers only, no units or ranges. Keep name and brand as printed${lang === 'zh' ? '; if the package is in a foreign language you may give the name in Simplified Chinese' : ''}.
+- confidence: high when every number is clearly legible, medium when some digits are unclear, low when guessing.
+- If the photo shows no nutrition label, reply {"found":false}.`
+  const content = [{ type: 'text', text: 'Nutrition label photo. Read it.' }, { type: 'image_url', image_url: { url: image, detail } }]
+  const reply = await chat([{ role: 'system', content: system }, { role: 'user', content }], { model: model || cfg.visionModel, maxTokens: 500, temperature: 0 })
+  const parsed = extractJson(reply)
+  if (!parsed) throw new AiError('Could not read the label. Try again.')
+  return normalizeLabel(parsed)
 }
 
 export function parseCoachReply(text) {

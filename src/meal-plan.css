@@ -1,0 +1,160 @@
+/* 7-day meal plan sheet: tabs, day chips, meal rows and shopping list. */
+.mp-sheet {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  color: var(--fv-text, var(--text));
+  font-size: 14px;
+}
+.mp-sheet button { font: inherit; }
+.mp-sheet :focus-visible { outline: 2px solid var(--fv-focus, var(--green-dark, #00664F)); outline-offset: 2px; }
+
+.mp-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.mp-tabs .fv-btn { width: 100%; }
+
+.mp-empty {
+  display: grid;
+  gap: 12px;
+  padding: 8px 0 4px;
+}
+.mp-empty p,
+.mp-empty-text {
+  margin: 0;
+  color: var(--fv-muted, var(--muted));
+  line-height: 1.45;
+}
+.mp-empty .fv-btn { justify-self: start; white-space: normal; }
+
+.mp-panel { display: grid; gap: 12px; min-width: 0; }
+
+.mp-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mp-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.mp-days .mp-day {
+  min-height: 38px;
+  padding: 8px 11px;
+  font-size: 13px;
+}
+.mp-day.active {
+  background: var(--fv-surface, var(--surface));
+  border-color: var(--fv-action, var(--green-dark));
+}
+
+.mp-totals {
+  margin: 0;
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--fv-muted, var(--muted));
+}
+
+.mp-meal {
+  background: var(--fv-surface, var(--surface));
+  border: 1px solid var(--fv-line, var(--line));
+  border-radius: 16px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.mp-meal header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mp-meal h3 { margin: 0; font-size: 15px; }
+.mp-meal header span { font-size: 13px; font-weight: 700; color: var(--fv-action, var(--green-dark)); }
+
+.mp-foods {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.mp-foods li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+  border-top: 1px solid var(--fv-line, var(--line));
+  padding-top: 6px;
+  min-width: 0;
+}
+.mp-foods li:first-child { border-top: 0; padding-top: 0; }
+.mp-food-name { font-weight: 600; overflow-wrap: anywhere; }
+.mp-food-meta { font-size: 12px; color: var(--fv-muted, var(--muted)); white-space: nowrap; }
+
+.mp-meal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mp-meal-actions .fv-btn { flex: 1 1 120px; padding: 9px 12px; }
+
+.mp-shop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.mp-shop-actions .fv-btn { flex: 1 1 140px; }
+
+.mp-shop-group { display: grid; gap: 6px; min-width: 0; }
+.mp-shop-group h3 {
+  margin: 4px 0 0;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  color: var(--fv-muted, var(--muted));
+}
+.mp-shop-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.mp-shop-group li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  border-top: 1px solid var(--fv-line, var(--line));
+  padding: 4px 0;
+}
+.mp-shop-group li:first-child { border-top: 0; }
+.mp-shop-group input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  accent-color: var(--fv-action, var(--green-dark));
+}
+.mp-shop-group label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.mp-shop-group input:checked + label { text-decoration: line-through; color: var(--fv-muted, var(--muted)); }
+.mp-shop-amount { font-size: 13px; color: var(--fv-muted, var(--muted)); white-space: nowrap; }
+
+@media (max-width: 420px) {
+  .mp-tabs .fv-btn { padding: 10px 8px; }
+  .mp-meal-actions .fv-btn,
+  .mp-shop-actions .fv-btn { flex-basis: 100%; }
+  .mp-food-meta { white-space: normal; }
+}
