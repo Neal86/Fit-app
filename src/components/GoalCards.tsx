@@ -80,7 +80,7 @@ export function GoalCards() {
       {r.achieved&&<p>{t('First reached on {date}',{date:r.achieved.date})}</p>}
       {r.achieved&&<button className="primary-button" onClick={()=>setSelected(r.goal.id)}>{t('Create achievement card')}</button>}
       {r.goal.kind==='bmi'&&<small>{t('Calculated using goal-start height: {n} cm.', { n: r.goal.heightCm ?? '-' })}</small>}
-      {r.goal.id!=='profile-weight-goal'&&<button className="link-button" onClick={()=>{if(confirm(t('Delete this goal?')))update(s=>({...s,goals:s.goals.filter(g=>g.id!==r.goal.id),deleted:[...s.deleted,r.goal.id]}))}}>{t('Delete goal')}</button>}
+      {r.goal.id!=='profile-weight-goal'&&<button className="link-button goal-delete" onClick={()=>{if(confirm(t('Delete this goal?')))update(s=>({...s,goals:s.goals.filter(g=>g.id!==r.goal.id),deleted:[...s.deleted,r.goal.id]}))}}>{t('Delete goal')}</button>}
     </article>)}</div>
     {chosen&&<GoalPreview key={chosen.goal.id} result={chosen} onClose={()=>setSelected(undefined)}/>}
     <div className="compact-goal-actions">

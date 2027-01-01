@@ -36,7 +36,7 @@ export default function Admin() {
   }
 
   return (
-    <section>
+    <section className="admin-page">
       <PageHeader eyebrow={t('Admin')} title={t('Usage & health')} subtitle={stats ? t('Server version {v} · AI {ai} · Email {mail}', { v: stats.version, ai: stats.ai ? t('on') : t('off'), mail: stats.mail ? t('on') : t('off') }) : undefined} />
       {error && <p className="form-note warn">{t(error)}</p>}
       {stats && <>

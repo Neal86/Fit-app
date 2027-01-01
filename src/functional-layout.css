@@ -1,0 +1,110 @@
+/* Shared typography and layout for OkiFit's functional surfaces. */
+:root {
+  --oki-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --oki-title-size: clamp(1.75rem, 1.42rem + 1.25vw, 2.5rem);
+  --oki-section-size: clamp(1.08rem, 1.02rem + .32vw, 1.31rem);
+  --oki-label-size: .8125rem;
+  --oki-meta-size: .75rem;
+  --oki-body-size: .9375rem;
+  --oki-space: clamp(12px, 2.25vw, 20px);
+  --oki-card-pad: clamp(15px, 3vw, 24px);
+  --oki-card-round: 18px;
+  --oki-control-round: 12px;
+  --oki-reading: 64ch;
+  font-family: var(--oki-font);
+}
+:root:lang(zh) { --oki-font: system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
+
+:root :is(.main-content, .onboarding-card, .lp-landing, .pwa-install, .modal) {
+  font-size: var(--oki-body-size);
+  line-height: 1.48;
+}
+:root :is(.main-content, .onboarding-card, .lp-landing) h1 {
+  font-size: var(--oki-title-size);
+  font-weight: 760;
+  line-height: 1.12;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+:root .lp-hero-copy h1 { font-size: clamp(2rem, 1.4rem + 2.1vw, 3.85rem); }
+:root:lang(zh) :is(.main-content, .lp-landing, .onboarding-card) h1 { letter-spacing: -.01em; }
+:root :is(.main-content, .onboarding-card, .modal) :is(.panel h2, .section-heading h2, .modal-head h2) {
+  font-size: var(--oki-section-size);
+  font-weight: 730;
+  letter-spacing: -.015em;
+  line-height: 1.25;
+}
+:root .main-content :is(.page-header,.today-head) { margin-block: 0 var(--oki-space); }
+:root .main-content :is(.page-header,.today-head) h1 { margin-block: 3px 0; }
+:root .main-content :is(.page-header p,.section-heading p) {
+  font-size: .875rem;
+  line-height: 1.45;
+  margin-block: 6px 0;
+  max-width: var(--oki-reading);
+}
+:root .main-content :is(.page-header > div > span,.dt-date) {
+  font-size: var(--oki-meta-size);
+  font-weight: 700;
+  letter-spacing: .025em;
+}
+:root .main-content :is(.panel,.stat-card,.session-bar) { border-radius: var(--oki-card-round); }
+:root .main-content :is(.section-heading,.goal-measurements,.summary-stats,.stat-card) strong {
+  font-variant-numeric: tabular-nums;
+}
+:root :is(.main-content,.onboarding-card,.modal) :is(.primary-button,.secondary-button,.fv-btn,.pp-cta,.sr-button) {
+  font-size: .875rem;
+  font-weight: 720;
+  min-height: 44px;
+  border-radius: var(--oki-control-round);
+}
+:root :is(.main-content,.onboarding-card,.modal) :is(.form,.goal-form) > label {
+  font-weight: 650;
+  font-size: var(--oki-label-size);
+}
+:root :is(.main-content,.onboarding-card,.modal) :is(.form,.goal-form) :is(input:not([type=checkbox],[type=radio]),select,textarea) {
+  font-size: 1rem;
+  border-radius: var(--oki-control-round);
+  max-width: 100%;
+  min-width: 0;
+}
+:root :is(.main-content,.onboarding-card,.modal) :is(.form,.goal-form) :is(input:not([type=checkbox],[type=radio]),select) { min-height: 44px; }
+
+/* Apply common rhythm to each route while preserving its own structure. */
+.main-content[data-functional-page] > :where(section,div) { min-width: 0; }
+.main-content[data-functional-page] :is(.fv-page,.pv-page,.review-page,.train-page) { gap: var(--oki-space); }
+:root .main-content :is(.fv-fastlog,.dt-week-panel,.dt-goals,.pv-compare,.challenge-page .panel,.family-space .panel,.community-page .panel) {
+  padding: var(--oki-card-pad);
+}
+:root .main-content .today .dt-workout-card h2 { font-size: clamp(1.5rem, 1.25rem + 1vw, 2rem); }
+:root .main-content .dt-quick-title { margin-block: 2px 8px; font-size: var(--oki-section-size); }
+:root .main-content .fv-fastlog-actions { gap: 7px; }
+:root .main-content .fv-fastlog-actions .fv-btn { flex-basis: 30%; }
+:root .main-content .fv-page .date-nav { min-width: 0; }
+:root .main-content .dt-goals .goal-measurements dd { font-size: clamp(.95rem, .85rem + .52vw, 1.28rem); }
+:root .main-content .dt-goals .goal-history + p { font-size: .8125rem; }
+:root .main-content .dt-goals .goal-item .goal-delete { color: var(--dt-muted); font-size: .8125rem; font-weight: 600; }
+:root .main-content .dt-goals .goal-item .goal-delete:hover { color: var(--dt-error); }
+:root .main-content .review-page .review-stat strong,
+:root .main-content .summary-page .summary-stats strong { font-size: clamp(1.125rem, 1rem + .5vw, 1.6rem); }
+:root .main-content .settings-r7 :is(.profile-summary,.settings-grid>.panel) { border-radius: var(--oki-card-round); }
+:root .main-content .pp-paywall .pp-hero h1 { max-width: 19ch; }
+:root .onboarding-card { border-radius: var(--oki-card-round); }
+:root .onboarding-card :is(p,li) { max-width: var(--oki-reading); }
+:root .main-content :is(.family-space,.community-page,.challenge-page) :is(.panel p,.panel li) {
+  max-width: var(--oki-reading);
+}
+:root .main-content .coach-chat-page :is(.coach-bubble,.coach-message) { line-height: 1.5; }
+:root .main-content .admin-page :is(table,pre) { max-width: 100%; }
+:root .main-content .admin-page pre { overflow: auto; }
+
+@media (max-width: 640px) {
+  :root .main-content :is(.page-header,.today-head) { margin-bottom: 12px; }
+  :root .main-content .page-header.with-action { align-items: start; gap: 10px; flex-wrap: wrap; }
+  :root .main-content .page-header.with-action > div:first-child { min-width: 0; }
+  :root .main-content .fv-page .page-header.with-action .date-nav { flex: 1 0 100%; }
+  :root .main-content .goal-item { padding: 13px; }
+  :root .main-content .goal-measurements dt { font-size: .6875rem; }
+  :root .main-content .goal-measurements dd { min-height: 20px; }
+  :root :is(.main-content,.modal) :is(.form,.goal-form) { gap: 12px; }
+  :root .main-content :is(.panel,.stat-card) { box-shadow: none; }
+}
