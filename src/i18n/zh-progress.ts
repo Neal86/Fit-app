@@ -161,4 +161,9 @@ export const ZH_PROGRESS: Record<string, string> = {
   "Weight goal achieved": "体重目标达成",
   "workouts": "次",
   "🎯 Goal achieved! Your share card is ready.": "🎯 目标已达成！可以生成分享卡。",
+  "A weekly training plan, food tracking and coaching that adapts as you log.": "每周训练计划、饮食记录和随进度调整的教练。",
+  "Log measurement": "记录测量",
+  "Add goal": "添加目标",
+  "About body measurements": "测量说明",
+  "{n}% complete": "已完成 {n}%",
 }

@@ -185,7 +185,7 @@ export default function Landing() {
         <section className="lp-hero" aria-labelledby="lp-hero-title">
           <div className="lp-hero-copy">
             <h1 id="lp-hero-title">{t('Your AI coach for training and food, in one plan.')}</h1>
-            <p className="lp-hero-sub">{t('Tell OkiFit your goal, schedule and equipment. Get a weekly training plan, daily calorie targets and a coach that adapts as you log.')}</p>
+            <p className="lp-hero-sub">{t('A weekly training plan, food tracking and coaching that adapts as you log.')}</p>
             <div className="lp-hero-cta">
               <Link to="/start" className="lp-btn lp-btn-primary lp-btn-lg">{t('Build my free plan')}<ArrowRight size={18} aria-hidden="true" /></Link>
               <button type="button" className="lp-btn lp-btn-secondary lp-btn-lg" onClick={() => setShowAuth(true)}>{t('Sign in')}</button>
@@ -201,7 +201,6 @@ export default function Landing() {
         <section ref={howReveal.ref} className={`lp-section lp-how${howReveal.inView ? ' is-visible' : ''}`} id="how-it-works" aria-labelledby="lp-how-title">
           <div className="lp-section-head">
             <h2 id="lp-how-title">{t('How it works')}</h2>
-            <p>{t('Three steps from goal to a plan that keeps up with you.')}</p>
           </div>
           <ol className="lp-steps">
             {STEPS.map((step, index) => {
@@ -225,7 +224,6 @@ export default function Landing() {
         <section ref={featuresReveal.ref} className={`lp-section lp-features${featuresReveal.inView ? ' is-visible' : ''}`} id="features" aria-labelledby="lp-features-title">
           <div className="lp-section-head">
             <h2 id="lp-features-title">{t('Everything you need in one app')}</h2>
-            <p>{t('Training, food and coaching share the same data — so advice actually fits your day.')}</p>
           </div>
           <ul className="lp-feature-grid">
             {FEATURES.map((feature) => {
@@ -245,7 +243,6 @@ export default function Landing() {
         <section ref={pricingReveal.ref} className={`lp-section lp-pricing${pricingReveal.inView ? ' is-visible' : ''}`} id="pricing" aria-labelledby="lp-pricing-title">
           <div className="lp-section-head">
             <h2 id="lp-pricing-title">{t('Simple pricing')}</h2>
-            <p>{t('Start free. Upgrade for unlimited AI coaching whenever you want more.')}</p>
           </div>
           <ul className="lp-plans">
             {PLANS.map((plan) => (
@@ -276,7 +273,6 @@ export default function Landing() {
         <section ref={faqReveal.ref} className={`lp-section lp-faq${faqReveal.inView ? ' is-visible' : ''}`} id="faq" aria-labelledby="lp-faq-title">
           <div className="lp-section-head">
             <h2 id="lp-faq-title">{t('FAQ')}</h2>
-            <p>{t('Short answers before you start.')}</p>
           </div>
           <div className="lp-faq-list">
             {FAQS.map((item, index) => {

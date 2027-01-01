@@ -145,7 +145,7 @@ export default function Coach() {
 
   return (
     <section className="coach-page coach-chat-page">
-      <PageHeader eyebrow={t('AI coach')} title={t('Your coach')} subtitle={t('Weekly check-ins, nutrition help and plan adjustments, based on your own data.')} />
+      <PageHeader title={t('Your coach')} />
 
       <div className="coach-workspace">
       <div className="coach-chat" aria-label={t('Coach chat')}>
@@ -246,7 +246,6 @@ export default function Coach() {
             <Lightbulb size={18} aria-hidden="true" />
             <span>
               <strong>{t('Insights')}</strong>
-              <small>{t('Actions, readiness and weekly check-in')}</small>
             </span>
           </span>
           <ChevronDown className="coach-insights-chevron" size={18} aria-hidden="true" />
@@ -255,7 +254,7 @@ export default function Coach() {
           <CoachActions />
           <InsightList limit={6} />
           <ReadinessCard />
-          <Link to="/review" className="review-link panel"><CalendarCheck size={20} /><span><strong>{t('Weekly review')}</strong><small>{t('Training, food and weight together, and what to change next.')}</small></span><b>›</b></Link>
+          <Link to="/review" className="review-link panel"><CalendarCheck size={20} /><span><strong>{t('Weekly review')}</strong></span><b>›</b></Link>
 
           <div className="panel">
             <SectionTitle title={t('Weekly check-in')} subtitle={t(report.daysLogged === 1 ? 'Week of {date} · {done}/{target} sessions · food logged 1 day' : 'Week of {date} · {done}/{target} sessions · food logged {n} days', { date: shortDate(report.weekStart), done: report.sessions, target: report.target, n: report.daysLogged })} />

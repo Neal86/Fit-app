@@ -63,24 +63,6 @@ export function GoalCards() {
     setWeight('');setFat('');setWaist('')
   }
   return <section className="goal-section panel dt-goals" id="outcome-goals"><h2>{t('Goals & share cards')}</h2>
-    <p>{t('Current BMI')}: <strong>{currentBmi?.toFixed(1)??'—'}</strong> · {t('BMI = kg ÷ m², not body fat percentage.')}</p>
-    <p>{t('Goals are personal choices, not health assessments. Body fat uses only measurements you record.')}</p>
-    <p>{t('Compare waist and body fat using the same method under similar conditions.')}</p>
-    <form className="goal-form dt-goal-form" onSubmit={record}>
-      <label>{t('Measurement date')}<input type="date" max={today()} required value={date} onChange={e=>setDate(e.target.value)} /></label>
-      <label>{t('Waist')} ({waistUnit})<input aria-label={t('Waist measurement')} type="number" inputMode="decimal" step="0.1" value={waist} onChange={e=>setWaist(e.target.value)} /></label>
-      <label>{t('Log today’s weight')} ({wUnit(state.profile.unit)})<input aria-label={t('Today weight')} type="number" step="0.1" value={weight} onChange={e=>setWeight(e.target.value)} /></label>
-      <label>{t('Log today’s body fat')} (%)<input aria-label={t('Today body fat')} type="number" min="0.1" max="99.9" step="0.1" value={fat} onChange={e=>setFat(e.target.value)} /></label>
-      <label>{t('Body fat source')}<select aria-label="Body fat source" value={source} onChange={e=>setSource(e.target.value as typeof source)}><option value="manual">{t('Manually logged measurement')}</option><option value="device">{t('Entered device reading')}</option></select></label>
-      <button className="secondary-button">{t('Save measurements')}</button>
-    </form>
-    <details><summary>{t('Body fat history')}</summary>{state.bodyFatHistory.map(x=><p key={x.id}>{x.date} · {x.percent}% · {x.source==='device'?t('Device reading'):t('Manual entry')} <button className="link-button" onClick={()=>{if(confirm(t('Delete this reading? Achievements will be recalculated.')))update(s=>({...s,bodyFatHistory:s.bodyFatHistory.filter(b=>b.id!==x.id),deleted:[...s.deleted,x.id]}))}}>{t('Delete')}</button></p>)}</details>
-    <form className="goal-form dt-goal-form" onSubmit={addGoal}>
-      <label>{t('Goal type')}<select aria-label="Goal type" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setTarget('')}}>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-      <label>{t('Target value')} {unit(kind)?`(${unit(kind)})`:''}<input aria-label="Target value" type="number" required min="0.1" step={kind==='workouts'?'1':'0.1'} value={target} onChange={e=>setTarget(e.target.value)} /></label>
-      <button className="primary-button">{t('Set goal')}</button>
-    </form>
-    {error&&<p role="alert">{error}</p>}
     <div className="goal-list">{results.map(r=><article key={r.goal.id} className="goal-item">
       <h3>{names[r.goal.kind]} · {r.goal.kind==='waist'?format(r.goal.target,r.goal.kind):r.goal.kind==='weight'?toDisplayWeight(r.goal.target,state.profile.unit):r.goal.target}{r.goal.kind==='bodyFat'?'%':''}</h3>
       <dl className="goal-measurements">
@@ -89,7 +71,7 @@ export function GoalCards() {
         <div><dt>{t('Target value')}</dt><dd>{format(r.goal.target,r.goal.kind)}</dd></div>
       </dl>
       <progress aria-label={names[r.goal.kind]} value={r.achieved?100:r.progress} max={100}/>
-      <p>{r.achieved?t('🎯 Goal achieved! Your share card is ready.'):t('Keep logging. Your achievement will appear here.')}</p>
+      {!r.achieved&&<small>{t('{n}% complete',{n:Math.min(99,Math.round(r.progress))})}</small>}
       {r.history.length>0&&<details className="goal-history"><summary>{t('Measurement history')}</summary>
         {r.history.length>=2&&<LineChart points={r.history.slice(-20).map(point=>({x:shortDate(point.date),y:displayValue(point.value,r.goal.kind)}))}
           format={v=>v.toFixed(r.goal.kind==='workouts'?0:1)} />}
@@ -101,6 +83,35 @@ export function GoalCards() {
       {r.goal.id!=='profile-weight-goal'&&<button className="link-button" onClick={()=>{if(confirm(t('Delete this goal?')))update(s=>({...s,goals:s.goals.filter(g=>g.id!==r.goal.id),deleted:[...s.deleted,r.goal.id]}))}}>{t('Delete goal')}</button>}
     </article>)}</div>
     {chosen&&<GoalPreview key={chosen.goal.id} result={chosen} onClose={()=>setSelected(undefined)}/>}
+    <div className="compact-goal-actions">
+      <details className="compact-goal-action">
+        <summary>{t('Log measurement')}</summary>
+    <form className="goal-form dt-goal-form" onSubmit={record}>
+      <label>{t('Measurement date')}<input type="date" max={today()} required value={date} onChange={e=>setDate(e.target.value)} /></label>
+      <label>{t('Waist')} ({waistUnit})<input aria-label={t('Waist measurement')} type="number" inputMode="decimal" step="0.1" value={waist} onChange={e=>setWaist(e.target.value)} /></label>
+      <label>{t('Log today’s weight')} ({wUnit(state.profile.unit)})<input aria-label={t('Today weight')} type="number" step="0.1" value={weight} onChange={e=>setWeight(e.target.value)} /></label>
+      <label>{t('Log today’s body fat')} (%)<input aria-label={t('Today body fat')} type="number" min="0.1" max="99.9" step="0.1" value={fat} onChange={e=>setFat(e.target.value)} /></label>
+      <label>{t('Body fat source')}<select aria-label="Body fat source" value={source} onChange={e=>setSource(e.target.value as typeof source)}><option value="manual">{t('Manually logged measurement')}</option><option value="device">{t('Entered device reading')}</option></select></label>
+      <button className="secondary-button">{t('Save measurements')}</button>
+    </form>
+      </details>
+      <details className="compact-goal-action">
+        <summary>{t('Add goal')}</summary>
+    <form className="goal-form dt-goal-form" onSubmit={addGoal}>
+      <label>{t('Goal type')}<select aria-label="Goal type" value={kind} onChange={e=>{setKind(e.target.value as typeof kind);setTarget('')}}>{Object.entries(names).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+      <label>{t('Target value')} {unit(kind)?`(${unit(kind)})`:''}<input aria-label="Target value" type="number" required min="0.1" step={kind==='workouts'?'1':'0.1'} value={target} onChange={e=>setTarget(e.target.value)} /></label>
+      <button className="primary-button">{t('Set goal')}</button>
+    </form>
+      </details>
+    </div>
+    {error&&<p role="alert">{error}</p>}
+    <details className="compact-goal-help">
+      <summary>{t('About body measurements')}</summary>
+    <p>{t('Current BMI')}: <strong>{currentBmi?.toFixed(1)??'—'}</strong> · {t('BMI = kg ÷ m², not body fat percentage.')}</p>
+    <p>{t('Goals are personal choices, not health assessments. Body fat uses only measurements you record.')}</p>
+    <p>{t('Compare waist and body fat using the same method under similar conditions.')}</p>
+    <details><summary>{t('Body fat history')}</summary>{state.bodyFatHistory.map(x=><p key={x.id}>{x.date} · {x.percent}% · {x.source==='device'?t('Device reading'):t('Manual entry')} <button className="link-button" onClick={()=>{if(confirm(t('Delete this reading? Achievements will be recalculated.')))update(s=>({...s,bodyFatHistory:s.bodyFatHistory.filter(b=>b.id!==x.id),deleted:[...s.deleted,x.id]}))}}>{t('Delete')}</button></p>)}</details>
+    </details>
   </section>
 }
 

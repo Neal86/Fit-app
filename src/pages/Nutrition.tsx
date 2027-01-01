@@ -124,7 +124,7 @@ export default function Nutrition() {
 
   return (
     <section className="fv-page">
-      <PageHeader eyebrow={t('Nutrition')} title={t('Food log')} subtitle={t('Hit your protein, stay near your calories, and the rest follows.')}
+      <PageHeader title={t('Food log')}
         action={<div className="date-nav">
           <button type="button" className="icon-button" aria-label={t('Previous day')} onClick={() => setDate(addDays(date, -1))}><ChevronLeft /></button>
           <button type="button" className="date-label" onClick={() => setDate(today())}>{label}</button>
@@ -133,8 +133,6 @@ export default function Nutrition() {
 
       {!ready ? <FoodSkeleton /> : (
         <>
-          <FoodHero profile={state.profile} targets={targets} totals={totals} burned={burned} empty={entries.length === 0} />
-
           <FastLog
             onOpen={(tab) => { setAddTab(tab); setAdding(mealForNow()) }}
             canScan={scanAvailable}
@@ -144,6 +142,8 @@ export default function Nutrition() {
             copyDisabled={entries.length > 0}
             onCopyYesterday={copyYesterday}
           />
+
+          <FoodHero profile={state.profile} targets={targets} totals={totals} burned={burned} empty={entries.length === 0} />
 
           {entries.length === 0 && <DayGhost />}
 

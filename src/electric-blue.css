@@ -66,3 +66,31 @@
     background-image: linear-gradient(90deg,#2448f5 12%,#2448f5e8 42%,#1c35847a),url('/oki-training-hero.webp');
   }
 }
+
+/* Quiet headers and a single obvious next action on mobile. */
+:root :is(.fv-page,.pv-page,.settings-r7,.coach-page) .page-header:has(h1:last-child) { margin-bottom: 8px; }
+.pv-page .compact-goal-actions { display: flex; align-items: start; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+.pv-page .compact-goal-action { flex: 1 1 135px; min-width: 0; }
+.pv-page .compact-goal-action[open] { flex: 1 1 100%; }
+.pv-page .compact-goal-action > summary {
+  cursor: pointer;
+  border: 1px solid var(--dt-line);
+  border-radius: 11px;
+  background: var(--dt-soft);
+  color: var(--dt-action);
+  padding: 11px 10px;
+  font-size: 13px;
+  font-weight: 750;
+}
+.pv-page .compact-goal-action form { margin: 10px 0 0; }
+.pv-page .compact-goal-help { margin-top: 12px; font-size: 13px; }
+.pv-page .compact-goal-help > summary { cursor: pointer; color: var(--dt-muted); }
+.pv-page .goal-list:empty { display: none; }
+.pv-page .dt-goals h2 { margin-bottom: 12px; }
+.pv-page .goal-item h3 { margin-bottom: 7px; }
+.pv-page .goal-item small { margin-block: 6px; }
+@media (max-width: 600px) {
+  .lp-hero .lp-hero-copy h1 { max-width: 18ch; }
+  .lp-hero .lp-hero-sub { margin-block: 8px 15px; }
+  .today .dt-workout-card:not(.is-done) { min-height: 207px; }
+}
