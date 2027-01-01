@@ -71,7 +71,7 @@ export default function App() {
     <div className="app-shell">
       <Sidebar onAdd={() => setQuickAdd(true)} />
       <MobileTopBar />
-      <main className="main-content">
+      <main className="main-content" data-functional-page>
         <Suspense fallback={loading}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
